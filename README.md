@@ -2,6 +2,10 @@
 
 Repositorio privado de trabajo para las modificaciones de Bambi y la integración del catálogo Moria.
 
+## Licencia y procedencia
+
+Este proyecto parte de Bambi, de `grodri99/bambi`, publicado bajo GNU General Public License v3.0 (GPL-3.0). Esta copia contiene modificaciones propias para integrar el catálogo Moria; modificaciones iniciadas el 10 de noviembre de 2026. Se conserva la licencia GPL-3.0 y el texto completo está en `LICENSE`.
+
 ## Estado
 
 - Repositorio independiente del proyecto original.
