@@ -1,0 +1,19 @@
+# Android / Gradle
+.gradle/
+**/build/
+local.properties
+*.iml
+.idea/
+.DS_Store
+
+# Signing material — NEVER commit
+*.jks
+*.keystore
+keystore.properties
+
+# Local databases and secrets
+*.sqlite
+*.sqlite3
+*.db
+*.cm3
+.env
