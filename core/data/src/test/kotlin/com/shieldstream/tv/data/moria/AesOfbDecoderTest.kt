@@ -7,7 +7,6 @@ import javax.crypto.spec.SecretKeySpec
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Test
-
 class AesOfbDecoderTest {
 
     private val key = ByteArray(32) { it.toByte() }
@@ -58,5 +57,18 @@ class AesOfbDecoderTest {
         assertThrows(IllegalArgumentException::class.java) {
             AesOfbDecoder.decryptBase64("abcde", key, iv)
         }
+    }
+    @Test
+    fun decryptsStandardBase64WithPadding() {
+        val expected = "https://example.invalid/video-test"
+        val encrypted = Base64.getEncoder()
+            .encodeToString(
+                encryptForTest(expected)
+                    .let { Base64.getUrlDecoder().decode(it) }
+            )
+
+        val actual = AesOfbDecoder.decryptBase64(encrypted, key, iv)
+
+        assertEquals(expected, actual)
     }
 }
