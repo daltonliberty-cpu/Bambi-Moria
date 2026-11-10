@@ -2,7 +2,9 @@ name: Build Bambi APK
 
 on:
   push:
-    branches: [ "main" ]
+    branches:
+      - "main"
+      - "feature/moria-decrypt"
   workflow_dispatch:
 
 permissions:
@@ -10,8 +12,9 @@ permissions:
 
 jobs:
   build:
-    name: Compile Android APK
+    name: Test and compile Android APK
     runs-on: ubuntu-latest
+
     steps:
       - name: Checkout source
         uses: actions/checkout@v4
@@ -27,6 +30,9 @@ jobs:
 
       - name: Make Gradle wrapper executable
         run: chmod +x ./gradlew
+
+      - name: Run unit tests
+        run: ./gradlew --no-daemon :core:data:testDebugUnitTest
 
       - name: Build debug APK
         run: ./gradlew --no-daemon assembleDebug
