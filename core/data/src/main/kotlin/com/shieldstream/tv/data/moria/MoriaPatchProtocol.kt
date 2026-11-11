@@ -1,6 +1,6 @@
 package com.shieldstream.tv.data.moria
 
-import okio.ByteString
+import okio.ByteString.Companion.decodeBase64
 import java.io.ByteArrayOutputStream
 import java.nio.charset.StandardCharsets
 
@@ -38,7 +38,7 @@ internal object MoriaPatchProtocol {
             transformed[raw.size + index] = '='.code.toByte()
         }
 
-        val decoded = ByteString.decodeBase64(String(transformed, StandardCharsets.US_ASCII))
+        val decoded = String(transformed, StandardCharsets.US_ASCII).decodeBase64()
             ?.toByteArray()
             ?: throw IllegalArgumentException("El parche Moria no contiene p3b64 válido")
         val sql = String(decoded, StandardCharsets.UTF_8)
