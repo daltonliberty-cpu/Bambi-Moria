@@ -37,6 +37,8 @@ import com.shieldstream.tv.data.security.TokenStore
 import com.shieldstream.tv.data.moria.MoriaDatabaseReader
 import com.shieldstream.tv.data.moria.MoriaCatalogEntry
 import com.shieldstream.tv.data.moria.MoriaStreamLink
+import com.shieldstream.tv.data.moria.MoriaLinkDecoder
+import com.shieldstream.tv.data.BuildConfig
 import java.security.MessageDigest
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -358,7 +360,7 @@ class CatalogRepositoryImpl @Inject constructor(
                 val links = if (item.type == MediaType.TV) {
                     episode?.let { moria.episodeLinks(item.id.toLongOrNull() ?: -1L, it.season, it.number) }.orEmpty()
                 } else moria.movieLinks(item.id.toLongOrNull() ?: -1L)
-                links.mapNotNull { it.toMoriaHosterSource(item) }
+                links.mapNotNull { it.toMoriaHosterSource(item, BuildConfig.MORIA_AES_MATERIAL_B64) }
             }
         }
         // Secciones: Torrentio, AIOStreams, Moria y "The Pirate Bay".
@@ -402,8 +404,11 @@ class CatalogRepositoryImpl @Inject constructor(
         }
     }
 
-    private fun MoriaStreamLink.toMoriaHosterSource(item: CatalogItem): StreamSource? {
-        val original = url.trim().takeIf { it.startsWith("https://") || it.startsWith("http://") } ?: return null
+    private fun MoriaStreamLink.toMoriaHosterSource(
+        item: CatalogItem,
+        cryptoMaterialBase64: String,
+    ): StreamSource? {
+        val original = MoriaLinkDecoder.decodeUrl(url, cryptoMaterialBase64) ?: return null
         val digest = MessageDigest.getInstance("SHA-256").digest(original.toByteArray())
             .take(12).joinToString("") { "%02x".format(it) }
         val metadata = listOfNotNull(quality, audio, info).filter { it.isNotBlank() }.joinToString(" · ")
