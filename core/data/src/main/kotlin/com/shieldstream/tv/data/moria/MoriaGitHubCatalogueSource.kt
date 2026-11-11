@@ -148,7 +148,7 @@ internal class MoriaGitHubCatalogueSource(
         return digest.digest().joinToString("") { "%02x".format(it) }
     }
 
-    private fun gitBlobSha1(bytes: ByteArray): String {
+    internal fun gitBlobSha1(bytes: ByteArray): String {
         val digest = MessageDigest.getInstance("SHA-1")
         digest.update("blob ${bytes.size}\u0000".toByteArray(Charsets.US_ASCII))
         digest.update(bytes)
@@ -159,7 +159,7 @@ internal class MoriaGitHubCatalogueSource(
         this[key]?.jsonPrimitive?.content?.takeIf { it.isNotBlank() }
             ?: throw IOException("GitHub no incluye el campo $key")
 
-    private fun compareVersions(left: String, right: String): Int {
+    internal fun compareVersions(left: String, right: String): Int {
         val a = left.split('.').map { it.toIntOrNull() ?: 0 }
         val b = right.split('.').map { it.toIntOrNull() ?: 0 }
         for (index in 0 until maxOf(a.size, b.size)) {
