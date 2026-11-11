@@ -15,6 +15,9 @@ jobs:
     name: Test and compile Android APK
     runs-on: ubuntu-latest
 
+    env:
+      MORIA_AES_MATERIAL_B64: ${{ secrets.MORIA_AES_MATERIAL_B64 }}
+
     steps:
       - name: Checkout source
         uses: actions/checkout@v4
