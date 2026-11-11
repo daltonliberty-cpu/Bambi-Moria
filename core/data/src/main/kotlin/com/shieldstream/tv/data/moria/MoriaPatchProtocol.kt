@@ -3,7 +3,6 @@ package com.shieldstream.tv.data.moria
 import android.util.Base64
 import java.io.ByteArrayOutputStream
 import java.nio.charset.StandardCharsets
-import java.util.Locale
 
 /**
  * Decodificador del formato incremental .upN de Palantir 3.
@@ -15,13 +14,13 @@ internal object MoriaPatchProtocol {
 
     fun decode(payload: ByteArray): String {
         val raw = percentDecode(payload).filter { it.toInt() != '?'.code }.toByteArray()
-        val plain = raw.toString(StandardCharsets.UTF_8).trimStart('\uFEFF', ' ', '\t', '\r', '\n')
+        val plain = String(raw, StandardCharsets.UTF_8).trimStart('\uFEFF', ' ', '\t', '\r', '\n')
         if (PLAIN_SQL_PREFIX.containsMatchIn(plain)) return plain
 
         val padding = (4 - raw.size % 4) % 4
         val paddedLength = raw.size + padding
         val splitPoint = paddedLength / 4
-        val transformed = ByteArray(paddedLength + padding)
+        val transformed = ByteArray(paddedLength)
         for (index in 0 until splitPoint) {
             transformed[index] = raw[splitPoint - 1 - index]
         }
@@ -37,7 +36,7 @@ internal object MoriaPatchProtocol {
         } catch (error: IllegalArgumentException) {
             throw IllegalArgumentException("El parche Moria no contiene p3b64 válido", error)
         }
-        val sql = decoded.toString(StandardCharsets.UTF_8)
+        val sql = String(decoded, StandardCharsets.UTF_8)
         require(sql.isNotBlank() && sql.length > 10) { "El parche Moria no contiene SQL" }
         return sql
     }
