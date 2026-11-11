@@ -124,6 +124,18 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
+    /** Busca el catálogo remoto y lo instala solo si snapshot y parches superan todas las validaciones. */
+    fun updateMoriaFromRemote() {
+        if (moriaState.value.busy) return
+        viewModelScope.launch {
+            moriaState.value = moriaState.value.copy(
+                busy = true,
+                message = "Buscando actualizaciones de Moria en GitHub…",
+            )
+            moriaState.value = moriaDatabase.updateFromRemote()
+        }
+    }
+
     /** Guarda el idioma y avisa para reiniciar la app (lo hace la pantalla, que tiene el Context). */
     fun setLanguage(language: AppLanguage, onSaved: () -> Unit) {
         if (language == settings.language) return
