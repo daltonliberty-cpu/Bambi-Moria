@@ -160,8 +160,8 @@ internal class MoriaGitHubCatalogueSource(
             ?: throw IOException("GitHub no incluye el campo $key")
 
     internal fun compareVersions(left: String, right: String): Int {
-        val a = left.split('.').map { it.toIntOrNull() ?: 0 }
-        val b = right.split('.').map { it.toIntOrNull() ?: 0 }
+        val a = left.split(Regex("[._]")).map { it.toIntOrNull() ?: 0 }
+        val b = right.split(Regex("[._]")).map { it.toIntOrNull() ?: 0 }
         for (index in 0 until maxOf(a.size, b.size)) {
             val compared = (a.getOrElse(index) { 0 }).compareTo(b.getOrElse(index) { 0 })
             if (compared != 0) return compared
@@ -172,6 +172,6 @@ internal class MoriaGitHubCatalogueSource(
     private companion object {
         const val API = "https://api.github.com"
         const val REPOSITORY = "Maniac2017/Mipal2025"
-        val SNAPSHOT = Regex("^moria_(\\d+(?:\\.\\d+)+)\\.zm3$")
+        val SNAPSHOT = Regex("^moria_(\\d+(?:[._]\\d+)+)\\.zm3$")
     }
 }
