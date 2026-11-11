@@ -13,7 +13,14 @@ import java.nio.charset.StandardCharsets
 internal object MoriaPatchProtocol {
 
     fun decode(payload: ByteArray): String {
-        val raw = percentDecode(payload).filter { it.toInt() != '?'.code }.toByteArray()
+        val decodedUrl = percentDecode(payload)
+        var start = 0
+        var end = decodedUrl.size
+        while (start < end && decodedUrl[start].toInt().toChar().isWhitespace()) start++
+        while (end > start && decodedUrl[end - 1].toInt().toChar().isWhitespace()) end--
+        val raw = decodedUrl.copyOfRange(start, end)
+            .filter { (it.toInt() and 0xff) != '?'.code }
+            .toByteArray()
         val plain = String(raw, StandardCharsets.UTF_8).trimStart('\uFEFF', ' ', '\t', '\r', '\n')
         if (PLAIN_SQL_PREFIX.containsMatchIn(plain)) return plain
 
