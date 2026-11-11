@@ -13,7 +13,7 @@ class MoriaGitHubCatalogueSourceTest {
         val bytes = "hello world\n".toByteArray(Charsets.UTF_8)
 
         assertEquals(
-            "ce013625030ba8dba906f756967f9e9ca394464a",
+            "3b18e512dba79e4c8300dd08aeb37f8e728b8dad",
             source.gitBlobSha1(bytes),
         )
     }
