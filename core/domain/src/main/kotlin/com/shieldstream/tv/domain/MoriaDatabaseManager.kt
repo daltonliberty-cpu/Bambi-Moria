@@ -9,8 +9,9 @@ data class MoriaDatabaseStatus(
     val busy: Boolean = false,
 )
 
-/** Importa una SQLite elegida por el usuario al almacenamiento privado de Bambi. */
+/** Importa una SQLite local o actualiza el catálogo desde el repositorio remoto. */
 interface MoriaDatabaseManager {
     suspend fun status(): MoriaDatabaseStatus
     suspend fun importFromUri(uri: String): MoriaDatabaseStatus
+    suspend fun updateFromRemote(): MoriaDatabaseStatus
 }
