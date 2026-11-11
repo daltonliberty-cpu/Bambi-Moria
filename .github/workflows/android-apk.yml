@@ -5,6 +5,7 @@ on:
     branches:
       - "main"
       - "feature/moria-decrypt"
+      - "feature/moria-auto-update"
   workflow_dispatch:
 
 permissions:
