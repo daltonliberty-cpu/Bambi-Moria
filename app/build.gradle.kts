@@ -77,7 +77,7 @@ android {
     buildTypes {
         // "Bambi (pruebas)": se instala junto a la estable, con sus propios datos. Aquí se prueban los cambios.
         debug {
-            applicationIdSuffix = ".debug"
+            applicationIdSuffix = ".debug31"
             versionNameSuffix = "-pruebas"
             manifestPlaceholders["appLabel"] = "Bambi (pruebas)"
         }
