@@ -2,7 +2,6 @@ package com.shieldstream.tv.data.moria
 
 import okhttp3.OkHttpClient
 import okhttp3.Request
-import okio.ByteString.Companion.decodeHex
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
@@ -114,8 +113,13 @@ internal class MoriaGitHubCatalogueSource(
         val commits = getJson("$API/repos/$REPOSITORY/commits?path=$encoded&page=1&per_page=1").jsonArray
         val commit = commits.firstOrNull()?.jsonObject
             ?: throw IOException("GitHub no devuelve la fecha de $path")
-        return commit.jsonObject["commit"]!!.jsonObject["committer"]!!
-            .jsonObject["date"]!!.jsonPrimitive.content
+        val commitMetadata = commit["commit"]?.jsonObject
+            ?: throw IOException("GitHub no incluye los metadatos del commit de $path")
+        val committer = commitMetadata["committer"]?.jsonObject
+            ?: throw IOException("GitHub no incluye el autor temporal del commit de $path")
+        return committer["date"]?.jsonPrimitive?.content
+            ?.takeIf { it.isNotBlank() }
+            ?: throw IOException("GitHub no incluye la fecha del commit de $path")
     }
 
     private fun getJson(url: String) = client.newCall(request(url)).execute().use { response ->
