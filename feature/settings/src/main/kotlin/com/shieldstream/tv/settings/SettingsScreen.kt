@@ -121,6 +121,7 @@ fun SettingsScreen(
                     onToggleProvider = viewModel::toggleProvider,
                     moriaStatus = moriaStatus,
                     onImportMoria = { moriaPicker.launch(arrayOf("*/*")) },
+                    onRemoteMoriaUpdate = viewModel::updateMoriaFromRemote,
                 )
                 s.editor?.let { editor ->
                     KeyEditorDialog(
@@ -148,6 +149,7 @@ private fun SettingsList(
     onToggleProvider: (SourceProvider) -> Unit,
     moriaStatus: com.shieldstream.tv.domain.MoriaDatabaseStatus,
     onImportMoria: () -> Unit,
+    onRemoteMoriaUpdate: () -> Unit,
 ) {
     val requesters = remember { ApiService.entries.associateWith { FocusRequester() } }
     val debridRequester = remember { FocusRequester() }
@@ -229,7 +231,7 @@ private fun SettingsList(
                 )
             }
             item { SectionTitle("Catálogo Moria") }
-            item { MoriaDatabaseCard(status = moriaStatus, onImport = onImportMoria) }
+            item { MoriaDatabaseCard(status = moriaStatus, onImport = onImportMoria, onRemoteUpdate = onRemoteMoriaUpdate) }
             item { SectionTitle(tr("Buscadores de fuentes", "Source finders")) }
             // Una tarjeta por sección (Torrentio, The Pirate Bay = todos los buscadores propios, AIOStreams).
             items(SourceProvider.entries.distinctBy { it.section }) { p ->
@@ -256,31 +258,44 @@ private fun SettingsList(
 private fun MoriaDatabaseCard(
     status: com.shieldstream.tv.domain.MoriaDatabaseStatus,
     onImport: () -> Unit,
+    onRemoteUpdate: () -> Unit,
 ) {
-    FocusCard(onClick = onImport) { _ ->
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Moria", style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold), color = Color.White)
-                Spacer(Modifier.weight(1f))
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        FocusCard(onClick = { if (!status.busy) onRemoteUpdate() }) { _ ->
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Moria", style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold), color = Color.White)
+                    Spacer(Modifier.weight(1f))
+                    Text(
+                        if (status.busy) tr("PROCESANDO", "WORKING") else if (status.installed) tr("INSTALADA", "INSTALLED") else tr("SIN INSTALAR", "NOT INSTALLED"),
+                        color = if (status.installed) Green else Amber,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
                 Text(
-                    if (status.busy) tr("PROCESANDO", "WORKING") else if (status.installed) tr("INSTALADA", "INSTALLED") else tr("SIN INSTALAR", "NOT INSTALLED"),
-                    color = if (status.installed) Green else Amber,
-                    fontWeight = FontWeight.Bold,
+                    status.message ?: tr("Busca el catálogo Moria más reciente y aplica sus parches de forma segura.", "Find the latest Moria catalogue and safely apply its patches."),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = Muted,
+                )
+                if (status.installed) {
+                    Text("${tr("Películas", "Movies")}: ${status.movieCount}    ${tr("Series", "Series")}: ${status.seriesCount}", color = Color.White)
+                }
+                Text(
+                    if (status.busy) tr("Actualización en curso…", "Update in progress…") else tr("Buscar actualizaciones de Moria", "Check for Moria updates"),
+                    color = if (status.busy) Muted else Green,
+                    fontWeight = FontWeight.SemiBold,
                 )
             }
-            Text(
-                status.message ?: tr("Importa el archivo moria.cm3 desde el almacenamiento del dispositivo.", "Import the moria.cm3 file from device storage."),
-                style = MaterialTheme.typography.bodyMedium,
-                color = Muted,
-            )
-            if (status.installed) {
-                Text("${tr("Películas", "Movies")}: ${status.movieCount}    ${tr("Series", "Series")}: ${status.seriesCount}", color = Color.White)
+        }
+        FocusCard(onClick = { if (!status.busy) onImport() }) { _ ->
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(tr("Importación manual", "Manual import"), style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold), color = Color.White)
+                Text(
+                    if (status.busy) tr("Espera a que termine la operación actual", "Wait for the current operation to finish") else tr("Seleccionar / actualizar moria.cm3 desde el almacenamiento", "Select / update moria.cm3 from storage"),
+                    color = if (status.busy) Muted else Green,
+                    fontWeight = FontWeight.SemiBold,
+                )
             }
-            Text(
-                if (status.busy) tr("Espera a que termine la comprobación", "Wait for validation to finish") else tr("Seleccionar / actualizar moria.cm3", "Select / update moria.cm3"),
-                color = Green,
-                fontWeight = FontWeight.SemiBold,
-            )
         }
     }
 }
