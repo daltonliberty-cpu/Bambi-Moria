@@ -23,5 +23,7 @@ class MoriaGitHubCatalogueSourceTest {
         assertTrue(source.compareVersions("3.3.11", "3.3.10") > 0)
         assertTrue(source.compareVersions("3.3.10", "3.3.9") > 0)
         assertEquals(0, source.compareVersions("3.3.11", "3.3.11.0"))
+        assertTrue(source.compareVersions("3_3_11", "3_3_10") > 0)
+        assertEquals(0, source.compareVersions("3_3_11", "3.3.11"))
     }
 }
