@@ -6,12 +6,31 @@ plugins {
     alias(libs.plugins.hilt)
 }
 
+import java.util.Properties
+
+val moriaLocalProps = Properties().apply {
+    val file = rootProject.file("local.properties")
+    if (file.exists()) file.inputStream().use { load(it) }
+}
+val moriaMaterialB64 = System.getenv("MORIA_AES_MATERIAL_B64")
+    ?.takeIf { it.isNotBlank() }
+    ?: moriaLocalProps.getProperty("moriaAesMaterialB64", "").trim()
+
 android {
     namespace = "com.shieldstream.tv.data"
     compileSdk = 35
 
     defaultConfig {
         minSdk = 21
+        buildConfigField(
+            "String",
+            "MORIA_AES_MATERIAL_B64",
+            "\"${moriaMaterialB64.replace("\\", "\\\\").replace("\"", "\\\"")}\"",
+        )
+    }
+
+    buildFeatures {
+        buildConfig = true
     }
 
     compileOptions {
