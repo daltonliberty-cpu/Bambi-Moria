@@ -117,7 +117,7 @@ class MoriaDatabaseManagerImpl @Inject constructor(
                             MoriaPatchProtocol.validateStatements(statements)
                             database.beginTransaction()
                             try {
-                                statements.forEach(database::execSQL)
+                                statements.forEach { statement -> database.execSQL(statement) }
                                 database.setTransactionSuccessful()
                             } finally {
                                 database.endTransaction()
