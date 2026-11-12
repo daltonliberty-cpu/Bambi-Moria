@@ -1,3 +1,4 @@
+
 package com.shieldstream.tv.data.moria
 
 import okio.ByteString.Companion.decodeBase64
@@ -144,7 +145,9 @@ internal object MoriaPatchProtocol {
             val normalized = statement.trim().replace(Regex("\\s+"), " ")
             val allowedInsert = INSERT.matches(normalized)
             val allowedVersionDelete = VERSION_DELETE.matches(normalized)
-            require(allowedInsert || allowedVersionDelete) {
+            val allowedLinkDelete = LINK_DELETE.matches(normalized)
+
+            require(allowedInsert || allowedVersionDelete || allowedLinkDelete) {
                 "Operación SQL no permitida en el parche Moria: ${normalized.take(80)}"
             }
         }
@@ -173,10 +176,20 @@ internal object MoriaPatchProtocol {
     private val PLAIN_SQL_PREFIX = Regex(
         "(?is)^\\s*(?:INSERT|UPDATE|DELETE|CREATE|ALTER|DROP|REPLACE|BEGIN|WITH)\\s"
     )
+
     private val INSERT = Regex(
         "(?is)^INSERT\\s+(?:OR\\s+REPLACE\\s+)?INTO\\s+['\"\u0060]?(?:pelis|series|enlaces_pelis|enlaces_series|version)['\"\u0060]?\\b.*"
     )
+
     private val VERSION_DELETE = Regex(
         "(?is)^DELETE\\s+FROM\\s+['\"\u0060]?version['\"\u0060]?\\s+WHERE\\b.*"
+    )
+
+    /**
+     * Solo permite eliminar un enlace concreto de películas o series.
+     * No permite condiciones adicionales ni borrados generales.
+     */
+    private val LINK_DELETE = Regex(
+        """(?is)^DELETE\s+FROM\s+[`"']?(?:enlaces_pelis|enlaces_series)[`"']?\s+WHERE\s+link\s*=\s*(?:'[^']*'|"[^"]*"|\?)$"""
     )
 }
