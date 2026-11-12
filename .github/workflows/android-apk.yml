@@ -44,8 +44,7 @@ jobs:
               print("MORIA AES: SECRET NO DEFINIDO")
           else:
               try:
-                  decoded = base64.b64decode(value, validate=True)
-                  print(f"MORIA AES: BASE64 VALIDO, {len(decoded)} bytes")
+          decoded = base64.b64decode(value, altchars=b'-_', validate=True)                  print(f"MORIA AES: BASE64 VALIDO, {len(decoded)} bytes")
                   if len(decoded) != 48:
                       print("MORIA AES: LONGITUD INCORRECTA")
               except Exception:
