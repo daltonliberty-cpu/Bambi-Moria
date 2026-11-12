@@ -31,6 +31,26 @@ jobs:
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
+      - name: Validate Moria AES material
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import os
+          import base64
+
+          value = os.environ.get("MORIA_AES_MATERIAL_B64", "")
+
+          if not value:
+              print("MORIA AES: SECRET NO DEFINIDO")
+          else:
+              try:
+                  decoded = base64.b64decode(value, validate=True)
+                  print(f"MORIA AES: BASE64 VALIDO, {len(decoded)} bytes")
+                  if len(decoded) != 48:
+                      print("MORIA AES: LONGITUD INCORRECTA")
+              except Exception:
+                  print("MORIA AES: BASE64 INVALIDO")
+          PY
 
       - name: Make Gradle wrapper executable
         run: chmod +x ./gradlew
