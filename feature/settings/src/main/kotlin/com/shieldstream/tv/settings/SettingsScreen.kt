@@ -121,7 +121,6 @@ fun SettingsScreen(
                     onToggleProvider = viewModel::toggleProvider,
                     moriaStatus = moriaStatus,
                     onImportMoria = { moriaPicker.launch(arrayOf("*/*")) },
-                    onRemoteMoriaUpdate = viewModel::updateMoriaFromRemote,
                 )
                 s.editor?.let { editor ->
                     KeyEditorDialog(
@@ -149,7 +148,6 @@ private fun SettingsList(
     onToggleProvider: (SourceProvider) -> Unit,
     moriaStatus: com.shieldstream.tv.domain.MoriaDatabaseStatus,
     onImportMoria: () -> Unit,
-    onRemoteMoriaUpdate: () -> Unit,
 ) {
     val requesters = remember { ApiService.entries.associateWith { FocusRequester() } }
     val debridRequester = remember { FocusRequester() }
@@ -231,7 +229,7 @@ private fun SettingsList(
                 )
             }
             item { SectionTitle("Catálogo Moria") }
-            item { MoriaDatabaseCard(status = moriaStatus, onImport = onImportMoria, onRemoteUpdate = onRemoteMoriaUpdate) }
+            item { MoriaDatabaseCard(status = moriaStatus, onImport = onImportMoria) }
             item { SectionTitle(tr("Buscadores de fuentes", "Source finders")) }
             // Una tarjeta por sección (Torrentio, The Pirate Bay = todos los buscadores propios, AIOStreams).
             items(SourceProvider.entries.distinctBy { it.section }) { p ->
@@ -258,10 +256,9 @@ private fun SettingsList(
 private fun MoriaDatabaseCard(
     status: com.shieldstream.tv.domain.MoriaDatabaseStatus,
     onImport: () -> Unit,
-    onRemoteUpdate: () -> Unit,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        FocusCard(onClick = { if (!status.busy) onRemoteUpdate() }) { _ ->
+        FocusCard { _ ->
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("Moria", style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold), color = Color.White)
@@ -273,18 +270,15 @@ private fun MoriaDatabaseCard(
                     )
                 }
                 Text(
-                    status.message ?: tr("Busca el catálogo Moria más reciente y aplica sus parches de forma segura.", "Find the latest Moria catalogue and safely apply its patches."),
+                    status.message ?: tr("Cat\u00e1logo Moria y actualizaciones autom\u00e1ticas.", "Moria catalogue with automatic updates."),
                     style = MaterialTheme.typography.bodyMedium,
                     color = Muted,
                 )
                 if (status.installed) {
-                    Text("${tr("Películas", "Movies")}: ${status.movieCount}    ${tr("Series", "Series")}: ${status.seriesCount}", color = Color.White)
+                    Text("${tr("Pel\u00edculas", "Movies")}: ${status.movieCount}    ${tr("Series", "Series")}: ${status.seriesCount}", color = Color.White)
+                    val updatedAt = status.lastUpdatedAt?.toLongOrNull()?.let { java.text.SimpleDateFormat("dd/MM/yyyy HH:mm", java.util.Locale.getDefault()).format(java.util.Date(it)) }
+                    Text("${tr("\u00daltima actualizaci\u00f3n", "Last updated")}: ${updatedAt ?: tr("Sin fecha registrada", "No date recorded")}", color = Muted, style = MaterialTheme.typography.bodySmall)
                 }
-                Text(
-                    if (status.busy) tr("Actualización en curso…", "Update in progress…") else tr("Buscar actualizaciones de Moria", "Check for Moria updates"),
-                    color = if (status.busy) Muted else Green,
-                    fontWeight = FontWeight.SemiBold,
-                )
             }
         }
         FocusCard(onClick = { if (!status.busy) onImport() }) { _ ->

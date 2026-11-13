@@ -7,11 +7,13 @@ data class MoriaDatabaseStatus(
     val seriesCount: Long = 0,
     val message: String? = null,
     val busy: Boolean = false,
+    val lastUpdatedAt: String? = null,
 )
 
-/** Importa una SQLite local o actualiza el catálogo desde el repositorio remoto. */
+/** Imports a local SQLite database or updates the catalogue remotely. */
 interface MoriaDatabaseManager {
     suspend fun status(): MoriaDatabaseStatus
     suspend fun importFromUri(uri: String): MoriaDatabaseStatus
     suspend fun updateFromRemote(): MoriaDatabaseStatus
+    suspend fun checkForUpdatesAutomatically(): MoriaDatabaseStatus
 }

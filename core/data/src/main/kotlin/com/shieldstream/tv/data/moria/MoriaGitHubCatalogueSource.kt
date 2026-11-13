@@ -34,6 +34,63 @@ internal data class MoriaRemoteCatalogue(
 internal class MoriaGitHubCatalogueSource(
     private val client: OkHttpClient = OkHttpClient(),
 ) {
+    /** Consulta solo los metadatos de GitHub; no descarga snapshots ni parches. */
+    fun remoteFingerprint(): String {
+        val contents = getJson("$API/repos/$REPOSITORY/contents").jsonArray
+
+        val snapshots = contents.mapNotNull { item ->
+            val file = item.jsonObject
+            val name = file["name"]?.jsonPrimitive?.content ?: return@mapNotNull null
+            val version = SNAPSHOT.matchEntire(name)?.groupValues?.get(1)
+                ?: return@mapNotNull null
+
+            MoriaRemoteFile(
+                name = name,
+                sha = file.required("sha"),
+                downloadUrl = "",
+                modifiedAt = "",
+            ) to version
+        }
+
+        val selected = snapshots.maxWithOrNull { left, right ->
+            compareVersions(left.second, right.second)
+        } ?: throw IOException("GitHub no publica ningún snapshot Moria .zm3")
+
+        val prefix = "moria_${Regex.escape(selected.second)}\\.up(\\d+)".toRegex()
+
+        val patches = contents.mapNotNull { item ->
+            val file = item.jsonObject
+            val name = file["name"]?.jsonPrimitive?.content ?: return@mapNotNull null
+            val match = prefix.matchEntire(name) ?: return@mapNotNull null
+
+            MoriaRemoteFile(
+                name = name,
+                sha = file.required("sha"),
+                downloadUrl = "",
+                modifiedAt = "",
+                number = match.groupValues[1].toIntOrNull()
+                    ?: throw IOException("Número de parche Moria no válido: $name"),
+            )
+        }.sortedBy { it.number }
+
+        return buildFingerprint(selected.first, patches)
+    }
+
+    internal fun buildFingerprint(
+        snapshot: MoriaRemoteFile,
+        patches: List<MoriaRemoteFile>,
+    ): String = buildString {
+        append(snapshot.name)
+        append('|')
+        append(snapshot.sha)
+
+        patches.sortedBy { it.number }.forEach { patch ->
+            append('\n')
+            append(patch.name)
+            append('|')
+            append(patch.sha)
+        }
+    }
     fun discover(): MoriaRemoteCatalogue {
         val contents = getJson("$API/repos/$REPOSITORY/contents").jsonArray
         val snapshots = contents.mapNotNull { item ->

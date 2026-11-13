@@ -1,6 +1,7 @@
 package com.shieldstream.tv.data.moria
 
 import android.content.Context
+import android.content.SharedPreferences
 import android.database.sqlite.SQLiteDatabase
 import android.net.Uri
 import com.shieldstream.tv.domain.MoriaDatabaseManager
@@ -12,6 +13,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.IOException
+import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -23,6 +25,9 @@ class MoriaDatabaseManagerImpl @Inject constructor(
     private val target get() = File(context.filesDir, DB_NAME)
     private val operationMutex = Mutex()
     private val remoteSource by lazy { MoriaGitHubCatalogueSource() }
+    private val preferences by lazy {
+        context.getSharedPreferences("moria_updates", Context.MODE_PRIVATE)
+    }
 
     override suspend fun status(): MoriaDatabaseStatus = withContext(Dispatchers.IO) {
         currentStatus()
@@ -64,6 +69,39 @@ class MoriaDatabaseManagerImpl @Inject constructor(
         }
 
     /** Descarga un snapshot verificado y aplica, en orden, los .upN posteriores a su fecha. */
+    /** Comprueba novedades sin descargar la base completa si no hay cambios. */
+    override suspend fun checkForUpdatesAutomatically(): MoriaDatabaseStatus =
+        withContext(Dispatchers.IO) {
+            val now = System.currentTimeMillis()
+            val hasValidDatabase = target.isFile && runCatching { inspect(target) }.isSuccess
+            val lastCheck = preferences.getLong(KEY_LAST_CHECK, 0L)
+
+            if (hasValidDatabase && now - lastCheck < AUTO_CHECK_INTERVAL_MS) {
+                return@withContext currentStatus()
+            }
+
+            try {
+                val fingerprint = remoteSource.remoteFingerprint()
+                val installedFingerprint =
+                    preferences.getString(KEY_REMOTE_FINGERPRINT, null)
+
+                if (hasValidDatabase && fingerprint == installedFingerprint) {
+                    preferences.edit().putLong(KEY_LAST_CHECK, now).apply()
+                    currentStatus()
+                } else {
+                    val result = updateFromRemote()
+                    val confirmedFingerprint =
+                        preferences.getString(KEY_REMOTE_FINGERPRINT, null)
+
+                    if (confirmedFingerprint == fingerprint) {
+                        preferences.edit().putLong(KEY_LAST_CHECK, now).apply()
+                    }
+                    result
+                }
+            } catch (e: Exception) {
+                currentStatus("No se pudo comprobar Moria: ${e.message ?: "error desconocido"}")
+            }
+        }
     override suspend fun updateFromRemote(): MoriaDatabaseStatus = withContext(Dispatchers.IO) {
         operationMutex.withLock {
             val snapshotArchive = File(context.filesDir, "$DB_NAME.snapshot.tmp")
@@ -130,6 +168,10 @@ class MoriaDatabaseManagerImpl @Inject constructor(
 
                 val counts = inspect(tempDatabase)
                 installValidated(tempDatabase, backup, counts)
+                preferences.edit()
+                    .putString(KEY_REMOTE_FINGERPRINT, remoteSource.buildFingerprint(catalogue.snapshot, catalogue.patches))
+                    .putString(KEY_LAST_UPDATED_AT, System.currentTimeMillis().toString())
+                    .apply()
                 MoriaDatabaseStatus(
                     installed = true,
                     movieCount = counts.first,
@@ -187,6 +229,7 @@ class MoriaDatabaseManagerImpl @Inject constructor(
                     movieCount = movies,
                     seriesCount = series,
                     message = message ?: "Base Moria instalada y verificada",
+                    lastUpdatedAt = preferences.getString(KEY_LAST_UPDATED_AT, null),
                 )
             },
             onFailure = {
@@ -227,6 +270,10 @@ class MoriaDatabaseManagerImpl @Inject constructor(
         }
 
     private companion object {
+        const val KEY_LAST_UPDATED_AT = "last_updated_at"
+        const val KEY_REMOTE_FINGERPRINT = "remote_fingerprint"
+        const val KEY_LAST_CHECK = "last_check"
+        const val AUTO_CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000L
         const val DB_NAME = "moria.cm3"
         const val MIN_DATABASE_BYTES = 100L
         const val MAX_DATABASE_BYTES = 512L * 1024L * 1024L
