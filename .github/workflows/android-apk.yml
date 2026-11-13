@@ -17,7 +17,6 @@ jobs:
       MORIA_AES_MATERIAL_B64: ${{ secrets.MORIA_AES_MATERIAL_B64 }}
       RELEASE_KEYSTORE_BASE64: ${{ secrets.FERDINAND_KEYSTORE_BASE64 }}
       RELEASE_KEYSTORE_PASSWORD: ${{ secrets.FERDINAND_STORE_PASSWORD }}
-      RELEASE_KEY_ALIAS: ${{ secrets.FERDINAND_KEY_ALIAS }}
       RELEASE_KEY_PASSWORD: ${{ secrets.FERDINAND_KEY_PASSWORD }}
       RELEASE_KEYSTORE_PATH: app/ferdinand-release.jks
 
@@ -40,16 +39,17 @@ jobs:
           set -euo pipefail
           test -n "$RELEASE_KEYSTORE_BASE64"
           test -n "$RELEASE_KEYSTORE_PASSWORD"
-          test -n "$RELEASE_KEY_ALIAS"
           test -n "$RELEASE_KEY_PASSWORD"
           mkdir -p app
           printf '%s' "$RELEASE_KEYSTORE_BASE64" | base64 --decode > "$RELEASE_KEYSTORE_PATH"
           test -s "$RELEASE_KEYSTORE_PATH"
           echo "Comprobando contraseña de la keystore..."
           keytool -list -keystore "$RELEASE_KEYSTORE_PATH" -storepass "$RELEASE_KEYSTORE_PASSWORD"
-          echo "Comprobando alias configurado..."
-          keytool -list -keystore "$RELEASE_KEYSTORE_PATH" -storepass "$RELEASE_KEYSTORE_PASSWORD" -alias "$RELEASE_KEY_ALIAS"
-          echo "Keystore y alias validados."
+          echo "Detectando el único alias de la keystore..."
+          RELEASE_KEY_ALIAS="$(keytool -list -v -keystore "$RELEASE_KEYSTORE_PATH" -storepass "$RELEASE_KEYSTORE_PASSWORD" | sed -n "s/^Alias name: //p" | head -n 1)"
+          test -n "$RELEASE_KEY_ALIAS"
+          echo "RELEASE_KEY_ALIAS=$RELEASE_KEY_ALIAS" >> "$GITHUB_ENV"
+          echo "Keystore validada y alias detectado."
 
       - name: Validate Moria AES material
         shell: bash
