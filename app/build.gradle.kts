@@ -36,8 +36,8 @@ android {
         minSdk = 21
         targetSdk = 35
         // Al publicar una versión nueva: subir versionCode (+1) y versionName (1.0.1, 1.1.0…).
-        versionCode = 2
-        versionName = "1.0.1"
+        versionCode = 43
+        versionName = "43"
         manifestPlaceholders["appLabel"] = "@string/app_name"
 
         buildConfigField("String", "RD_TOKEN", "\"$rdToken\"")
@@ -67,10 +67,10 @@ android {
     // actualizar "Bambi" sin desinstalarla (y perder el progreso).
     signingConfigs {
         create("release") {
-            storeFile = rootProject.file(localProps.getProperty("releaseStoreFile") ?: "keystore/butaca.keystore")
-            storePassword = localProps.getProperty("releaseStorePassword") ?: "android"
-            keyAlias = localProps.getProperty("releaseKeyAlias") ?: "androiddebugkey"
-            keyPassword = localProps.getProperty("releaseKeyPassword") ?: "android"
+            storeFile = rootProject.file(System.getenv("RELEASE_KEYSTORE_PATH") ?: (localProps.getProperty("releaseStoreFile") ?: "keystore/butaca.keystore"))
+            storePassword = System.getenv("RELEASE_KEYSTORE_PASSWORD") ?: (localProps.getProperty("releaseStorePassword") ?: "android")
+            keyAlias = System.getenv("RELEASE_KEY_ALIAS") ?: (localProps.getProperty("releaseKeyAlias") ?: "androiddebugkey")
+            keyPassword = System.getenv("RELEASE_KEY_PASSWORD") ?: (localProps.getProperty("releaseKeyPassword") ?: "android")
         }
     }
 
