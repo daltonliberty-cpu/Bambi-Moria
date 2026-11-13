@@ -32,12 +32,12 @@ android {
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "com.shieldstream.tv"
+        applicationId = "com.dalton.tv"
         minSdk = 21
         targetSdk = 35
         // Al publicar una versión nueva: subir versionCode (+1) y versionName (1.0.1, 1.1.0…).
-        versionCode = 106
-        versionName = "1.0.6"
+        versionCode = 2
+        versionName = "1.0.1"
         manifestPlaceholders["appLabel"] = "@string/app_name"
 
         buildConfigField("String", "RD_TOKEN", "\"$rdToken\"")
@@ -79,7 +79,7 @@ android {
         debug {
             applicationIdSuffix = ".debug31"
             versionNameSuffix = "-pruebas"
-            manifestPlaceholders["appLabel"] = "Bambi (pruebas)"
+            manifestPlaceholders["appLabel"] = "D+ (pruebas)"
         }
         // "Bambi": la de diario. Sin R8/minificar a propósito: en una app personal apenas aporta y es una
         // fuente típica de cierres raros (reflexión de libgav1, JNI de dav1d, serialización).
