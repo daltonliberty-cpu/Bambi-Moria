@@ -1,12 +1,8 @@
-
-name: Build Bambi APK
+name: Build D+ Release
 
 on:
   push:
     branches:
-      - "main"
-      - "feature/moria-decrypt"
-      - "feature/moria-auto-update"
       - "dplus-38-pruebas"
   workflow_dispatch:
 
@@ -14,12 +10,16 @@ permissions:
   contents: read
 
 jobs:
-  build:
-    name: Test and compile Android APK
+  release:
+    name: Test and build D+ v43 Release
     runs-on: ubuntu-latest
-
     env:
       MORIA_AES_MATERIAL_B64: ${{ secrets.MORIA_AES_MATERIAL_B64 }}
+      RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+      RELEASE_KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
+      RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+      RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+      RELEASE_KEYSTORE_PATH: app/ferdinand-release.jks
 
     steps:
       - name: Checkout source
@@ -34,25 +34,33 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
+      - name: Validate and install signing keystore
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$RELEASE_KEYSTORE_BASE64"
+          test -n "$RELEASE_KEYSTORE_PASSWORD"
+          test -n "$RELEASE_KEY_ALIAS"
+          test -n "$RELEASE_KEY_PASSWORD"
+          mkdir -p app
+          printf '%s' "$RELEASE_KEYSTORE_BASE64" | base64 --decode > "$RELEASE_KEYSTORE_PATH"
+          test -s "$RELEASE_KEYSTORE_PATH"
+          keytool -list -keystore "$RELEASE_KEYSTORE_PATH" -storepass "$RELEASE_KEYSTORE_PASSWORD" -alias "$RELEASE_KEY_ALIAS" >/dev/null
+          echo "Keystore y alias validados."
+
       - name: Validate Moria AES material
         shell: bash
         run: |
           python3 - <<'PY'
           import os
           import base64
-
           value = os.environ.get("MORIA_AES_MATERIAL_B64", "")
-
           if not value:
-              print("MORIA AES: SECRET NO DEFINIDO")
-          else:
-              try:
-                  decoded = base64.b64decode(value, altchars=b'-_', validate=True)
-                  print(f"MORIA AES: BASE64 VALIDO, {len(decoded)} bytes")
-                  if len(decoded) != 48:
-                      print("MORIA AES: LONGITUD INCORRECTA")
-              except Exception:
-                  print("MORIA AES: BASE64 INVALIDO")
+              raise SystemExit("Falta el secreto MORIA_AES_MATERIAL_B64")
+          decoded = base64.b64decode(value, altchars=b'-_', validate=True)
+          if len(decoded) != 48:
+              raise SystemExit(f"Longitud AES incorrecta: {len(decoded)} bytes")
+          print(f"Moria AES validado: {len(decoded)} bytes")
           PY
 
       - name: Make Gradle wrapper executable
@@ -61,13 +69,23 @@ jobs:
       - name: Run unit tests
         run: ./gradlew --no-daemon :core:data:testDebugUnitTest
 
-      - name: Build debug APK
-        run: ./gradlew --no-daemon assembleDebug
+      - name: Build signed release APK
+        run: ./gradlew --no-daemon assembleRelease
 
-      - name: Upload APK
+      - name: Prepare numbered APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="app/build/outputs/apk/release/app-release.apk"
+          test -s "$APK"
+          mkdir -p release-apk
+          cp "$APK" "release-apk/D+-v43-release.apk"
+          apksigner verify --verbose --print-certs "release-apk/D+-v43-release.apk"
+
+      - name: Upload release APK
         uses: actions/upload-artifact@v4
         with:
-          name: bambi-moria-debug-apk
-          path: "**/build/outputs/apk/**/*.apk"
+          name: D+-v43-release
+          path: release-apk/D+-v43-release.apk
           if-no-files-found: error
           retention-days: 30
