@@ -100,10 +100,11 @@ class MoriaDatabaseReader @Inject constructor(
         val selection = if (query.isBlank()) null else "titulo LIKE ?"
         val args = if (selection == null) null else arrayOf("%${query.trim().take(120)}%")
         val collection = if (hasCollection) "coleccion" else "NULL AS coleccion"
+        val duration = if (table == "pelis") "duration" else "NULL AS duration"
         return readDatabase { db ->
             db.rawQuery(
                 """SELECT tmdb, titulo, plot, poster, fondo, categoria, genero, $collection,
-                   duration, mpaa, fecha, trailer, clearlogo, rating, updated
+                   $duration, mpaa, fecha, trailer, clearlogo, rating, updated
                    FROM $table ${if (selection != null) "WHERE $selection" else ""}
                    ORDER BY updated DESC LIMIT $safeLimit OFFSET $safeOffset""".trimIndent(),
                 args,
@@ -114,10 +115,11 @@ class MoriaDatabaseReader @Inject constructor(
     private fun catalogEntry(table: String, tmdbId: Long, hasCollection: Boolean): MoriaCatalogEntry? {
         require(table == "pelis" || table == "series")
         val collection = if (hasCollection) "coleccion" else "NULL AS coleccion"
+        val duration = if (table == "pelis") "duration" else "NULL AS duration"
         return readDatabase { db ->
             db.rawQuery(
                 """SELECT tmdb, titulo, plot, poster, fondo, categoria, genero, $collection,
-                   duration, mpaa, fecha, trailer, clearlogo, rating, updated
+                   $duration, mpaa, fecha, trailer, clearlogo, rating, updated
                    FROM $table WHERE tmdb = ? LIMIT 1""".trimIndent(),
                 arrayOf(tmdbId.toString()),
             ).use { cursor -> if (cursor.moveToFirst()) cursor.catalogEntry() else null }
