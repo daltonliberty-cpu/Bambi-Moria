@@ -57,7 +57,7 @@ class HomeExtrasSource @Inject constructor(
      */
     suspend fun featured(filter: HomeFilter): List<FeaturedItem> {
         val week = weekKey()
-        val prefKey = "week_${filter.name}"
+        val prefKey = "week_es_priority_v1_${filter.name}"
         val picks = readPicks(prefs.getString(prefKey, null), week) ?: choosePicks(filter).also { picks ->
             if (picks.isNotEmpty()) prefs.edit().putString(prefKey, writePicks(week, picks)).apply()
         }
@@ -82,18 +82,39 @@ class HomeExtrasSource @Inject constructor(
         val acclaimed = mapOf("sort_by" to "vote_average.desc", "vote_count.gte" to "300")
         val wantMovies = filter != HomeFilter.TV
         val wantTv = filter != HomeFilter.MOVIES
-        val movies = async { if (wantMovies) runCatching { tmdb.discoverMovieQuery(key, movieParams + popular).results }.getOrDefault(emptyList()) else emptyList() }
-        val shows = async { if (wantTv) runCatching { tmdb.discoverTvQuery(key, tvParams + popular).results }.getOrDefault(emptyList()) else emptyList() }
-        val bestMovies = async { if (wantMovies) runCatching { tmdb.discoverMovieQuery(key, movieParams + acclaimed).results }.getOrDefault(emptyList()) else emptyList() }
-        val m = movies.await().filter { it.backdrop_path != null }.map { Pick(MediaType.MOVIE, it.id, FeaturedBadge.POPULAR) }
-        val s = shows.await().filter { it.backdrop_path != null }.map { Pick(MediaType.TV, it.id, FeaturedBadge.POPULAR) }
-        val best = bestMovies.await().filter { it.backdrop_path != null }.map { Pick(MediaType.MOVIE, it.id, FeaturedBadge.ACCLAIMED) }
+
+        val movies = async {
+            if (wantMovies) prioritizedMovieResults(movieParams + popular)
+            else emptyList<TmdbMovieDto>()
+        }
+        val shows = async {
+            if (wantTv) prioritizedTvResults(tvParams + popular)
+            else emptyList<TmdbTvDto>()
+        }
+        val bestMovies = async {
+            if (wantMovies) prioritizedMovieResults(movieParams + acclaimed)
+            else emptyList<TmdbMovieDto>()
+        }
+
+        val m = movies.await().filter { it.backdrop_path != null }
+            .map { Pick(MediaType.MOVIE, it.id, FeaturedBadge.POPULAR) }
+        val s = shows.await().filter { it.backdrop_path != null }
+            .map { Pick(MediaType.TV, it.id, FeaturedBadge.POPULAR) }
+        val best = bestMovies.await().filter { it.backdrop_path != null }
+            .map { Pick(MediaType.MOVIE, it.id, FeaturedBadge.ACCLAIMED) }
+
         val picks = ArrayList<Pick>()
         fun add(p: Pick?, badge: FeaturedBadge) {
-            if (p != null && picks.none { it.type == p.type && it.id == p.id }) picks += p.copy(badge = badge)
+            if (p != null && picks.none { it.type == p.type && it.id == p.id }) {
+                picks += p.copy(badge = badge)
+            }
         }
-        fun MutableList<Pick>.next() = firstOrNull { p -> picks.none { it.type == p.type && it.id == p.id } }
-        val mm = m.toMutableList(); val ss = s.toMutableList()
+        fun MutableList<Pick>.next() =
+            firstOrNull { p -> picks.none { it.type == p.type && it.id == p.id } }
+
+        val mm = m.toMutableList()
+        val ss = s.toMutableList()
+
         when (filter) {
             HomeFilter.ALL -> {
                 add(mm.next(), FeaturedBadge.POPULAR)
@@ -114,9 +135,10 @@ class HomeExtrasSource @Inject constructor(
                 add(ss.next(), FeaturedBadge.RISING)
             }
         }
-        picks.map { pick -> async { runCatching { loadFeatured(pick) }.getOrNull() } }.awaitAll().filterNotNull()
-    }
 
+        picks.map { pick -> async { runCatching { loadFeatured(pick) }.getOrNull() } }
+            .awaitAll().filterNotNull()
+    }
     /** Tendencias de la semana (TMDB) → hasta 5 destacados con su "motivo". */
     private suspend fun choosePicks(filter: HomeFilter): List<Pick> {
         val trending = (tmdb.trendingAllWeek(key, 1).results + runCatching { tmdb.trendingAllWeek(key, 2).results }.getOrDefault(emptyList()))
@@ -130,7 +152,9 @@ class HomeExtrasSource @Inject constructor(
                 }
             }
             .distinctBy { it.media_type + it.id }
-        if (trending.isEmpty()) return emptyList()
+        val prioritizedTrending = prioritizeTrending(trending)
+
+        if (prioritizedTrending.isEmpty()) return emptyList()
 
         val today = isoDate(Date())
         val recentLimit = isoDate(Date(System.currentTimeMillis() - 60L * 24 * 3600 * 1000))
@@ -142,7 +166,7 @@ class HomeExtrasSource @Inject constructor(
         }
         fun dateOf(d: TmdbSearchResultDto) = (d.release_date ?: d.first_air_date).orEmpty()
         fun unused(predicate: (TmdbSearchResultDto) -> Boolean) =
-            trending.firstOrNull { it.media_type + it.id !in used && predicate(it) }
+            prioritizedTrending.firstOrNull { it.media_type + it.id !in used && predicate(it) }
 
         // 1. Recién llegada: lo más visto de la semana estrenado en los últimos 60 días.
         add(unused { dateOf(it) in recentLimit..today }, FeaturedBadge.NEW)
@@ -158,7 +182,7 @@ class HomeExtrasSource @Inject constructor(
         }
         // 4. Aclamada: la mejor nota entre las tendencias con suficientes votos.
         add(
-            trending.filter { it.media_type + it.id !in used && it.vote_count >= 300 }.maxByOrNull { it.vote_average },
+            prioritizedTrending.filter { it.media_type + it.id !in used && it.vote_count >= 300 }.maxByOrNull { it.vote_average },
             FeaturedBadge.ACCLAIMED,
         )
         return picks.take(5)
@@ -352,14 +376,116 @@ class HomeExtrasSource @Inject constructor(
 
     private suspend fun movies(q: Query, extra: Map<String, String>, page: Int = 1): List<CatalogItem> {
         val p = params(q, extra, page) ?: return emptyList()
-        return tmdb.discoverMovieQuery(key, p).results.map { it.toItem() }
+        return prioritizedMovieResults(p).map { it.toItem() }
     }
 
     private suspend fun series(q: Query, extra: Map<String, String>, page: Int = 1): List<CatalogItem> {
         val p = params(q, extra, page) ?: return emptyList()
-        return tmdb.discoverTvQuery(key, p).results.map { it.toItem() }
+        return prioritizedTvResults(p).map { it.toItem() }
+    }
+    private suspend fun prioritizedMovieResults(params: Map<String, String>): List<TmdbMovieDto> = coroutineScope {
+        val subscription = async {
+            runCatching {
+                tmdb.discoverMovieQuery(
+                    key,
+                    params + mapOf(
+                        "watch_region" to "ES",
+                        "with_watch_monetization_types" to "flatrate|free|ads",
+                    ),
+                ).results
+            }.getOrDefault(emptyList())
+        }
+        val rent = async {
+            runCatching {
+                tmdb.discoverMovieQuery(
+                    key,
+                    params + mapOf(
+                        "watch_region" to "ES",
+                        "with_watch_monetization_types" to "rent|buy",
+                    ),
+                ).results
+            }.getOrDefault(emptyList())
+        }
+        val global = async { tmdb.discoverMovieQuery(key, params).results }
+
+        (subscription.await() + rent.await() + global.await()).distinctBy { it.id }
     }
 
+    private suspend fun prioritizedTvResults(params: Map<String, String>): List<TmdbTvDto> = coroutineScope {
+        val subscription = async {
+            runCatching {
+                tmdb.discoverTvQuery(
+                    key,
+                    params + mapOf(
+                        "watch_region" to "ES",
+                        "with_watch_monetization_types" to "flatrate|free|ads",
+                    ),
+                ).results
+            }.getOrDefault(emptyList())
+        }
+        val rent = async {
+            runCatching {
+                tmdb.discoverTvQuery(
+                    key,
+                    params + mapOf(
+                        "watch_region" to "ES",
+                        "with_watch_monetization_types" to "rent|buy",
+                    ),
+                ).results
+            }.getOrDefault(emptyList())
+        }
+        val global = async { tmdb.discoverTvQuery(key, params).results }
+
+        (subscription.await() + rent.await() + global.await()).distinctBy { it.id }
+    }
+
+    private suspend fun availabilityMovieIds(monetization: String): Set<Int> =
+        runCatching {
+            tmdb.discoverMovieQuery(
+                key,
+                mapOf(
+                    "watch_region" to "ES",
+                    "with_watch_monetization_types" to monetization,
+                    "include_adult" to "false",
+                ),
+            ).results.map { it.id }.toSet()
+        }.getOrDefault(emptySet())
+
+    private suspend fun availabilityTvIds(monetization: String): Set<Int> =
+        runCatching {
+            tmdb.discoverTvQuery(
+                key,
+                mapOf(
+                    "watch_region" to "ES",
+                    "with_watch_monetization_types" to monetization,
+                    "include_adult" to "false",
+                ),
+            ).results.map { it.id }.toSet()
+        }.getOrDefault(emptySet())
+
+    private suspend fun prioritizeTrending(
+        trending: List<TmdbSearchResultDto>,
+    ): List<TmdbSearchResultDto> = coroutineScope {
+        val subscriptionMovies = async { availabilityMovieIds("flatrate|free|ads") }
+        val rentMovies = async { availabilityMovieIds("rent|buy") }
+        val subscriptionTv = async { availabilityTvIds("flatrate|free|ads") }
+        val rentTv = async { availabilityTvIds("rent|buy") }
+
+        val subM = subscriptionMovies.await()
+        val rentM = rentMovies.await()
+        val subT = subscriptionTv.await()
+        val rentT = rentTv.await()
+
+        trending.sortedBy { item ->
+            when {
+                item.media_type == "movie" && item.id in subM -> 0
+                item.media_type == "tv" && item.id in subT -> 0
+                item.media_type == "movie" && item.id in rentM -> 1
+                item.media_type == "tv" && item.id in rentT -> 1
+                else -> 2
+            }
+        }
+    }
     private suspend fun params(q: Query, extra: Map<String, String>, page: Int): Map<String, String>? {
         val p = HashMap<String, String>()
         p["include_adult"] = "false"
