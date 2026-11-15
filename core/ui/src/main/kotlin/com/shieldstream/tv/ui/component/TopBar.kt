@@ -63,6 +63,7 @@ fun TopBar(
     profileInitial: String? = null,
     profileAvatar: Int = 0,
     onProfile: () -> Unit = {},
+    showIptv: Boolean = false,
 ) {
     Box(
         modifier
@@ -72,15 +73,14 @@ fun TopBar(
         // Marca Dalton+ en la esquina superior izquierda.
         DaltonBrand(
             modifier = Modifier.align(Alignment.CenterStart).padding(start = 32.dp),
-            markSize = 40.dp,
-            nameSize = 18.sp,
+            markSize = 58.dp,
         )
         Row(
             modifier = Modifier.align(Alignment.Center),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            TopTab.entries.forEach { tab ->
+            TopTab.entries.filter { it != TopTab.IPTV || showIptv }.forEach { tab ->
                 TopBarItem(
                     icon = if (tab == TopTab.SEARCH) AppIcons.Search else null,
                     label = if (tab == TopTab.SEARCH) null else tab.label,
