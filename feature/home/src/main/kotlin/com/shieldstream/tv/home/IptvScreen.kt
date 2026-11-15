@@ -165,7 +165,9 @@ internal fun IptvScreen(
     }
 }
 
-private enum class IptvSetupMode { XTREAM, PLAYLIST }
+private enum class IptvSetupMode { TAKY_SERVER, XTREAM, PLAYLIST }
+
+private const val TAKY_SERVER_URL = "http://taky1.duckdns.org"
 
 @Composable
 private fun IptvSetup(
@@ -176,7 +178,7 @@ private fun IptvSetup(
     onCancel: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    var mode by remember { mutableStateOf(IptvSetupMode.XTREAM) }
+    var mode by remember { mutableStateOf(IptvSetupMode.TAKY_SERVER) }
     var server by remember { mutableStateOf("") }
     var username by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
@@ -195,38 +197,59 @@ private fun IptvSetup(
     ) {
         Text("Configurar IPTV", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
         Text("Elige el tipo de acceso que te ha dado tu proveedor.", color = IptvDim, fontSize = 14.sp)
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            IptvModeButton("Mi servidor", mode == IptvSetupMode.TAKY_SERVER) { mode = IptvSetupMode.TAKY_SERVER }
             IptvModeButton("Xtream Codes", mode == IptvSetupMode.XTREAM) { mode = IptvSetupMode.XTREAM }
-            IptvModeButton("Enlace de lista", mode == IptvSetupMode.PLAYLIST) { mode = IptvSetupMode.PLAYLIST }
+            IptvModeButton("Lista M3U", mode == IptvSetupMode.PLAYLIST) { mode = IptvSetupMode.PLAYLIST }
         }
-        if (mode == IptvSetupMode.XTREAM) {
-            Text("Introduce el servidor, usuario y contraseña de tu proveedor.", color = IptvDim, fontSize = 14.sp)
-            OutlinedTextField(server, { server = it }, label = { Text("Servidor (http:// o https://)") }, singleLine = true, modifier = Modifier.fillMaxWidth().focusRequester(first), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri))
-            if (server.trim().startsWith("http://", ignoreCase = true)) {
-                Text("HTTP no cifra usuario ni contraseña: alguien en la misma red podría verlos. Puedes continuar si confías en tu red; la app los guarda cifrados en este dispositivo.", color = Color(0xFFFFC76A), fontSize = 12.sp)
+        when (mode) {
+            IptvSetupMode.TAKY_SERVER -> {
+                Text("Servidor incorporado", color = IptvDim, fontSize = 14.sp)
+                Text(TAKY_SERVER_URL, color = Color(0xFFFFC76A), fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                Text("Introduce solo tu usuario y contraseña.", color = IptvDim, fontSize = 14.sp)
+                Text("HTTP no cifra las credenciales; continúa solo si confías en tu red.", color = Color(0xFFFFC76A), fontSize = 12.sp)
+                OutlinedTextField(username, { username = it }, label = { Text("Usuario") }, singleLine = true, modifier = Modifier.fillMaxWidth().focusRequester(first))
+                OutlinedTextField(password, { password = it }, label = { Text("Contraseña") }, singleLine = true, visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth())
             }
-            OutlinedTextField(username, { username = it }, label = { Text("Usuario") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-            OutlinedTextField(password, { password = it }, label = { Text("Contraseña") }, singleLine = true, visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth())
-        } else {
-            Text("Pega el enlace que te han dado. Admite listas M3U/M3U8 y enlaces compartidos de Dropbox.", color = IptvDim, fontSize = 14.sp)
-            OutlinedTextField(playlistUrl, { playlistUrl = it }, label = { Text("Enlace de lista IPTV") }, singleLine = true, modifier = Modifier.fillMaxWidth().focusRequester(playlist), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri))
-            if (playlistUrl.trim().startsWith("http://", ignoreCase = true)) {
-                Text("HTTP no cifra el enlace; si contiene usuario y contraseña, alguien en la misma red podría verlos. Puedes continuar si confías en tu red.", color = Color(0xFFFFC76A), fontSize = 12.sp)
+            IptvSetupMode.XTREAM -> {
+                Text("Introduce el servidor, usuario y contraseña de tu proveedor.", color = IptvDim, fontSize = 14.sp)
+                OutlinedTextField(server, { server = it }, label = { Text("Servidor (http:// o https://)") }, singleLine = true, modifier = Modifier.fillMaxWidth().focusRequester(first), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri))
+                if (server.trim().startsWith("http://", ignoreCase = true)) {
+                    Text("HTTP no cifra usuario ni contraseña: alguien en la misma red podría verlos. Puedes continuar si confías en tu red; la app los guarda cifrados en este dispositivo.", color = Color(0xFFFFC76A), fontSize = 12.sp)
+                }
+                OutlinedTextField(username, { username = it }, label = { Text("Usuario") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(password, { password = it }, label = { Text("Contraseña") }, singleLine = true, visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth())
+            }
+            IptvSetupMode.PLAYLIST -> {
+                Text("Pega el enlace que te han dado. Admite listas M3U/M3U8 y enlaces compartidos de Dropbox.", color = IptvDim, fontSize = 14.sp)
+                OutlinedTextField(playlistUrl, { playlistUrl = it }, label = { Text("Enlace de lista IPTV") }, singleLine = true, modifier = Modifier.fillMaxWidth().focusRequester(playlist), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri))
+                if (playlistUrl.trim().startsWith("http://", ignoreCase = true)) {
+                    Text("HTTP no cifra el enlace; si contiene usuario y contraseña, alguien en la misma red podría verlos. Puedes continuar si confías en tu red.", color = Color(0xFFFFC76A), fontSize = 12.sp)
+                }
             }
         }
         if (error != null) Text(error, color = Color(0xFFFF7777), fontSize = 14.sp)
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Button(onClick = {
-                if (mode == IptvSetupMode.XTREAM) onConnect(server, username, password) else onConnectPlaylist(playlistUrl)
+                when (mode) {
+                    IptvSetupMode.TAKY_SERVER -> onConnect(TAKY_SERVER_URL, username, password)
+                    IptvSetupMode.XTREAM -> onConnect(server, username, password)
+                    IptvSetupMode.PLAYLIST -> onConnectPlaylist(playlistUrl)
+                }
             }, enabled = !loading) {
                 if (loading) CircularProgressIndicator(Modifier.size(18.dp), color = Color.White, strokeWidth = 2.dp)
-                else Text(if (mode == IptvSetupMode.XTREAM) "Conectar" else "Cargar lista")
+                else Text(if (mode == IptvSetupMode.PLAYLIST) "Cargar lista" else "Conectar")
             }
             Button(onClick = onCancel, enabled = !loading) { Text("Cancelar") }
         }
     }
     LaunchedEffect(mode) {
-        runCatching { if (mode == IptvSetupMode.XTREAM) first.requestFocus() else playlist.requestFocus() }
+        runCatching {
+            when (mode) {
+                IptvSetupMode.TAKY_SERVER, IptvSetupMode.XTREAM -> first.requestFocus()
+                IptvSetupMode.PLAYLIST -> playlist.requestFocus()
+            }
+        }
     }
 }
 
