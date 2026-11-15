@@ -109,9 +109,15 @@ class HomeExtrasSource @Inject constructor(
                 .distinctBy { it.key }
                 .sortedByDescending { it.year ?: 0 }
             val rows = buildList {
+                if (movies.isNotEmpty()) {
+                    add(CatalogRow("platform_${platform.id}_top_movies", tr("Top 10 películas", "Top 10 movies"), movies.take(10)))
+                }
+                if (shows.isNotEmpty()) {
+                    add(CatalogRow("platform_${platform.id}_top_tv", tr("Top 10 series", "Top 10 TV shows"), shows.take(10)))
+                }
                 if (newest.isNotEmpty()) add(CatalogRow("platform_${platform.id}_new", tr("Novedades", "New releases"), newest))
-                if (movies.isNotEmpty()) add(CatalogRow("platform_${platform.id}_movies", tr("Películas", "Movies"), movies))
-                if (shows.isNotEmpty()) add(CatalogRow("platform_${platform.id}_tv", tr("Series", "TV shows"), shows))
+                if (movies.size > 10) add(CatalogRow("platform_${platform.id}_movies", tr("Más películas", "More movies"), movies.drop(10)))
+                if (shows.size > 10) add(CatalogRow("platform_${platform.id}_tv", tr("Más series", "More TV shows"), shows.drop(10)))
             }
             WatchPlatformCatalog(platform, featured, rows)
         }
