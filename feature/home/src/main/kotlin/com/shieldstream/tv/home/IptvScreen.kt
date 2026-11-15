@@ -240,7 +240,7 @@ private fun IptvModeButton(title: String, selected: Boolean, onClick: () -> Unit
         fontWeight = FontWeight.SemiBold,
         modifier = Modifier.background(if (focused) Color(0xFFF5B942) else if (selected) IptvFocused else IptvPanel, RoundedCornerShape(9.dp))
             .onFocusChanged { focused = it.isFocused }
-            .tvClickable(onClick)
+            .tvClickable(onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 9.dp),
     )
 }
