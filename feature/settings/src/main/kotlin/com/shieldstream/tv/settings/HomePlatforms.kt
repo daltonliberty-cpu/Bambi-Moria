@@ -149,7 +149,7 @@ private fun PlatformToggle(platform: WatchPlatform, shown: Boolean, onClick: () 
         modifier = modifier.fillMaxWidth()
             .background(if (focused) PlatformsFocused else Color.White.copy(alpha = 0.04f), RoundedCornerShape(10.dp))
             .border(1.dp, if (focused) Color.White else Color.White.copy(alpha = 0.06f), RoundedCornerShape(10.dp))
-            .onFocusChanged { focused = it.isFocused }.tvClickable(onClick)
+            .onFocusChanged { focused = it.isFocused }.tvClickable(onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 12.dp),
     ) {
         Box(
@@ -171,6 +171,6 @@ private fun PlatformDialogButton(text: String, onClick: () -> Unit) {
         fontSize = 17.sp,
         fontWeight = FontWeight.SemiBold,
         modifier = Modifier.background(if (focused) Color.White else Color.White.copy(alpha = 0.12f), RoundedCornerShape(10.dp))
-            .onFocusChanged { focused = it.isFocused }.tvClickable(onClick).padding(horizontal = 22.dp, vertical = 12.dp),
+            .onFocusChanged { focused = it.isFocused }.tvClickable(onClick = onClick).padding(horizontal = 22.dp, vertical = 12.dp),
     )
 }
