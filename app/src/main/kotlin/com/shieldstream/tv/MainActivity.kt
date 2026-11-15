@@ -5,6 +5,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.lifecycle.lifecycleScope
 import com.shieldstream.tv.domain.SelectedContentHolder
+import com.shieldstream.tv.domain.SelectedIptvChannelHolder
 import com.shieldstream.tv.domain.MoriaDatabaseManager
 import com.shieldstream.tv.domain.TraktRepository
 import com.shieldstream.tv.domain.UpdateRepository
@@ -20,6 +21,9 @@ class MainActivity : ComponentActivity() {
     lateinit var holder: SelectedContentHolder
 
     @Inject
+    lateinit var iptvChannelHolder: SelectedIptvChannelHolder
+
+    @Inject
     lateinit var trakt: TraktRepository
 
     @Inject
@@ -32,7 +36,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         setContent {
             ShieldStreamTheme {
-                AppNavHost(holder = holder)
+                AppNavHost(holder = holder, iptvChannelHolder = iptvChannelHolder)
             }
         }
     }

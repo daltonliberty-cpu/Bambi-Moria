@@ -29,6 +29,8 @@ import com.shieldstream.tv.domain.SkipSegmentsRepository
 import com.shieldstream.tv.data.repository.MyListRepositoryImpl
 import com.shieldstream.tv.domain.MyListRepository
 import com.shieldstream.tv.domain.WatchPlatformRepository
+import com.shieldstream.tv.domain.IptvRepository
+import com.shieldstream.tv.data.repository.XtreamIptvRepositoryImpl
 import com.shieldstream.tv.data.repository.HomeExtrasSource
 import dagger.Binds
 import dagger.Module
@@ -71,6 +73,10 @@ abstract class DataModule {
     @Binds
     @Singleton
     abstract fun bindWatchPlatformRepository(impl: HomeExtrasSource): WatchPlatformRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindIptvRepository(impl: XtreamIptvRepositoryImpl): IptvRepository
 
     @Binds
     @Singleton

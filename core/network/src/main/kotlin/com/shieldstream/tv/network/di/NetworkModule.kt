@@ -4,6 +4,7 @@ import com.shieldstream.tv.model.Lang
 import com.shieldstream.tv.network.api.RealDebridApi
 import com.shieldstream.tv.network.api.TmdbApi
 import com.shieldstream.tv.network.api.TorrentioApi
+import com.shieldstream.tv.network.api.XtreamApi
 import android.content.Context
 import android.content.pm.ApplicationInfo
 import dagger.Module
@@ -78,6 +79,16 @@ object NetworkModule {
             }
             .build()
         return buildRetrofit(ApiConfig.TMDB_BASE_URL, tmdbClient, json).create(TmdbApi::class.java)
+    }
+
+    @Provides
+    @Singleton
+    fun provideXtreamApi(client: OkHttpClient, json: Json): XtreamApi {
+        // No registrar URLs: los paneles Xtream llevan las credenciales en la consulta y en la ruta del canal.
+        val privateClient = client.newBuilder().apply {
+            interceptors().removeAll { it is HttpLoggingInterceptor }
+        }.build()
+        return buildRetrofit("https://example.invalid/", privateClient, json).create(XtreamApi::class.java)
     }
 
     private fun buildRetrofit(baseUrl: String, client: OkHttpClient, json: Json): Retrofit =

@@ -1,0 +1,280 @@
+package com.shieldstream.tv.home
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewModelScope
+import coil.compose.AsyncImage
+import com.shieldstream.tv.domain.IptvRepository
+import com.shieldstream.tv.model.IptvCategory
+import com.shieldstream.tv.model.IptvChannel
+import com.shieldstream.tv.ui.component.tvClickable
+import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import javax.inject.Inject
+
+private val IptvBackground = Color(0xFF101116)
+private val IptvPanel = Color(0xFF1A1C27)
+private val IptvFocused = Color(0xFF303343)
+private val IptvDim = Color.White.copy(alpha = 0.62f)
+
+data class IptvUiState(
+    val configured: Boolean = false,
+    val loading: Boolean = false,
+    val categories: List<IptvCategory> = emptyList(),
+    val channels: List<IptvChannel> = emptyList(),
+    val error: String? = null,
+)
+
+@Composable
+internal fun IptvScreen(
+    onOpenChannel: (IptvChannel) -> Unit,
+    viewModel: IptvViewModel = hiltViewModel(),
+) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    var showSetup by remember { mutableStateOf(!state.configured) }
+    var selectedCategoryId by remember { mutableStateOf<String?>(null) }
+    val focusRequester = remember { FocusRequester() }
+
+    LaunchedEffect(state.configured) { if (!state.configured) showSetup = true }
+    LaunchedEffect(state.categories) { if (selectedCategoryId !in state.categories.map { it.id }) selectedCategoryId = null }
+
+    Box(Modifier.fillMaxSize().background(IptvBackground).padding(horizontal = 36.dp, vertical = 24.dp)) {
+        if (!state.configured || showSetup) {
+            IptvSetup(
+                loading = state.loading,
+                error = state.error,
+                onConnect = viewModel::connect,
+                onCancel = { if (state.configured) showSetup = false },
+                modifier = Modifier.align(Alignment.Center),
+            )
+        } else {
+            Column(Modifier.fillMaxSize()) {
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                    Column(Modifier.weight(1f)) {
+                        Text("TV en directo", color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+                        Text("Elige un grupo y abre un canal", color = IptvDim, fontSize = 15.sp)
+                    }
+                    IptvAction("Actualizar", onClick = viewModel::refresh)
+                    Spacer(Modifier.width(10.dp))
+                    IptvAction("Cambiar cuenta", onClick = { showSetup = true })
+                    Spacer(Modifier.width(10.dp))
+                    IptvAction("Desconectar", onClick = viewModel::disconnect)
+                }
+                Spacer(Modifier.height(22.dp))
+                if (state.loading && state.channels.isEmpty()) {
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Color.White) }
+                } else if (state.error != null && state.channels.isEmpty()) {
+                    Column(Modifier.align(Alignment.CenterHorizontally), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(state.error.orEmpty(), color = Color.White, fontSize = 18.sp)
+                        Spacer(Modifier.height(14.dp))
+                        IptvAction("Reintentar", onClick = viewModel::refresh)
+                    }
+                } else {
+                    Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+                        Column(
+                            Modifier.width(300.dp).fillMaxHeight().background(IptvPanel, RoundedCornerShape(14.dp)).padding(10.dp),
+                        ) {
+                            Text("GRUPOS", color = IptvDim, fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(12.dp))
+                            LazyColumn(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                item(key = "all_channels") {
+                                    IptvCategoryButton("Todos los canales", selectedCategoryId == null, { selectedCategoryId = null }, Modifier.focusRequester(focusRequester))
+                                }
+                                items(state.categories, key = { it.id }) { category ->
+                                    IptvCategoryButton(category.name, selectedCategoryId == category.id, { selectedCategoryId = category.id })
+                                }
+                            }
+                        }
+                        val channels = remember(state.channels, selectedCategoryId) {
+                            if (selectedCategoryId == null) state.channels else state.channels.filter { it.categoryId == selectedCategoryId }
+                        }
+                        Column(Modifier.weight(1f).fillMaxHeight()) {
+                            Text(
+                                selectedCategoryId?.let { id -> state.categories.firstOrNull { it.id == id }?.name } ?: "Todos los canales",
+                                color = Color.White,
+                                fontSize = 19.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier.padding(start = 6.dp, bottom = 10.dp),
+                            )
+                            if (channels.isEmpty()) {
+                                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                    Text("No hay canales en este grupo.", color = IptvDim, fontSize = 17.sp)
+                                }
+                            } else {
+                                LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    items(channels, key = { it.id }) { channel ->
+                                        IptvChannelButton(channel, onClick = { onOpenChannel(channel) })
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            LaunchedEffect(state.configured, showSetup) { if (!showSetup) runCatching { focusRequester.requestFocus() } }
+        }
+    }
+}
+
+@Composable
+private fun IptvSetup(
+    loading: Boolean,
+    error: String?,
+    onConnect: (String, String, String) -> Unit,
+    onCancel: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var server by remember { mutableStateOf("") }
+    var username by remember { mutableStateOf("") }
+    var password by remember { mutableStateOf("") }
+    val first = remember { FocusRequester() }
+    Column(
+        modifier.width(680.dp).background(IptvPanel, RoundedCornerShape(18.dp)).padding(30.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Text("Conectar Xtream Codes", color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+        Text("Introduce la dirección HTTPS, usuario y contraseña que te dio tu proveedor.", color = IptvDim, fontSize = 15.sp)
+        OutlinedTextField(server, { server = it }, label = { Text("Servidor (https://...) ") }, singleLine = true, modifier = Modifier.fillMaxWidth().focusRequester(first), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri))
+        OutlinedTextField(username, { username = it }, label = { Text("Usuario") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(password, { password = it }, label = { Text("Contraseña") }, singleLine = true, visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth())
+        if (error != null) Text(error, color = Color(0xFFFF7777), fontSize = 14.sp)
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Button(onClick = { onConnect(server, username, password) }, enabled = !loading) {
+                if (loading) CircularProgressIndicator(Modifier.size(18.dp), color = Color.White, strokeWidth = 2.dp) else Text("Conectar")
+            }
+            Button(onClick = onCancel, enabled = !loading) { Text("Cancelar") }
+        }
+    }
+    LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
+}
+
+@Composable
+private fun IptvCategoryButton(name: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    var focused by remember { mutableStateOf(false) }
+    Text(
+        name,
+        color = if (focused) Color.Black else Color.White,
+        fontSize = 15.sp,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+        modifier = modifier.fillMaxWidth()
+            .background(if (focused) Color.White else if (selected) IptvFocused else Color.Transparent, RoundedCornerShape(9.dp))
+            .onFocusChanged { focused = it.isFocused }
+            .tvClickable(onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 11.dp),
+    )
+}
+
+@Composable
+private fun IptvChannelButton(channel: IptvChannel, onClick: () -> Unit) {
+    var focused by remember { mutableStateOf(false) }
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.fillMaxWidth()
+            .background(if (focused) IptvFocused else IptvPanel, RoundedCornerShape(10.dp))
+            .border(1.dp, if (focused) Color.White.copy(alpha = 0.7f) else Color.Transparent, RoundedCornerShape(10.dp))
+            .onFocusChanged { focused = it.isFocused }
+            .tvClickable(onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 10.dp),
+    ) {
+        AsyncImage(channel.iconUrl, contentDescription = null, modifier = Modifier.size(width = 72.dp, height = 42.dp))
+        Spacer(Modifier.width(14.dp))
+        Text(channel.name, color = Color.White, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+        Text("▶", color = IptvDim, fontSize = 16.sp, modifier = Modifier.padding(horizontal = 8.dp))
+    }
+}
+
+@Composable
+private fun IptvAction(title: String, onClick: () -> Unit) {
+    var focused by remember { mutableStateOf(false) }
+    Text(
+        title,
+        color = if (focused) Color.Black else Color.White,
+        fontSize = 14.sp,
+        modifier = Modifier.background(if (focused) Color.White else IptvPanel, RoundedCornerShape(10.dp))
+            .onFocusChanged { focused = it.isFocused }.tvClickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 10.dp),
+    )
+}
+
+@HiltViewModel
+class IptvViewModel @Inject constructor(private val repository: IptvRepository) : ViewModel() {
+    private val _state = MutableStateFlow(IptvUiState(configured = repository.isConfigured))
+    val state: StateFlow<IptvUiState> = _state.asStateFlow()
+
+    init { if (repository.isConfigured) refresh() }
+
+    fun connect(server: String, username: String, password: String) {
+        viewModelScope.launch {
+            _state.update { it.copy(loading = true, error = null) }
+            runCatching {
+                repository.saveCredentials(server, username, password)
+                repository.getLiveCategories() to repository.getLiveChannels()
+            }.onSuccess { (categories, channels) ->
+                _state.value = IptvUiState(configured = true, categories = categories, channels = channels)
+            }.onFailure { error ->
+                _state.update { it.copy(configured = repository.isConfigured, loading = false, error = error.message ?: "No se pudo conectar.") }
+            }
+        }
+    }
+
+    fun refresh() {
+        if (!repository.isConfigured) return
+        viewModelScope.launch {
+            _state.update { it.copy(loading = true, error = null) }
+            runCatching { repository.getLiveCategories() to repository.getLiveChannels() }
+                .onSuccess { (categories, channels) -> _state.value = IptvUiState(configured = true, categories = categories, channels = channels) }
+                .onFailure { error -> _state.update { it.copy(loading = false, error = error.message ?: "No se pudieron cargar los canales.") } }
+        }
+    }
+
+    fun disconnect() {
+        viewModelScope.launch {
+            repository.clearCredentials()
+            _state.value = IptvUiState()
+        }
+    }
+}

@@ -19,6 +19,7 @@ import androidx.compose.ui.graphics.Color
 import com.shieldstream.tv.model.CatalogItem
 import com.shieldstream.tv.model.Category
 import com.shieldstream.tv.model.HomeFilter
+import com.shieldstream.tv.model.IptvChannel
 import com.shieldstream.tv.model.WatchPlatform
 import com.shieldstream.tv.ui.component.TopBar
 import com.shieldstream.tv.ui.component.TopTab
@@ -31,6 +32,7 @@ import com.shieldstream.tv.ui.component.onBackKey
 @Composable
 fun MainScreen(
     onOpenItem: (CatalogItem) -> Unit,
+    onOpenIptvChannel: (IptvChannel) -> Unit,
     onOpenSettings: () -> Unit,
     /** Perfil activo para el avatar del menú (null = sin avatar). */
     profileInitial: String? = null,
@@ -87,13 +89,15 @@ fun MainScreen(
                 onBack = { category = null },
             )
             // Buscar y Mi lista: menú arriba fijo y la pantalla debajo. Atrás (fuera del menú) → menú.
-            tab == TopTab.SEARCH || tab == TopTab.MY_LIST -> {
+            tab == TopTab.SEARCH || tab == TopTab.MY_LIST || tab == TopTab.IPTV -> {
                 var topBarFocused by remember { mutableStateOf(false) }
                 Column(Modifier.fillMaxSize().onBackKey(enabled = !topBarFocused) { focusTopBar() }) {
                     topBar(Modifier.onFocusChanged { topBarFocused = it.hasFocus })
                     Box(Modifier.fillMaxWidth().weight(1f)) {
                         if (tab == TopTab.SEARCH) {
                             SearchScreen(onItemClick = onOpenItem)
+                        } else if (tab == TopTab.IPTV) {
+                            IptvScreen(onOpenChannel = onOpenIptvChannel)
                         } else {
                             saveable.SaveableStateProvider("tab_${tab.name}") { MyListScreen(onItemClick = onOpenItem) }
                         }

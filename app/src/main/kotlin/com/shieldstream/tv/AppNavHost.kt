@@ -1,6 +1,7 @@
 package com.shieldstream.tv
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -12,8 +13,10 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import com.shieldstream.tv.details.DetailsScreen
 import com.shieldstream.tv.domain.SelectedContentHolder
+import com.shieldstream.tv.domain.SelectedIptvChannelHolder
 import com.shieldstream.tv.home.MainScreen
 import com.shieldstream.tv.player.PlayerScreen
+import com.shieldstream.tv.player.IptvPlayerScreen
 import com.shieldstream.tv.settings.SettingsScreen
 import com.shieldstream.tv.settings.SetupGateViewModel
 import com.shieldstream.tv.settings.SetupScreen
@@ -25,7 +28,7 @@ import com.shieldstream.tv.settings.profiles.TraktConnectScreen
 import com.shieldstream.tv.settings.update.UpdatePrompt
 
 @Composable
-fun AppNavHost(holder: SelectedContentHolder) {
+fun AppNavHost(holder: SelectedContentHolder, iptvChannelHolder: SelectedIptvChannelHolder) {
     val navController = rememberNavController()
     // Instalación nueva (sin clave de TMDB o sin ningún debrid): la guía de configuración va antes del Inicio.
     // Después, como Netflix, cada vez que se abre la app: "¿Quién está viendo?".
@@ -82,6 +85,12 @@ fun AppNavHost(holder: SelectedContentHolder) {
                         navController.navigate("details")
                     }
                 },
+                onOpenIptvChannel = { channel ->
+                    if (entry.isVisible()) {
+                        iptvChannelHolder.select(channel)
+                        navController.navigate("iptv_player")
+                    }
+                },
                 onOpenSettings = { navController.navigate("settings") },
             )
             // Versión nueva en GitHub: el aviso sale aquí y en "¿Quién está viendo?", nunca durante la reproducción.
@@ -95,6 +104,19 @@ fun AppNavHost(holder: SelectedContentHolder) {
         }
         composable("player") {
             PlayerScreen(onBack = { navController.popBackStack() })
+        }
+        composable("iptv_player") {
+            val channel = iptvChannelHolder.current()
+            LaunchedEffect(channel) {
+                if (channel == null) navController.popBackStack()
+            }
+            if (channel != null) IptvPlayerScreen(
+                channel = channel,
+                onBack = {
+                    iptvChannelHolder.clear()
+                    navController.popBackStack()
+                },
+            )
         }
         composable("settings") {
             SettingsScreen(

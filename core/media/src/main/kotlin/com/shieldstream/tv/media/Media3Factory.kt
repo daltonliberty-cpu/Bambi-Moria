@@ -43,7 +43,7 @@ import android.media.MediaCodecInfo.CodecProfileLevel as AndroidProfileLevel
 class Media3Factory @Inject constructor(
     @ApplicationContext private val context: Context,
 ) {
-    fun createPlayer(maxBufferSeconds: Int): ExoPlayer {
+    fun createPlayer(maxBufferSeconds: Int, logEvents: Boolean = true): ExoPlayer {
         val codecSelector = MediaCodecSelector { mimeType, secure, tunneling ->
             val infos = MediaCodecSelector.DEFAULT.getDecoderInfos(mimeType, secure, tunneling)
             if (mimeType == MimeTypes.VIDEO_DOLBY_VISION) {
@@ -93,7 +93,7 @@ class Media3Factory @Inject constructor(
             .build()
             // Log de decoders/formatos/errores (tag EventLogger) para diagnosticar pantallas negras.
             // Solo en "Bambi (pruebas)".
-            .also { if (context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0) it.addAnalyticsListener(EventLogger()) }
+            .also { if (logEvents && context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0) it.addAnalyticsListener(EventLogger()) }
     }
 }
 
