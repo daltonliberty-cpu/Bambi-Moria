@@ -91,8 +91,8 @@ fun UpdatePrompt(viewModel: UpdateViewModel = hiltViewModel()) {
                 is UpdateState.Installing -> UpdateBody(
                     title = tr("Listo para instalar", "Ready to install"),
                     subtitle = tr(
-                        "Pulsa \"Instalar\" en la ventana de Android. Bambi se cerrará y al abrirla ya estará la ${s.update.version}.",
-                        "Press \"Install\" in Android's window. Bambi will close and reopen with ${s.update.version}.",
+                        "Pulsa \"Instalar\" en la ventana de Android. Dalton+ se cerrará y al abrirla ya estará la ${s.update.version}.",
+                        "Press \"Install\" in Android's window. Dalton+ will close and reopen with ${s.update.version}.",
                     ),
                     update = null,
                 ) {
@@ -101,8 +101,8 @@ fun UpdatePrompt(viewModel: UpdateViewModel = hiltViewModel()) {
                 is UpdateState.NeedsPermission -> UpdateBody(
                     title = tr("Falta un permiso (solo la primera vez)", "One permission needed (first time only)"),
                     subtitle = tr(
-                        "Android pide permitir que Bambi instale apps. En la pantalla que se abre, activa Bambi y vuelve con Atrás.",
-                        "Android asks to allow Bambi to install apps. In the screen that opens, turn Bambi on and come back with Back.",
+                        "Android pide permitir que Dalton+ instale apps. En la pantalla que se abre, activa Dalton+ y vuelve con Atrás.",
+                        "Android asks to allow Dalton+ to install apps. In the screen that opens, turn Dalton+ on and come back with Back.",
                     ),
                     update = null,
                 ) {
@@ -184,7 +184,7 @@ private fun ProgressBar(progress: Float) {
 
 /**
  * Tarjeta de Ajustes → "Actualizaciones": OK busca ahora; si hay versión nueva, OK la instala.
- * En "Bambi (pruebas)" solo informa (esa app no se actualiza sola).
+ * En "Dalton+ (pruebas)" solo informa (esa app no se actualiza sola).
  */
 @Composable
 fun UpdateCard(viewModel: UpdateViewModel = hiltViewModel()) {
@@ -195,7 +195,7 @@ fun UpdateCard(viewModel: UpdateViewModel = hiltViewModel()) {
         UpdateState.Unsupported -> tr("Actualizaciones", "Updates") to
             tr("La app de pruebas no se actualiza sola: se instala desde el ordenador.", "The testing app doesn't self-update: it's installed from the computer.")
         UpdateState.Idle -> tr("Buscar actualizaciones", "Check for updates") to
-            tr("Bambi mira sola si hay versión nueva al abrirse. OK para mirar ahora.", "Bambi checks for new versions when it opens. OK to check now.")
+            tr("Dalton+ mira sola si hay versión nueva al abrirse. OK para mirar ahora.", "Dalton+ checks for new versions when it opens. OK to check now.")
         UpdateState.Checking -> tr("Buscando actualizaciones…", "Checking for updates…") to ""
         is UpdateState.UpToDate -> tr("Estás al día", "You're up to date") to
             tr("Tienes la última versión (${s.current}). OK para volver a mirar.", "You have the latest version (${s.current}). OK to check again.")
@@ -203,7 +203,7 @@ fun UpdateCard(viewModel: UpdateViewModel = hiltViewModel()) {
             tr("OK para descargarla e instalarla.", "OK to download and install it.")
         is UpdateState.Downloading -> tr("Descargando ${s.update.version}…", "Downloading ${s.update.version}…") to "${(s.progress * 100).toInt()} %"
         is UpdateState.NeedsPermission -> tr("Falta permiso para instalar", "Install permission needed") to
-            tr("OK abre la lista: activa Bambi y vuelve con Atrás.", "OK opens the list: turn Bambi on and come back with Back.")
+            tr("OK abre la lista: activa Dalton+ y vuelve con Atrás.", "OK opens the list: turn Dalton+ on and come back with Back.")
         is UpdateState.Installing -> tr("Listo para instalar", "Ready to install") to
             tr("Pulsa \"Instalar\" en la ventana de Android.", "Press \"Install\" in Android's window.")
         is UpdateState.Failed -> tr("No se pudo actualizar", "Couldn't update") to s.message

@@ -320,7 +320,7 @@ private fun TraktCard(
     val user = state.profile.traktUser
     val (title, subtitle) = when {
         !state.traktAvailable -> tr("Trakt no disponible", "Trakt not available") to
-            tr("Esta versión de Bambi no tiene traktClientId.", "This build of Bambi has no traktClientId.")
+            tr("Esta versión de Dalton+ no tiene traktClientId.", "This build of Dalton+ has no traktClientId.")
         user != null && state.confirmDisconnect -> tr("¿Desconectar Trakt?", "Disconnect Trakt?") to
             tr("Pulsa OK otra vez para desconectar @$user", "Press OK again to disconnect @$user")
         user != null -> tr("Trakt: conectado como @$user", "Trakt: connected as @$user") to

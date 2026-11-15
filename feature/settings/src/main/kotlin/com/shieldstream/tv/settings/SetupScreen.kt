@@ -6,7 +6,6 @@ import com.shieldstream.tv.model.Lang
 import com.shieldstream.tv.model.AppLanguage
 import com.shieldstream.tv.model.tr
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -57,7 +56,6 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -75,17 +73,17 @@ import com.google.zxing.qrcode.QRCodeWriter
 import com.google.zxing.qrcode.decoder.ErrorCorrectionLevel
 import com.shieldstream.tv.domain.ApiService
 import com.shieldstream.tv.domain.DebridService
-import com.shieldstream.tv.ui.R
+import com.shieldstream.tv.ui.component.DaltonBrand
 import com.shieldstream.tv.ui.component.TvButton
 import com.shieldstream.tv.ui.component.onBackKey
 import com.shieldstream.tv.ui.theme.DisplayFont
 
-private val Background = Brush.verticalGradient(listOf(Color(0xFF151622), Color.Black))
-private val Panel = Color(0xFF1A1C27)
+private val Background = Brush.verticalGradient(listOf(Color(0xFF0B1220), Color.Black))
+private val Panel = Color(0xFF172231)
 private val Muted = Color.White.copy(alpha = 0.62f)
 private val Green = Color(0xFF46D369)
 private val Red = Color(0xFFFF5A5F)
-private val Accent = Color(0xFFE50914)
+private val Accent = Color(0xFF24D6C3)
 
 /**
  * Guía de configuración (primer arranque sin claves, o desde Ajustes → "Guía de configuración").
@@ -125,7 +123,7 @@ fun SetupScreen(
                     state = s,
                     service = ApiService.TMDB,
                     title = tr("Catálogo", "Catalog"),
-                    intro = tr("Bambi saca de TMDB las portadas, sinopsis, temporadas y edades recomendadas. La clave es gratis.", "Bambi gets artwork, synopses, seasons and age ratings from TMDB. The key is free."),
+                    intro = tr("Dalton+ saca de TMDB las portadas, sinopsis, temporadas y edades recomendadas. La clave es gratis.", "Dalton+ gets artwork, synopses, seasons and age ratings from TMDB. The key is free."),
                     steps = listOf(
                         tr("Crea una cuenta gratis en themoviedb.org (o entra con la tuya).", "Create a free account at themoviedb.org (or sign in)."),
                         tr("En tu perfil: Ajustes → API → solicita una clave de uso personal.", "In your profile: Settings → API → request a key for personal use."),
@@ -209,9 +207,7 @@ private fun debridSteps(debrid: DebridService): List<String> = when (debrid) {
 @Composable
 private fun SetupHeader(step: SetupStep) {
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-        Image(painterResource(R.drawable.bambi_logo), contentDescription = null, modifier = Modifier.size(36.dp))
-        Spacer(Modifier.width(10.dp))
-        Image(painterResource(R.drawable.bambi_wordmark), contentDescription = "Bambi", modifier = Modifier.height(13.dp))
+        DaltonBrand(markSize = 36.dp, nameSize = 18.sp)
         Spacer(Modifier.weight(1f))
         step.number?.let { n ->
             Text(tr("PASO $n DE 3", "STEP $n OF 3"), fontFamily = DisplayFont, fontSize = 22.sp, color = Muted)
@@ -244,9 +240,9 @@ private fun ColumnScope.WelcomeStep(onStart: () -> Unit, onLater: () -> Unit, on
         verticalArrangement = Arrangement.Center,
         modifier = Modifier.fillMaxWidth().weight(1f),
     ) {
-        Image(painterResource(R.drawable.bambi_logo), contentDescription = null, modifier = Modifier.size(120.dp))
+        DaltonBrand(markSize = 120.dp, nameSize = 44.sp)
         Spacer(Modifier.height(16.dp))
-        Text(tr("Vamos a dejar Bambi listo", "Let's get Bambi ready"), fontFamily = DisplayFont, fontSize = 44.sp, color = Color.White)
+        Text(tr("Vamos a dejar Dalton+ listo", "Let's get Dalton+ ready"), fontFamily = DisplayFont, fontSize = 44.sp, color = Color.White)
         Text(
             tr("Son 3 pasos y solo se hace una vez. Ten a mano el móvil o el ordenador para sacar las claves.", "It takes 3 steps and you only do it once. Keep your phone or computer handy to get the keys."),
             style = MaterialTheme.typography.bodyLarge,

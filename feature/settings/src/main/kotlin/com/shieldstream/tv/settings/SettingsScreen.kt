@@ -818,7 +818,7 @@ private fun AboutCard() {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(
-                    if (testing) tr("Bambi (pruebas)", "Bambi (testing)") else "Bambi",
+                    if (testing) tr("Dalton+ (pruebas)", "Dalton+ (testing)") else "Dalton+",
                     style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
                     color = Color.White,
                 )

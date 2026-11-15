@@ -68,24 +68,12 @@ fun TopBar(
             .fillMaxWidth()
             .height(64.dp),
     ) {
-        // Marca arriba a la izquierda: gatito + "BAMBI" (no enfocable). Las esquinas redondeadas ya vienen
-        // en el PNG: sin clip, que en la Shield se perdía.
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
+        // Marca Dalton+ en la esquina superior izquierda.
+        DaltonBrand(
             modifier = Modifier.align(Alignment.CenterStart).padding(start = 32.dp),
-        ) {
-            Image(
-                painter = painterResource(R.drawable.bambi_logo),
-                contentDescription = "Bambi",
-                modifier = Modifier.size(40.dp),
-            )
-            Spacer(Modifier.width(12.dp))
-            Image(
-                painter = painterResource(R.drawable.bambi_wordmark),
-                contentDescription = null,
-                modifier = Modifier.height(14.dp),
-            )
-        }
+            markSize = 40.dp,
+            nameSize = 18.sp,
+        )
         Row(
             modifier = Modifier.align(Alignment.Center),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -132,7 +120,7 @@ private fun ProfileButton(initial: String, avatar: Int, onClick: () -> Unit) {
             }
             .border(
                 width = 2.dp,
-                color = if (focused) Color.White else Color.Transparent,
+                color = if (focused) Color(0xFFF5B942) else Color.Transparent,
                 shape = RoundedCornerShape(8.dp),
             )
             .padding(3.dp)
@@ -154,12 +142,12 @@ private fun TopBarItem(
     var focused by remember { mutableStateOf(false) }
     val scale by animateFloatAsState(if (focused) 1.06f else 1f, label = "topBarScale")
     val background = when {
-        focused -> Color.White
+        focused -> Color(0xFFF5B942)
         selected -> Color.White.copy(alpha = 0.18f)
         else -> Color.Transparent
     }
     val foreground = when {
-        focused -> Color.Black
+        focused -> Color(0xFF0B1220)
         selected -> Color.White
         else -> Color.White.copy(alpha = 0.75f)
     }
