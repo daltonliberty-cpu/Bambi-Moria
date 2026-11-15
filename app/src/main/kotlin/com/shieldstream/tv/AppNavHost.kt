@@ -17,6 +17,7 @@ import com.shieldstream.tv.home.MainScreen
 import com.shieldstream.tv.player.PlayerScreen
 import com.shieldstream.tv.player.IptvPlayerScreen
 import com.shieldstream.tv.settings.SettingsScreen
+import com.shieldstream.tv.settings.SettingsViewModel
 import com.shieldstream.tv.settings.SetupGateViewModel
 import com.shieldstream.tv.settings.SetupScreen
 import com.shieldstream.tv.settings.profiles.ProfileEditScreen
@@ -73,8 +74,11 @@ fun AppNavHost(holder: SelectedContentHolder, iptvChannelHolder: SelectedIptvCha
         // que apilaban fichas/reproductores de otro título.
         composable("main") { entry ->
             val profiles: ProfilesViewModel = hiltViewModel()
+            val settingsViewModel: SettingsViewModel = hiltViewModel()
+            val showIptv by settingsViewModel.showIptv.collectAsState()
             val active by profiles.active.collectAsState()
             MainScreen(
+                showIptv = showIptv,
                 profileInitial = active.initial,
                 profileAvatar = active.avatar,
                 onSwitchProfile = { if (entry.isVisible()) navController.navigate("profiles") },
