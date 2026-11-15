@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -34,12 +35,16 @@ fun MainScreen(
     onOpenItem: (CatalogItem) -> Unit,
     onOpenIptvChannel: (IptvChannel) -> Unit,
     onOpenSettings: () -> Unit,
+    showIptv: Boolean = false,
     /** Perfil activo para el avatar del menú (null = sin avatar). */
     profileInitial: String? = null,
     profileAvatar: Int = 0,
     onSwitchProfile: () -> Unit = {},
 ) {
     var tab by rememberSaveable { mutableStateOf(TopTab.HOME) }
+    LaunchedEffect(showIptv) {
+        if (!showIptv && tab == TopTab.IPTV) tab = TopTab.HOME
+    }
     var category by rememberSaveable { mutableStateOf<Category?>(null) }
     var watchPlatform by remember { mutableStateOf<WatchPlatform?>(null) }
     // Tras cambiar de pestaña, el foco se queda en el menú (como Netflix) en vez de saltar a la portada.
@@ -54,6 +59,7 @@ fun MainScreen(
     val topBar: @Composable (Modifier) -> Unit = { modifier ->
         TopBar(
             selected = tab,
+            showIptv = showIptv,
             onSelect = { selected ->
                 if (selected != tab) {
                     tab = selected
