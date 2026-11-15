@@ -29,6 +29,13 @@ class SettingsRepositoryImpl @Inject constructor(
     )
     private val maxBufferFlow = MutableStateFlow(prefs.getInt(KEY_BUFFER, DEFAULT_BUFFER))
     private val seekThumbnailsFlow = MutableStateFlow(prefs.getBoolean(KEY_SEEK_THUMBNAILS, true))
+    private val showIptvFlow = MutableStateFlow(prefs.getBoolean(KEY_SHOW_IPTV, false))
+    override val showIptv: Flow<Boolean> = showIptvFlow
+
+    override suspend fun setShowIptv(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_SHOW_IPTV, enabled).apply()
+        showIptvFlow.value = enabled
+    }
     private val spanishFirstFlow = MutableStateFlow(prefs.getBoolean(KEY_SPANISH_FIRST, !Lang.isEnglish))
     override val spanishFirst: Flow<Boolean> = spanishFirstFlow
 
@@ -133,6 +140,7 @@ class SettingsRepositoryImpl @Inject constructor(
         const val KEY_PROVIDER = "catalog_provider"
         const val KEY_BUFFER = "max_buffer_seconds"
         const val KEY_SEEK_THUMBNAILS = "seek_thumbnails"
+        const val KEY_SHOW_IPTV = "show_iptv_experimental"
         const val KEY_SPANISH_FIRST = "spanish_first"
         const val KEY_HIDDEN_CATEGORIES = "hidden_categories"
         const val KEY_HIDDEN_WATCH_PLATFORMS = "hidden_watch_platforms"
