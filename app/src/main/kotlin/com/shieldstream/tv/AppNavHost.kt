@@ -13,7 +13,6 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import com.shieldstream.tv.details.DetailsScreen
 import com.shieldstream.tv.domain.SelectedContentHolder
-import com.shieldstream.tv.domain.SelectedIptvChannelHolder
 import com.shieldstream.tv.home.MainScreen
 import com.shieldstream.tv.player.PlayerScreen
 import com.shieldstream.tv.player.IptvPlayerScreen

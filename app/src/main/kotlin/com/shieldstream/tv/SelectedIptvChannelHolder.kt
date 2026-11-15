@@ -1,4 +1,4 @@
-package com.shieldstream.tv.domain
+package com.shieldstream.tv
 
 import com.shieldstream.tv.model.IptvChannel
 import javax.inject.Inject

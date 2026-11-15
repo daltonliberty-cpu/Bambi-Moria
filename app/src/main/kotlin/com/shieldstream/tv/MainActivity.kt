@@ -5,7 +5,6 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.lifecycle.lifecycleScope
 import com.shieldstream.tv.domain.SelectedContentHolder
-import com.shieldstream.tv.domain.SelectedIptvChannelHolder
 import com.shieldstream.tv.domain.MoriaDatabaseManager
 import com.shieldstream.tv.domain.TraktRepository
 import com.shieldstream.tv.domain.UpdateRepository
