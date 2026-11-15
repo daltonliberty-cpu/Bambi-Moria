@@ -146,8 +146,15 @@ internal fun FeaturedCarousel(
 private fun FeaturedSlide(featured: FeaturedItem) {
     val item = featured.item
     Box(Modifier.fillMaxSize().background(Color(0xFF111114))) {
+        // El póster queda debajo para que siga visible si el fondo falla al descargarse o decodificarse.
         AsyncImage(
-            model = item.backdropUrl,
+            model = item.posterUrl,
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.fillMaxSize(),
+        )
+        AsyncImage(
+            model = item.backdropUrl?.takeIf { it.isNotBlank() && it != item.posterUrl },
             contentDescription = null,
             contentScale = ContentScale.Crop,
             modifier = Modifier.fillMaxSize(),
