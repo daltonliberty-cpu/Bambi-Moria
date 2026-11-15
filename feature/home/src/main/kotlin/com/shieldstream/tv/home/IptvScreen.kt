@@ -21,12 +21,14 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -83,6 +85,17 @@ internal fun IptvScreen(
     var showSetup by remember { mutableStateOf(!state.configured) }
     var selectedCategoryId by remember { mutableStateOf<String?>(null) }
     val focusRequester = remember { FocusRequester() }
+    val lifecycleOwner = LocalLifecycleOwner.current
+
+    DisposableEffect(lifecycleOwner, state.configured, showSetup) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME && state.configured && !showSetup) {
+                runCatching { focusRequester.requestFocus() }
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
 
     LaunchedEffect(state.configured) { if (!state.configured) showSetup = true }
     LaunchedEffect(state.categories) { if (selectedCategoryId !in state.categories.map { it.id }) selectedCategoryId = null }
@@ -230,17 +243,19 @@ private fun IptvSetup(
         }
         if (error != null) Text(error, color = Color(0xFFFF7777), fontSize = 14.sp)
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Button(onClick = {
-                when (mode) {
-                    IptvSetupMode.TAKY_SERVER -> onConnect(TAKY_SERVER_URL, username, password)
-                    IptvSetupMode.XTREAM -> onConnect(server, username, password)
-                    IptvSetupMode.PLAYLIST -> onConnectPlaylist(playlistUrl)
-                }
-            }, enabled = !loading) {
-                if (loading) CircularProgressIndicator(Modifier.size(18.dp), color = Color.White, strokeWidth = 2.dp)
-                else Text(if (mode == IptvSetupMode.PLAYLIST) "Cargar lista" else "Conectar")
-            }
-            Button(onClick = onCancel, enabled = !loading) { Text("Cancelar") }
+            IptvSetupAction(
+                title = if (mode == IptvSetupMode.PLAYLIST) "Cargar lista" else "Conectar",
+                loading = loading,
+                enabled = !loading,
+                onClick = {
+                    when (mode) {
+                        IptvSetupMode.TAKY_SERVER -> onConnect(TAKY_SERVER_URL, username, password)
+                        IptvSetupMode.XTREAM -> onConnect(server, username, password)
+                        IptvSetupMode.PLAYLIST -> onConnectPlaylist(playlistUrl)
+                    }
+                },
+            )
+            IptvSetupAction(title = "Cancelar", loading = false, enabled = !loading, onClick = onCancel)
         }
     }
     LaunchedEffect(mode) {
@@ -250,6 +265,48 @@ private fun IptvSetup(
                 IptvSetupMode.PLAYLIST -> playlist.requestFocus()
             }
         }
+    }
+}
+
+@Composable
+private fun IptvSetupAction(
+    title: String,
+    loading: Boolean,
+    enabled: Boolean,
+    onClick: () -> Unit,
+) {
+    var focused by remember { mutableStateOf(false) }
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.Center,
+        modifier = Modifier
+            .background(
+                color = if (focused) Color(0xFFFFC857) else IptvFocused,
+                shape = RoundedCornerShape(10.dp),
+            )
+            .border(
+                width = if (focused) 2.dp else 1.dp,
+                color = if (focused) Color.White else Color.White.copy(alpha = 0.28f),
+                shape = RoundedCornerShape(10.dp),
+            )
+            .onFocusChanged { focused = it.isFocused }
+            .tvClickable(onClick = { if (enabled) onClick() })
+            .padding(horizontal = 20.dp, vertical = 13.dp),
+    ) {
+        if (loading) {
+            CircularProgressIndicator(
+                modifier = Modifier.size(18.dp),
+                color = if (focused) Color.Black else Color.White,
+                strokeWidth = 2.dp,
+            )
+            Spacer(Modifier.width(8.dp))
+        }
+        Text(
+            text = title,
+            color = if (focused) Color.Black else Color.White,
+            fontSize = 15.sp,
+            fontWeight = FontWeight.Bold,
+        )
     }
 }
 
