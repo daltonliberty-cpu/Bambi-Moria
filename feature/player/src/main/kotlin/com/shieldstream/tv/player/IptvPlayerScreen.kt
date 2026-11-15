@@ -51,7 +51,11 @@ fun IptvPlayerScreen(
     val error by viewModel.error.collectAsStateWithLifecycle()
     LaunchedEffect(channel.id, channel.streamUrl) { viewModel.play(channel) }
     DisposableEffect(Unit) { onDispose { viewModel.stop() } }
-    BackHandler(onBack = onBack)
+    BackHandler {
+        // Libera el reproductor antes de retirar la pantalla de navegación.
+        viewModel.stop()
+        onBack()
+    }
 
     Box(Modifier.fillMaxSize().background(Color.Black)) {
         AndroidView(
@@ -67,6 +71,7 @@ fun IptvPlayerScreen(
             },
             update = { view -> view.player = player },
             modifier = Modifier.fillMaxSize(),
+            onRelease = { view -> view.player = null },
         )
         Text(
             text = channel.name,
