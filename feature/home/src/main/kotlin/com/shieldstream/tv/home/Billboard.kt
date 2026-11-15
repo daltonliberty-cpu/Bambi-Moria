@@ -274,6 +274,7 @@ private fun badgeIcon(badge: FeaturedBadge): Pair<ImageVector, Color> = when (ba
     FeaturedBadge.SERIES_NOW -> AppIcons.Tv to Color(0xFF4FA3FF)
     FeaturedBadge.MOVIE_NOW -> AppIcons.Movie to Color(0xFF4FA3FF)
     FeaturedBadge.ACCLAIMED -> AppIcons.Star to Color(0xFFFFC94A)
+    FeaturedBadge.MORIA -> AppIcons.Play to Color(0xFF8B72E8)
 }
 
 /**
