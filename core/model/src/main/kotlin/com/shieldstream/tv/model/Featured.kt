@@ -8,6 +8,7 @@ enum class FeaturedBadge(val label: String) {
     MOVIE_NOW(tr("La película del momento", "Movie of the moment")),
     RISING(tr("Arrasa esta semana", "Trending this week")),
     ACCLAIMED(tr("Aclamada por la crítica", "Critically acclaimed")),
+    MORIA(tr("Disponible en MORIA", "On MORIA")),
 }
 
 /**
