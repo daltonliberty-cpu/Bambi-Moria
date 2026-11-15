@@ -95,7 +95,7 @@ class XtreamIptvRepositoryImpl @Inject constructor(
     private fun normalizeServer(value: String): String {
         val input = value.trim().trimEnd('/')
         val parsed = input.toHttpUrlOrNull() ?: error("La dirección del servidor no es válida.")
-        require(parsed.isHttps || parsed.isHttp) { "Usa una dirección http:// o https:// válida para Xtream Codes." }
+        require(parsed.isHttps || parsed.scheme == "http") { "Usa una dirección http:// o https:// válida para Xtream Codes." }
         return parsed.toString().trimEnd('/')
     }
 
