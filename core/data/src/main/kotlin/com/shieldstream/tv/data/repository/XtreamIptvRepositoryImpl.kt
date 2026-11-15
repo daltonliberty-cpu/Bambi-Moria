@@ -12,6 +12,9 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonPrimitive
 import okhttp3.HttpUrl
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import javax.inject.Named
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import javax.inject.Inject
@@ -21,11 +24,14 @@ import javax.inject.Singleton
 class XtreamIptvRepositoryImpl @Inject constructor(
     private val api: Lazy<XtreamApi>,
     private val secrets: TokenStore,
+    @Named("iptvPrivate") private val playlistClient: OkHttpClient,
 ) : IptvRepository {
     override val isConfigured: Boolean
-        get() = !secrets.getSecret(KEY_SERVER).isNullOrBlank() &&
-            !secrets.getSecret(KEY_USERNAME).isNullOrBlank() &&
-            !secrets.getSecret(KEY_PASSWORD).isNullOrBlank()
+        get() = !secrets.getSecret(KEY_PLAYLIST_URL).isNullOrBlank() || (
+            !secrets.getSecret(KEY_SERVER).isNullOrBlank() &&
+                !secrets.getSecret(KEY_USERNAME).isNullOrBlank() &&
+                !secrets.getSecret(KEY_PASSWORD).isNullOrBlank()
+        )
 
     override suspend fun saveCredentials(server: String, username: String, password: String) {
         val normalized = normalizeServer(server)
@@ -34,15 +40,34 @@ class XtreamIptvRepositoryImpl @Inject constructor(
         secrets.setSecret(KEY_SERVER, normalized)
         secrets.setSecret(KEY_USERNAME, username.trim())
         secrets.setSecret(KEY_PASSWORD, password)
+        secrets.setSecret(KEY_PLAYLIST_URL, null)
+        playlistCache = null
+    }
+
+    override suspend fun savePlaylistUrl(url: String) {
+        val normalized = normalizePlaylistUrl(url)
+        secrets.setSecret(KEY_SERVER, null)
+        secrets.setSecret(KEY_USERNAME, null)
+        secrets.setSecret(KEY_PASSWORD, null)
+        secrets.setSecret(KEY_PLAYLIST_URL, normalized)
+        playlistCache = null
     }
 
     override suspend fun clearCredentials() {
         secrets.setSecret(KEY_SERVER, null)
         secrets.setSecret(KEY_USERNAME, null)
         secrets.setSecret(KEY_PASSWORD, null)
+        secrets.setSecret(KEY_PLAYLIST_URL, null)
+        playlistCache = null
     }
 
     override suspend fun getLiveCategories(): List<IptvCategory> = withContext(Dispatchers.IO) {
+        val playlist = secrets.getSecret(KEY_PLAYLIST_URL)?.takeIf(String::isNotBlank)
+        if (playlist != null) {
+            return@withContext loadPlaylist(playlist).mapNotNull { channel ->
+                channel.categoryId?.let { IptvCategory(it, it) }
+            }.distinctBy { it.id }
+        }
         val credentials = credentials()
         api.get().liveCategories(credentials.apiUrl, credentials.username, credentials.password)
             .mapNotNull { dto ->
@@ -54,6 +79,8 @@ class XtreamIptvRepositoryImpl @Inject constructor(
     }
 
     override suspend fun getLiveChannels(): List<IptvChannel> = withContext(Dispatchers.IO) {
+        val playlist = secrets.getSecret(KEY_PLAYLIST_URL)?.takeIf(String::isNotBlank)
+        if (playlist != null) return@withContext loadPlaylist(playlist)
         val credentials = credentials()
         val base = credentials.server.toHttpUrl()
         api.get().liveChannels(credentials.apiUrl, credentials.username, credentials.password)
@@ -79,6 +106,89 @@ class XtreamIptvRepositoryImpl @Inject constructor(
             .distinctBy { it.id }
     }
 
+    private suspend fun loadPlaylist(url: String): List<IptvChannel> {
+        val cached = playlistCache
+        if (cached?.url == url && System.currentTimeMillis() - cached.loadedAt < PLAYLIST_CACHE_MILLIS) return cached.channels
+
+        val request = Request.Builder()
+            .url(url)
+            .header("Accept", "application/x-mpegURL, audio/x-mpegurl, text/plain, */*")
+            .build()
+        val channels = withContext(Dispatchers.IO) {
+            playlistClient.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) error("No se pudo descargar la lista IPTV (HTTP " + response.code + ").")
+                val body = response.body?.string().orEmpty()
+                parsePlaylist(body, response.request.url)
+            }
+        }
+        playlistCache = PlaylistCache(url, System.currentTimeMillis(), channels)
+        return channels
+    }
+
+    private fun parsePlaylist(text: String, baseUrl: HttpUrl): List<IptvChannel> {
+        val lines = text.removePrefix("\uFEFF").lineSequence().map(String::trim).filter(String::isNotEmpty).toList()
+        require(lines.any { it.equals("#EXTM3U", ignoreCase = true) }) {
+            "El enlace no devolvió una lista IPTV M3U válida. Prueba con el enlace de descarga o compartido."
+        }
+        val channels = mutableListOf<IptvChannel>()
+        var attributes: Map<String, String> = emptyMap()
+        var pendingName: String? = null
+        var generated = 0
+        for (line in lines) {
+            when {
+                line.startsWith("#EXTINF", ignoreCase = true) -> {
+                    val info = line.substringAfter(':', "")
+                    attributes = ATTRIBUTE_REGEX.findAll(info).associate { it.groupValues[1].lowercase() to it.groupValues[2] }
+                    pendingName = extinfTitle(info).takeIf(String::isNotBlank)
+                }
+                line.startsWith("#") -> Unit
+                else -> {
+                    val stream = baseUrl.resolve(line)
+                    if (stream == null || !(stream.isHttps || stream.scheme == "http")) {
+                        attributes = emptyMap()
+                        pendingName = null
+                        continue
+                    }
+                    generated++
+                    val group = attributes["group-title"]?.trim()?.takeIf(String::isNotBlank) ?: "Sin grupo"
+                    val pathName = stream.encodedPathSegments.lastOrNull()?.substringBeforeLast('.')?.takeIf(String::isNotBlank)
+                    channels += IptvChannel(
+                        id = stream.toString(),
+                        name = pendingName ?: attributes["tvg-name"]?.takeIf(String::isNotBlank) ?: pathName ?: "Canal " + generated,
+                        categoryId = group,
+                        iconUrl = attributes["tvg-logo"]?.let(baseUrl::resolve)?.toString(),
+                        streamUrl = stream.toString(),
+                        epgId = attributes["tvg-id"]?.takeIf(String::isNotBlank),
+                    )
+                    attributes = emptyMap()
+                    pendingName = null
+                }
+            }
+        }
+        require(channels.isNotEmpty()) { "La lista se descargó, pero no contiene canales reproducibles." }
+        return channels.distinctBy { it.id }
+    }
+
+    private fun extinfTitle(info: String): String {
+        var quoted = false
+        var separator = -1
+        info.forEachIndexed { index, char ->
+            if (char == '"') quoted = !quoted else if (char == ',' && !quoted) separator = index
+        }
+        return if (separator >= 0) info.substring(separator + 1).trim() else ""
+    }
+
+    private fun normalizePlaylistUrl(value: String): String {
+        val input = value.trim()
+        val parsed = input.toHttpUrlOrNull() ?: error("Escribe un enlace IPTV http:// o https:// válido.")
+        require(parsed.isHttps || parsed.scheme == "http") { "El enlace IPTV debe usar http:// o https://." }
+        val sharedDropbox = parsed.host.equals("www.dropbox.com", ignoreCase = true) ||
+            parsed.host.equals("dropbox.com", ignoreCase = true)
+        return if (sharedDropbox && parsed.encodedPath.contains("/scl/fi/")) {
+            parsed.newBuilder().setQueryParameter("dl", "1").build().toString()
+        } else parsed.toString()
+    }
+
     private fun credentials(): Credentials {
         val server = secrets.getSecret(KEY_SERVER)?.takeIf(String::isNotBlank)
             ?: error("Configura tu servidor Xtream Codes.")
@@ -101,11 +211,18 @@ class XtreamIptvRepositoryImpl @Inject constructor(
 
     private fun JsonElement?.asScalar(): String? = runCatching { this?.jsonPrimitive?.contentOrNull }.getOrNull()
 
+    @Volatile private var playlistCache: PlaylistCache? = null
+
+    private data class PlaylistCache(val url: String, val loadedAt: Long, val channels: List<IptvChannel>)
+
     private data class Credentials(val server: String, val apiUrl: String, val username: String, val password: String)
 
     private companion object {
         const val KEY_SERVER = "xtream_server"
         const val KEY_USERNAME = "xtream_username"
         const val KEY_PASSWORD = "xtream_password"
+        const val KEY_PLAYLIST_URL = "iptv_playlist_url"
+        const val PLAYLIST_CACHE_MILLIS = 30_000L
+        val ATTRIBUTE_REGEX = Regex("([A-Za-z0-9_-]+)=\"([^\"]*)\"")
     }
 }

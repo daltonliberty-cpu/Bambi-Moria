@@ -12,7 +12,7 @@ permissions:
 
 jobs:
   release:
-    name: Test and build D+ v52 Release
+    name: Test and build D+ v53 Release
     runs-on: ubuntu-latest
     env:
       MORIA_AES_MATERIAL_B64: ${{ secrets.MORIA_AES_MATERIAL_B64 }}
@@ -83,15 +83,15 @@ jobs:
           APK="app/build/outputs/apk/release/app-release.apk"
           test -s "$APK"
           mkdir -p release-apk
-          cp "$APK" "release-apk/D+-v52-release.apk"
+          cp "$APK" "release-apk/D+-v53-release.apk"
           APK_SIGNER="$(find "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
           test -x "$APK_SIGNER"
-          "$APK_SIGNER" verify --verbose --print-certs "release-apk/D+-v52-release.apk"
+          "$APK_SIGNER" verify --verbose --print-certs "release-apk/D+-v53-release.apk"
 
       - name: Upload release APK
         uses: actions/upload-artifact@v4
         with:
-          name: D+-v52-release
-          path: release-apk/D+-v52-release.apk
+          name: D+-v53-release
+          path: release-apk/D+-v53-release.apk
           if-no-files-found: error
           retention-days: 30

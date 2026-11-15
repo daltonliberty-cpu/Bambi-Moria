@@ -19,6 +19,7 @@ import okhttp3.logging.HttpLoggingInterceptor
 import retrofit2.Retrofit
 import retrofit2.converter.kotlinx.serialization.asConverterFactory
 import java.util.concurrent.TimeUnit
+import javax.inject.Named
 import javax.inject.Singleton
 
 object ApiConfig {
@@ -83,13 +84,16 @@ object NetworkModule {
 
     @Provides
     @Singleton
-    fun provideXtreamApi(client: OkHttpClient, json: Json): XtreamApi {
-        // No registrar URLs: los paneles Xtream llevan las credenciales en la consulta y en la ruta del canal.
-        val privateClient = client.newBuilder().apply {
-            interceptors().removeAll { it is HttpLoggingInterceptor }
-        }.build()
-        return buildRetrofit("https://example.invalid/", privateClient, json).create(XtreamApi::class.java)
-    }
+    @Named("iptvPrivate")
+    fun providePrivateIptvClient(client: OkHttpClient): OkHttpClient = client.newBuilder().apply {
+        // Las URL de Xtream/M3U pueden llevar credenciales: nunca las escribimos en el log HTTP.
+        interceptors().removeAll { it is HttpLoggingInterceptor }
+    }.build()
+
+    @Provides
+    @Singleton
+    fun provideXtreamApi(@Named("iptvPrivate") client: OkHttpClient, json: Json): XtreamApi =
+        buildRetrofit("https://example.invalid/", client, json).create(XtreamApi::class.java)
 
     private fun buildRetrofit(baseUrl: String, client: OkHttpClient, json: Json): Retrofit =
         Retrofit.Builder()

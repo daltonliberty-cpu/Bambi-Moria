@@ -11,12 +11,16 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.OutlinedTextField
@@ -57,8 +61,8 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
-private val IptvBackground = Color(0xFF101116)
-private val IptvPanel = Color(0xFF1A1C27)
+private val IptvBackground = Color(0xFF0B1220)
+private val IptvPanel = Color(0xFF172231)
 private val IptvFocused = Color(0xFF303343)
 private val IptvDim = Color.White.copy(alpha = 0.62f)
 
@@ -89,6 +93,7 @@ internal fun IptvScreen(
                 loading = state.loading,
                 error = state.error,
                 onConnect = viewModel::connect,
+                onConnectPlaylist = viewModel::connectPlaylist,
                 onCancel = { if (state.configured) showSetup = false },
                 modifier = Modifier.align(Alignment.Center),
             )
@@ -160,39 +165,84 @@ internal fun IptvScreen(
     }
 }
 
+private enum class IptvSetupMode { XTREAM, PLAYLIST }
+
 @Composable
 private fun IptvSetup(
     loading: Boolean,
     error: String?,
     onConnect: (String, String, String) -> Unit,
+    onConnectPlaylist: (String) -> Unit,
     onCancel: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    var mode by remember { mutableStateOf(IptvSetupMode.XTREAM) }
     var server by remember { mutableStateOf("") }
     var username by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
+    var playlistUrl by remember { mutableStateOf("") }
     val first = remember { FocusRequester() }
+    val playlist = remember { FocusRequester() }
+
     Column(
-        modifier.width(680.dp).background(IptvPanel, RoundedCornerShape(18.dp)).padding(30.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        modifier.widthIn(max = 620.dp)
+            .fillMaxWidth()
+            .heightIn(max = 520.dp)
+            .verticalScroll(rememberScrollState())
+            .background(IptvPanel, RoundedCornerShape(18.dp))
+            .padding(20.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Text("Conectar Xtream Codes", color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Bold)
-        Text("Introduce la dirección del servidor (http:// o https://), usuario y contraseña de tu proveedor.", color = IptvDim, fontSize = 15.sp)
-        OutlinedTextField(server, { server = it }, label = { Text("Servidor (http:// o https://)") }, singleLine = true, modifier = Modifier.fillMaxWidth().focusRequester(first), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri))
-        if (server.trim().startsWith("http://", ignoreCase = true)) {
-            Text("Este servidor usa HTTP sin cifrar; tu proveedor de red podría ver usuario y contraseña.", color = Color(0xFFFFC76A), fontSize = 13.sp)
+        Text("Configurar IPTV", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+        Text("Elige el tipo de acceso que te ha dado tu proveedor.", color = IptvDim, fontSize = 14.sp)
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            IptvModeButton("Xtream Codes", mode == IptvSetupMode.XTREAM) { mode = IptvSetupMode.XTREAM }
+            IptvModeButton("Enlace de lista", mode == IptvSetupMode.PLAYLIST) { mode = IptvSetupMode.PLAYLIST }
         }
-        OutlinedTextField(username, { username = it }, label = { Text("Usuario") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-        OutlinedTextField(password, { password = it }, label = { Text("Contraseña") }, singleLine = true, visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth())
+        if (mode == IptvSetupMode.XTREAM) {
+            Text("Introduce el servidor, usuario y contraseña de tu proveedor.", color = IptvDim, fontSize = 14.sp)
+            OutlinedTextField(server, { server = it }, label = { Text("Servidor (http:// o https://)") }, singleLine = true, modifier = Modifier.fillMaxWidth().focusRequester(first), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri))
+            if (server.trim().startsWith("http://", ignoreCase = true)) {
+                Text("HTTP no cifra usuario ni contraseña: alguien en la misma red podría verlos. Puedes continuar si confías en tu red; la app los guarda cifrados en este dispositivo.", color = Color(0xFFFFC76A), fontSize = 12.sp)
+            }
+            OutlinedTextField(username, { username = it }, label = { Text("Usuario") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(password, { password = it }, label = { Text("Contraseña") }, singleLine = true, visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth())
+        } else {
+            Text("Pega el enlace que te han dado. Admite listas M3U/M3U8 y enlaces compartidos de Dropbox.", color = IptvDim, fontSize = 14.sp)
+            OutlinedTextField(playlistUrl, { playlistUrl = it }, label = { Text("Enlace de lista IPTV") }, singleLine = true, modifier = Modifier.fillMaxWidth().focusRequester(playlist), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri))
+            if (playlistUrl.trim().startsWith("http://", ignoreCase = true)) {
+                Text("HTTP no cifra el enlace; si contiene usuario y contraseña, alguien en la misma red podría verlos. Puedes continuar si confías en tu red.", color = Color(0xFFFFC76A), fontSize = 12.sp)
+            }
+        }
         if (error != null) Text(error, color = Color(0xFFFF7777), fontSize = 14.sp)
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Button(onClick = { onConnect(server, username, password) }, enabled = !loading) {
-                if (loading) CircularProgressIndicator(Modifier.size(18.dp), color = Color.White, strokeWidth = 2.dp) else Text("Conectar")
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Button(onClick = {
+                if (mode == IptvSetupMode.XTREAM) onConnect(server, username, password) else onConnectPlaylist(playlistUrl)
+            }, enabled = !loading) {
+                if (loading) CircularProgressIndicator(Modifier.size(18.dp), color = Color.White, strokeWidth = 2.dp)
+                else Text(if (mode == IptvSetupMode.XTREAM) "Conectar" else "Cargar lista")
             }
             Button(onClick = onCancel, enabled = !loading) { Text("Cancelar") }
         }
     }
-    LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
+    LaunchedEffect(mode) {
+        runCatching { if (mode == IptvSetupMode.XTREAM) first.requestFocus() else playlist.requestFocus() }
+    }
+}
+
+@Composable
+private fun IptvModeButton(title: String, selected: Boolean, onClick: () -> Unit) {
+    var focused by remember { mutableStateOf(false) }
+    Text(
+        title,
+        color = if (focused) Color.Black else Color.White,
+        fontSize = 14.sp,
+        fontWeight = FontWeight.SemiBold,
+        modifier = Modifier.background(if (focused) Color(0xFFF5B942) else if (selected) IptvFocused else IptvPanel, RoundedCornerShape(9.dp))
+            .onFocusChanged { focused = it.isFocused }
+            .tvClickable(onClick)
+            .padding(horizontal = 14.dp, vertical = 9.dp),
+    )
 }
 
 @Composable
@@ -260,6 +310,20 @@ class IptvViewModel @Inject constructor(private val repository: IptvRepository) 
                 _state.value = IptvUiState(configured = true, categories = categories, channels = channels)
             }.onFailure { error ->
                 _state.update { it.copy(configured = repository.isConfigured, loading = false, error = error.message ?: "No se pudo conectar.") }
+            }
+        }
+    }
+
+    fun connectPlaylist(url: String) {
+        viewModelScope.launch {
+            _state.update { it.copy(loading = true, error = null) }
+            runCatching {
+                repository.savePlaylistUrl(url)
+                repository.getLiveCategories() to repository.getLiveChannels()
+            }.onSuccess { (categories, channels) ->
+                _state.value = IptvUiState(configured = true, categories = categories, channels = channels)
+            }.onFailure { error ->
+                _state.update { it.copy(configured = repository.isConfigured, loading = false, error = error.message ?: "No se pudo cargar la lista IPTV.") }
             }
         }
     }

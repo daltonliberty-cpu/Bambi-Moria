@@ -36,8 +36,8 @@ android {
         minSdk = 21
         targetSdk = 35
         // Al publicar una versión nueva: subir versionCode (+1) y versionName (1.0.1, 1.1.0…).
-        versionCode = 52
-        versionName = "52"
+        versionCode = 53
+        versionName = "53"
         manifestPlaceholders["appLabel"] = "@string/app_name"
 
         buildConfigField("String", "RD_TOKEN", "\"$rdToken\"")
@@ -75,7 +75,7 @@ android {
     }
 
     buildTypes {
-        // "Dalton+ (pruebas)": se instala junto a la estable, con sus propios datos. Aquí se prueban los cambios.
+        // "D+ (pruebas)": se instala junto a la estable, con sus propios datos. Aquí se prueban los cambios.
         debug {
             applicationIdSuffix = ".debug31"
             versionNameSuffix = "-pruebas"
