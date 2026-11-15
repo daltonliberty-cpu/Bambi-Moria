@@ -81,6 +81,14 @@ class SettingsViewModel @Inject constructor(
     val hiddenWatchPlatforms: StateFlow<Set<Int>> = settings.hiddenWatchPlatforms
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptySet())
 
+    /** IPTV permanece oculta salvo que el usuario la active expresamente. */
+    val showIptv: StateFlow<Boolean> = settings.showIptv
+        .stateIn(viewModelScope, SharingStarted.Eagerly, false)
+
+    fun setShowIptv(enabled: Boolean) {
+        viewModelScope.launch { settings.setShowIptv(enabled) }
+    }
+
     private val playback = combine(
         settings.maxBufferSeconds,
         settings.seekThumbnails,
