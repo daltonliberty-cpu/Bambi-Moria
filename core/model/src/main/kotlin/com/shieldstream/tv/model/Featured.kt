@@ -9,7 +9,7 @@ enum class FeaturedBadge(val label: String) {
     RISING(tr("Arrasa esta semana", "Trending this week")),
     ACCLAIMED(tr("Aclamada por la crítica", "Critically acclaimed")),
     MORIA(tr("Disponible en MORIA", "On MORIA")),
-    PLATFORM(tr("En esta plataforma", "On this platform")),
+    PLATFORM(tr("En streaming", "Streaming")),
 }
 
 /**

@@ -15,8 +15,6 @@ import com.shieldstream.tv.model.WatchPlatformCatalog
 import com.shieldstream.tv.domain.WatchPlatformRepository
 import com.shieldstream.tv.network.api.TmdbApi
 import com.shieldstream.tv.data.security.TokenStore
-import com.shieldstream.tv.data.moria.MoriaDatabaseReader
-import com.shieldstream.tv.data.moria.MoriaCatalogEntry
 import com.shieldstream.tv.network.dto.TmdbContentRatingsDto
 import com.shieldstream.tv.network.dto.TmdbImagesDto
 import com.shieldstream.tv.network.dto.TmdbMovieDto
@@ -29,6 +27,7 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlin.random.Random
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
@@ -46,7 +45,6 @@ class HomeExtrasSource @Inject constructor(
     private val tmdb: TmdbApi,
     @ApplicationContext context: Context,
     private val store: TokenStore,
-    private val moria: MoriaDatabaseReader,
 ) : WatchPlatformRepository {
     /** Clave de TMDB de Ajustes (ver CatalogRepositoryImpl). */
     private val key: String get() = store.tmdbKey.orEmpty()
@@ -151,73 +149,87 @@ class HomeExtrasSource @Inject constructor(
         val tmdbFeatured = coroutineScope {
             picks.map { pick -> async { runCatching { loadFeatured(pick) }.getOrNull() } }.awaitAll().filterNotNull()
         }
-        // En Inicio (Todos): seis títulos adicionales de Moria, tres películas y tres series.
-        // La selección se guarda por día para que no cambie al entrar/salir de la pantalla.
-        return if (filter == HomeFilter.ALL) tmdbFeatured + moriaFeaturedForToday(tmdbFeatured.map { it.item.key }.toSet())
+        // En Inicio (Todos): tres películas y tres series con disponibilidad en plataformas de España.
+        // La cabecera no consulta ni depende de los datos visuales de MORIA.
+        return if (filter == HomeFilter.ALL) {
+            tmdbFeatured + platformFeatured(tmdbFeatured.map { it.item.key }.toSet())
+        }
         else tmdbFeatured
     }
 
-    private data class MoriaPick(val type: MediaType, val id: Long)
+    private suspend fun platformFeatured(excludedKeys: Set<String>): List<FeaturedItem> = withContext(Dispatchers.IO) {
+        if (key.isBlank()) return@withContext emptyList()
+        val providers = runCatching { getPlatforms("ES") }.getOrDefault(emptyList())
+        val movieProviders = providers.filter { it.hasMovies }.map { it.id }
+        val tvProviders = providers.filter { it.hasTv }.map { it.id }
+        if (movieProviders.isEmpty() || tvProviders.isEmpty()) return@withContext emptyList()
 
-    private suspend fun moriaFeaturedForToday(excludedKeys: Set<String>): List<FeaturedItem> = withContext(Dispatchers.IO) {
-        if (!moria.isAvailable()) return@withContext emptyList()
-        val day = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
-        val prefKey = "moria_daily_featured_v1"
-        val stored = prefs.getString(prefKey, null)
-        var picks = if (stored?.substringBefore('|') == day) {
-            stored.substringAfter('|', "").split('|').mapNotNull { token ->
-                val parts = token.split(':')
-                val type = parts.getOrNull(0)?.let { runCatching { MediaType.valueOf(it) }.getOrNull() }
-                val id = parts.getOrNull(1)?.toLongOrNull()
-                if (type != null && id != null) MoriaPick(type, id) else null
-            }
-        } else emptyList()
-
-        if (picks.size != 6 || picks.any { (if (it.type == MediaType.TV) "TV" else "MOVIE") + "_${it.id}" in excludedKeys }) {
-            val movies = runCatching { moria.randomMovies(80) }.getOrDefault(emptyList())
-                .filter { !it.posterUrl.isNullOrBlank() && !it.backdropUrl.isNullOrBlank() }
-                .filter { "MOVIE_${it.tmdbId}" !in excludedKeys }
-                .shuffled().take(3).map { MoriaPick(MediaType.MOVIE, it.tmdbId) }
-            val shows = runCatching { moria.randomSeries(80) }.getOrDefault(emptyList())
-                .filter { !it.posterUrl.isNullOrBlank() && !it.backdropUrl.isNullOrBlank() }
-                .filter { "TV_${it.tmdbId}" !in excludedKeys }
-                .shuffled().take(3).map { MoriaPick(MediaType.TV, it.tmdbId) }
-            picks = movies + shows
-            if (picks.isNotEmpty()) {
-                prefs.edit().putString(prefKey, day + "|" + picks.joinToString("|") { "${it.type.name}:${it.id}" }).apply()
-            }
+        val (movieDtos, tvDtos) = coroutineScope {
+            val movies = async { discoverPlatformMovies(movieProviders, excludedKeys) }
+            val shows = async { discoverPlatformShows(tvProviders, excludedKeys) }
+            movies.await() to shows.await()
         }
-
-        picks.mapNotNull { pick ->
-            val entry = runCatching {
-                if (pick.type == MediaType.TV) moria.series(pick.id) else moria.movie(pick.id)
-            }.getOrNull() ?: return@mapNotNull null
-            entry.toMoriaFeatured(pick.type)
-        }
+        val movies = movieDtos.asSequence()
+            .filter { it.id > 0 && !it.poster_path.isNullOrBlank() && !it.backdrop_path.isNullOrBlank() }
+            .map { it.toPlatformItem() }
+            .filter { it.key !in excludedKeys }
+            .distinctBy { it.key }
+            .shuffled()
+            .take(3)
+            .map { FeaturedItem(it, FeaturedBadge.PLATFORM, null, null, null, null) }
+            .toList()
+        val shows = tvDtos.asSequence()
+            .filter { it.id > 0 && !it.poster_path.isNullOrBlank() && !it.backdrop_path.isNullOrBlank() }
+            .map { it.toPlatformItem() }
+            .filter { it.key !in excludedKeys }
+            .distinctBy { it.key }
+            .shuffled()
+            .take(3)
+            .map { FeaturedItem(it, FeaturedBadge.PLATFORM, null, null, null, null) }
+            .toList()
+        movies + shows
     }
 
-    private fun MoriaCatalogEntry.toMoriaFeatured(type: MediaType): FeaturedItem {
-        val genres = genres.orEmpty().split(',', '|').map { it.trim() }.filter { it.isNotBlank() }
-        val poster = posterUrl
-        return FeaturedItem(
-            item = CatalogItem(
-                id = tmdbId.toString(),
-                imdbId = null,
-                type = type,
-                title = title,
-                overview = overview,
-                posterUrl = poster,
-                backdropUrl = backdropUrl ?: poster,
-                year = releaseDate?.take(4)?.toIntOrNull(),
-                rating = rating,
-                genres = genres,
-            ),
-            badge = FeaturedBadge.MORIA,
-            logoUrl = clearLogoUrl,
-            genre = genres.firstOrNull(),
-            durationText = durationMinutes?.takeIf { it > 0 }?.let { formatRuntime(it) },
-            certification = mpaa?.takeIf { it.isNotBlank() },
+    private suspend fun discoverPlatformMovies(providerIds: List<Int>, excludedKeys: Set<String>): List<TmdbMovieDto> {
+        val providerParams = mapOf(
+            "watch_region" to "ES",
+            "with_watch_providers" to providerIds.joinToString("|"),
+            "with_watch_monetization_types" to "flatrate|free|ads|rent|buy",
+            "include_adult" to "false",
+            "sort_by" to "popularity.desc",
+            "vote_count.gte" to "10",
         )
+        val randomPage = providerParams + ("page" to Random.nextInt(1, 11).toString())
+        val randomResults = runCatching { tmdb.discoverMovieQuery(key, randomPage).results }.getOrDefault(emptyList())
+        if (randomResults.count {
+                !it.poster_path.isNullOrBlank() && !it.backdrop_path.isNullOrBlank() && "MOVIE_${it.id}" !in excludedKeys
+            } >= 3
+        ) return randomResults
+        val firstPage = runCatching {
+            tmdb.discoverMovieQuery(key, providerParams + ("page" to "1")).results
+        }.getOrDefault(emptyList())
+        return (randomResults + firstPage).distinctBy { it.id }
+    }
+
+    private suspend fun discoverPlatformShows(providerIds: List<Int>, excludedKeys: Set<String>): List<TmdbTvDto> {
+        val providerParams = mapOf(
+            "watch_region" to "ES",
+            "with_watch_providers" to providerIds.joinToString("|"),
+            "with_watch_monetization_types" to "flatrate|free|ads|rent|buy",
+            "include_adult" to "false",
+            "sort_by" to "popularity.desc",
+            "vote_count.gte" to "5",
+        )
+        val randomPage = providerParams + ("page" to Random.nextInt(1, 11).toString())
+        val randomResults = runCatching { tmdb.discoverTvQuery(key, randomPage).results }.getOrDefault(emptyList())
+        if (randomResults.count {
+                !it.poster_path.isNullOrBlank() && !it.backdrop_path.isNullOrBlank() && "TV_${it.id}" !in excludedKeys
+            } >= 3
+        ) return randomResults
+        val firstPage = runCatching {
+            tmdb.discoverTvQuery(key, providerParams + ("page" to "1")).results
+        }.getOrDefault(emptyList())
+        return (randomResults + firstPage).distinctBy { it.id }
     }
 
     /**
