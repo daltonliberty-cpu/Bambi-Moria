@@ -9,6 +9,7 @@ import com.shieldstream.tv.domain.MyListRepository
 import com.shieldstream.tv.domain.ContinueEntry
 import com.shieldstream.tv.domain.ContinueWatching
 import com.shieldstream.tv.domain.WatchProgressRepository
+import com.shieldstream.tv.domain.WatchPlatformRepository
 import com.shieldstream.tv.model.CatalogItem
 import com.shieldstream.tv.model.CatalogRow
 import com.shieldstream.tv.model.ContinueInfo
@@ -16,6 +17,7 @@ import com.shieldstream.tv.model.FeaturedItem
 import com.shieldstream.tv.model.HomeFilter
 import com.shieldstream.tv.model.MediaType
 import com.shieldstream.tv.model.RowStyle
+import com.shieldstream.tv.model.WatchPlatform
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
@@ -47,6 +49,7 @@ class HomeViewModel @Inject constructor(
     private val catalogRepository: CatalogRepository,
     private val watchProgress: WatchProgressRepository,
     settings: SettingsRepository,
+    private val watchPlatformRepository: WatchPlatformRepository,
     myList: MyListRepository,
     profiles: com.shieldstream.tv.domain.ProfileRepository,
 ) : ViewModel() {
@@ -57,6 +60,11 @@ class HomeViewModel @Inject constructor(
     /** Categorías ocultas en Ajustes (nombres). Aparte del UiState: cambiarlas no recarga las filas. */
     val hiddenCategories: StateFlow<Set<String>> = settings.hiddenCategories
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptySet())
+
+    val hiddenWatchPlatforms: StateFlow<Set<Int>> = settings.hiddenWatchPlatforms
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptySet())
+    private val _watchPlatforms = MutableStateFlow<List<WatchPlatform>>(emptyList())
+    val watchPlatforms: StateFlow<List<WatchPlatform>> = _watchPlatforms
 
     /** Filas del catálogo (TMDB): se cargan una vez por pestaña. */
     private val _uiState = MutableStateFlow<HomeUiState>(HomeUiState.Loading)
@@ -79,6 +87,9 @@ class HomeViewModel @Inject constructor(
     private var loadedFilter: HomeFilter? = null
 
     init {
+        viewModelScope.launch {
+            _watchPlatforms.value = runCatching { watchPlatformRepository.getPlatforms("ES") }.getOrDefault(emptyList())
+        }
         // Se recalcula cada vez que cambia el progreso (p. ej. al volver del reproductor).
         viewModelScope.launch {
             combine(filterFlow.filterNotNull(), watchProgress.progress) { filter, all ->

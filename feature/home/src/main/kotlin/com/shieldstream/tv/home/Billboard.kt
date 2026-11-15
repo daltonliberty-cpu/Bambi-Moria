@@ -10,10 +10,12 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -75,6 +77,8 @@ import java.util.Locale
 private val UiLocale: Locale get() = Lang.locale
 private val NetflixRed = Color(0xFFE50914)
 private val CardShape = RoundedCornerShape(18.dp)
+
+internal data class HomeChip(val key: String, val title: String, val onClick: () -> Unit)
 
 /**
  * Portada grande del Inicio: los destacados de la semana. ◀ ▶ cambia de destacado (en bucle) y además
@@ -153,12 +157,14 @@ private fun FeaturedSlide(featured: FeaturedItem) {
             contentScale = ContentScale.Crop,
             modifier = Modifier.fillMaxSize(),
         )
-        AsyncImage(
-            model = item.backdropUrl?.takeIf { it.isNotBlank() && it != item.posterUrl },
-            contentDescription = null,
-            contentScale = ContentScale.Crop,
-            modifier = Modifier.fillMaxSize(),
-        )
+        if (featured.badge != FeaturedBadge.MORIA) {
+            AsyncImage(
+                model = item.backdropUrl?.takeIf { it.isNotBlank() && it != item.posterUrl },
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
         Box(
             Modifier.fillMaxSize().background(
                 Brush.horizontalGradient(
@@ -169,6 +175,22 @@ private fun FeaturedSlide(featured: FeaturedItem) {
             ),
         )
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.5f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.85f))))
+
+        // El póster MORIA es vertical; el recorte panorámico de fondo podía ocultarlo casi por completo.
+        // Mostrar el mismo arte de su ficha, entero y por encima del degradado, conserva su metadato visual.
+        if (featured.badge == FeaturedBadge.MORIA && !item.posterUrl.isNullOrBlank()) {
+            AsyncImage(
+                model = item.posterUrl,
+                contentDescription = item.title,
+                contentScale = ContentScale.Fit,
+                alignment = Alignment.Center,
+                modifier = Modifier
+                    .align(Alignment.CenterEnd)
+                    .fillMaxHeight(0.92f)
+                    .padding(end = 34.dp)
+                    .aspectRatio(2f / 3f),
+            )
+        }
 
         Column(
             Modifier
@@ -282,6 +304,7 @@ private fun badgeIcon(badge: FeaturedBadge): Pair<ImageVector, Color> = when (ba
     FeaturedBadge.MOVIE_NOW -> AppIcons.Movie to Color(0xFF4FA3FF)
     FeaturedBadge.ACCLAIMED -> AppIcons.Star to Color(0xFFFFC94A)
     FeaturedBadge.MORIA -> AppIcons.Play to Color(0xFF8B72E8)
+    FeaturedBadge.PLATFORM -> AppIcons.Play to Color(0xFFE50914)
 }
 
 /**
@@ -290,8 +313,7 @@ private fun badgeIcon(badge: FeaturedBadge): Pair<ImageVector, Color> = when (ba
  */
 @Composable
 internal fun CategoryChips(
-    categories: List<Category>,
-    onOpen: (Category) -> Unit,
+    categories: List<HomeChip>,
     requester: FocusRequester,
     upRequester: FocusRequester,
     onFocused: () -> Unit,
@@ -299,14 +321,12 @@ internal fun CategoryChips(
     modifier: Modifier = Modifier,
 ) {
     if (categories.isEmpty()) return
-    // Si cambian las categorías (Ajustes → Categorías del Inicio), la fila empieza de cero con la lista nueva.
-    key(categories) { CategoryChipsRow(categories, onOpen, requester, upRequester, onFocused, onDown, modifier) }
+    key(categories.map { it.key }) { CategoryChipsRow(categories, requester, upRequester, onFocused, onDown, modifier) }
 }
 
 @Composable
 private fun CategoryChipsRow(
-    categories: List<Category>,
-    onOpen: (Category) -> Unit,
+    categories: List<HomeChip>,
     requester: FocusRequester,
     upRequester: FocusRequester,
     onFocused: () -> Unit,
@@ -333,8 +353,8 @@ private fun CategoryChipsRow(
         ) {
             loopingItems(categories) { virtual, _, category ->
                 CategoryChip(
-                    category = category,
-                    onClick = { onOpen(category) },
+                    title = category.title,
+                    onClick = category.onClick,
                     onFocused = {
                         focusedVirtual = virtual
                         onFocused()
@@ -349,7 +369,7 @@ private fun CategoryChipsRow(
 
 @Composable
 private fun CategoryChip(
-    category: Category,
+    title: String,
     onClick: () -> Unit,
     onFocused: () -> Unit,
     modifier: Modifier = Modifier,
@@ -384,7 +404,7 @@ private fun CategoryChip(
             .padding(horizontal = 22.dp),
     ) {
         Text(
-            text = category.title.uppercase(UiLocale),
+            text = title.uppercase(UiLocale),
             fontFamily = DisplayFont,
             fontSize = 25.sp,
             letterSpacing = 0.6.sp,

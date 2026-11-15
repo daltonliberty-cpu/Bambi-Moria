@@ -45,6 +45,10 @@ interface SettingsRepository {
     val hiddenCategories: Flow<Set<String>>
     suspend fun setHiddenCategories(names: Set<String>)
 
+    /** Plataformas de streaming ocultas en la botonera del Inicio (IDs de TMDB). */
+    val hiddenWatchPlatforms: Flow<Set<Int>>
+    suspend fun setHiddenWatchPlatforms(ids: Set<Int>)
+
     /** Buscadores de fuentes activados (por defecto, todos). */
     val sourceProviders: Flow<Set<SourceProvider>>
     suspend fun setSourceProviders(providers: Set<SourceProvider>)

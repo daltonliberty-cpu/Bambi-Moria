@@ -9,6 +9,17 @@ data class TmdbPaginated<T>(
 )
 
 @Serializable
+data class TmdbWatchProviderResponse(val results: List<TmdbWatchProviderDto> = emptyList())
+
+@Serializable
+data class TmdbWatchProviderDto(
+    val provider_id: Int = 0,
+    val provider_name: String = "",
+    val logo_path: String? = null,
+    val display_priority: Int = 0,
+)
+
+@Serializable
 data class TmdbMovieDto(
     val id: Int = 0,
     val title: String = "",

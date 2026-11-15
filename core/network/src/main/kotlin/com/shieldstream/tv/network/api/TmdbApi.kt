@@ -11,6 +11,7 @@ import com.shieldstream.tv.network.dto.TmdbSearchResultDto
 import com.shieldstream.tv.network.dto.TmdbSeasonDto
 import com.shieldstream.tv.network.dto.TmdbTvDetailDto
 import com.shieldstream.tv.network.dto.TmdbTvDto
+import com.shieldstream.tv.network.dto.TmdbWatchProviderResponse
 import retrofit2.http.GET
 import retrofit2.http.Path
 import retrofit2.http.Query
@@ -20,6 +21,18 @@ import retrofit2.http.QueryMap
  * TMDB v3. El parámetro `language=es-ES` lo añade un interceptor (ver NetworkModule).
  */
 interface TmdbApi {
+
+    @GET("3/watch/providers/movie")
+    suspend fun movieWatchProviders(
+        @Query("api_key") key: String,
+        @Query("watch_region") region: String,
+    ): TmdbWatchProviderResponse
+
+    @GET("3/watch/providers/tv")
+    suspend fun tvWatchProviders(
+        @Query("api_key") key: String,
+        @Query("watch_region") region: String,
+    ): TmdbWatchProviderResponse
 
     @GET("3/trending/all/day")
     suspend fun trendingAll(

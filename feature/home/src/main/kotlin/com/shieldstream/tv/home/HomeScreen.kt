@@ -67,6 +67,7 @@ import com.shieldstream.tv.model.FeaturedItem
 import com.shieldstream.tv.model.HomeFilter
 import com.shieldstream.tv.model.MediaType
 import com.shieldstream.tv.model.RowStyle
+import com.shieldstream.tv.model.WatchPlatform
 import com.shieldstream.tv.ui.component.ContinueCard
 import com.shieldstream.tv.ui.component.PosterCard
 import com.shieldstream.tv.ui.component.PosterWidth
@@ -98,6 +99,7 @@ fun HomeScreen(
     filter: HomeFilter,
     onItemClick: (CatalogItem) -> Unit,
     onOpenCategory: (Category) -> Unit,
+    onOpenPlatform: (WatchPlatform) -> Unit,
     topBar: @Composable (Modifier) -> Unit,
     topBarRequester: FocusRequester,
     focusTopBar: () -> Unit,
@@ -107,7 +109,8 @@ fun HomeScreen(
 ) {
     LaunchedEffect(filter) { viewModel.load(filter) }
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    val hidden by viewModel.hiddenCategories.collectAsStateWithLifecycle()
+    val hiddenPlatforms by viewModel.hiddenWatchPlatforms.collectAsStateWithLifecycle()
+    val platforms by viewModel.watchPlatforms.collectAsStateWithLifecycle()
 
     when (val s = state) {
         // Mismo fondo que la portada para que al terminar de cargar no haya "salto" de color.
@@ -134,16 +137,24 @@ fun HomeScreen(
         is HomeUiState.Content -> HomeContent(
             rows = s.rows,
             featured = s.featured,
-            categories = remember(filter, hidden) {
+            categories = remember(filter, hiddenPlatforms, platforms, onOpenCategory, onOpenPlatform) {
                 when {
                     // Perfil infantil: solo Infantiles y Para toda la familia (no se pueden ocultar).
-                    viewModel.kidsProfile -> Category.forFilter(filter).filter { it in Category.KIDS_SAFE }
-                    // Si se ocultaran todas las de esta pestaña, se enseñan todas (la fila de botones no puede quedar vacía).
-                    else -> Category.forFilter(filter).filter { it.name !in hidden }.ifEmpty { Category.forFilter(filter) }
+                    viewModel.kidsProfile -> Category.forFilter(filter).filter { it in Category.KIDS_SAFE }.map { category ->
+                        HomeChip("category_${category.name}", category.title) { onOpenCategory(category) }
+                    }
+                    else -> platforms.filter {
+                        it.id !in hiddenPlatforms && when (filter) {
+                            HomeFilter.ALL -> true
+                            HomeFilter.MOVIES -> it.hasMovies
+                            HomeFilter.TV -> it.hasTv
+                        }
+                    }.map { platform ->
+                        HomeChip("platform_${platform.id}", platform.name) { onOpenPlatform(platform) }
+                    }
                 }
             },
             onItemClick = onItemClick,
-            onOpenCategory = onOpenCategory,
             onRemoveContinue = viewModel::removeFromContinue,
             topBar = topBar,
             topBarRequester = topBarRequester,
@@ -160,9 +171,8 @@ private enum class TopFocus { HERO, CHIPS }
 private fun HomeContent(
     rows: List<CatalogRow>,
     featured: List<FeaturedItem>,
-    categories: List<Category>,
+    categories: List<HomeChip>,
     onItemClick: (CatalogItem) -> Unit,
-    onOpenCategory: (Category) -> Unit,
     onRemoveContinue: (CatalogItem) -> Unit,
     topBar: @Composable (Modifier) -> Unit,
     topBarRequester: FocusRequester,
@@ -195,7 +205,6 @@ private fun HomeContent(
             initialFocus = topFocus,
             onFocusChange = { topFocus = it },
             onItemClick = onItemClick,
-            onOpenCategory = onOpenCategory,
             onEnterRows = { if (rows.isNotEmpty()) inRows = true },
             topBar = topBar,
             topBarRequester = topBarRequester,
@@ -210,11 +219,10 @@ private fun HomeContent(
 @Composable
 private fun Billboard(
     featured: List<FeaturedItem>,
-    categories: List<Category>,
+    categories: List<HomeChip>,
     initialFocus: TopFocus,
     onFocusChange: (TopFocus) -> Unit,
     onItemClick: (CatalogItem) -> Unit,
-    onOpenCategory: (Category) -> Unit,
     onEnterRows: () -> Unit,
     topBar: @Composable (Modifier) -> Unit,
     topBarRequester: FocusRequester,
@@ -264,7 +272,6 @@ private fun Billboard(
         }
         CategoryChips(
             categories = categories,
-            onOpen = onOpenCategory,
             requester = chipsRequester,
             upRequester = if (featured.isNotEmpty()) heroRequester else topBarRequester,
             onFocused = { onFocusChange(TopFocus.CHIPS) },
@@ -286,6 +293,7 @@ internal fun RowsBrowser(
     onExitTop: (() -> Unit)?,
     onBack: () -> Unit,
     header: String? = null,
+    modifier: Modifier = Modifier,
 ) {
     // Última tarjeta enfocada: "fila/posición virtual". rememberSaveable: sobrevive a ir al detalle y volver.
     // IMPORTANTE (fluidez): este estado NO se lee al componer. Si se leyera, cada paso del mando recomponía toda la
@@ -324,7 +332,7 @@ internal fun RowsBrowser(
     }
 
     Box(
-        Modifier
+        modifier
             .fillMaxSize()
             .background(Color.Black)
             .onBackKey(enabled = true) { onBack() }

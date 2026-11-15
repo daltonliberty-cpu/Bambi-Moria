@@ -237,7 +237,7 @@ private fun SettingsList(
             }
             item { SpanishFirstCard() }
             item { SectionTitle(tr("Inicio", "Home")) }
-            item { HomeCategoriesCard() }
+            item { HomePlatformsCard() }
             item { SectionTitle("Idioma · Language") }
             item { LanguageCard(current = state.language, onApply = onLanguage) }
             item { SectionTitle(tr("Reproducción", "Playback")) }

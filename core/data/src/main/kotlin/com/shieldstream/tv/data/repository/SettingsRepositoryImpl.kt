@@ -64,6 +64,15 @@ class SettingsRepositoryImpl @Inject constructor(
         prefs.edit().putStringSet(KEY_HIDDEN_CATEGORIES, names).apply()
         hiddenCategoriesFlow.value = names
     }
+    private val hiddenWatchPlatformsFlow = MutableStateFlow(
+        prefs.getStringSet(KEY_HIDDEN_WATCH_PLATFORMS, emptySet()).orEmpty().mapNotNull { it.toIntOrNull() }.toSet(),
+    )
+    override val hiddenWatchPlatforms: Flow<Set<Int>> = hiddenWatchPlatformsFlow
+
+    override suspend fun setHiddenWatchPlatforms(ids: Set<Int>) {
+        prefs.edit().putStringSet(KEY_HIDDEN_WATCH_PLATFORMS, ids.map(Int::toString).toSet()).apply()
+        hiddenWatchPlatformsFlow.value = ids
+    }
     private val debridFlow = MutableStateFlow(
         runCatching { DebridService.valueOf(prefs.getString(KEY_DEBRID, null) ?: "") }
             .getOrDefault(DebridService.REAL_DEBRID),
@@ -126,6 +135,7 @@ class SettingsRepositoryImpl @Inject constructor(
         const val KEY_SEEK_THUMBNAILS = "seek_thumbnails"
         const val KEY_SPANISH_FIRST = "spanish_first"
         const val KEY_HIDDEN_CATEGORIES = "hidden_categories"
+        const val KEY_HIDDEN_WATCH_PLATFORMS = "hidden_watch_platforms"
         const val KEY_SEARCH_QWERTY = "search_qwerty"
         const val KEY_AUTO_NEXT = "auto_next_episode"
         const val KEY_SPANISH_ONLY = "spanish_only_sources"

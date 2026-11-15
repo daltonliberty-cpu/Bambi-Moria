@@ -10,6 +10,9 @@ import com.shieldstream.tv.model.FeaturedBadge
 import com.shieldstream.tv.model.FeaturedItem
 import com.shieldstream.tv.model.HomeFilter
 import com.shieldstream.tv.model.MediaType
+import com.shieldstream.tv.model.WatchPlatform
+import com.shieldstream.tv.model.WatchPlatformCatalog
+import com.shieldstream.tv.domain.WatchPlatformRepository
 import com.shieldstream.tv.network.api.TmdbApi
 import com.shieldstream.tv.data.security.TokenStore
 import com.shieldstream.tv.data.moria.MoriaDatabaseReader
@@ -44,11 +47,90 @@ class HomeExtrasSource @Inject constructor(
     @ApplicationContext context: Context,
     private val store: TokenStore,
     private val moria: MoriaDatabaseReader,
-) {
+) : WatchPlatformRepository {
     /** Clave de TMDB de Ajustes (ver CatalogRepositoryImpl). */
     private val key: String get() = store.tmdbKey.orEmpty()
     private val prefs = context.getSharedPreferences("featured", Context.MODE_PRIVATE)
     private val keywordIds = ConcurrentHashMap<String, Int>()
+    private val watchPlatformCache = ConcurrentHashMap<String, List<WatchPlatform>>()
+
+    override suspend fun getPlatforms(region: String): List<WatchPlatform> = withContext(Dispatchers.IO) {
+        if (key.isBlank()) return@withContext emptyList()
+        watchPlatformCache[region]?.let { return@withContext it }
+        val (movieProviders, tvProviders) = coroutineScope {
+            val movies = async { tmdb.movieWatchProviders(key, region).results }
+            val shows = async { tmdb.tvWatchProviders(key, region).results }
+            movies.await() to shows.await()
+        }
+        val movieIds = movieProviders.mapTo(mutableSetOf()) { it.provider_id }
+        val tvIds = tvProviders.mapTo(mutableSetOf()) { it.provider_id }
+        val platforms = (movieProviders + tvProviders)
+            .filter { it.provider_id > 0 && it.provider_name.isNotBlank() }
+            .distinctBy { it.provider_id }
+            .sortedWith(compareBy({ it.display_priority }, { it.provider_name.lowercase(Locale.ROOT) }))
+            .map {
+                WatchPlatform(
+                    it.provider_id,
+                    it.provider_name,
+                    it.logo_path?.let { path -> "$IMG/w92$path" },
+                    hasMovies = it.provider_id in movieIds,
+                    hasTv = it.provider_id in tvIds,
+                )
+            }
+        watchPlatformCache[region] = platforms
+        platforms
+    }
+
+    override suspend fun getPlatformCatalog(platform: WatchPlatform, filter: HomeFilter): WatchPlatformCatalog =
+        withContext(Dispatchers.IO) {
+            check(key.isNotBlank()) { MISSING_TMDB_KEY }
+            val providerParams = mapOf(
+                "watch_region" to "ES",
+                "with_watch_providers" to platform.id.toString(),
+                "with_watch_monetization_types" to "flatrate|free|ads|rent|buy",
+                "include_adult" to "false",
+            )
+            val since = Calendar.getInstance().apply { add(Calendar.YEAR, -2) }.time.let(::isoDate)
+            val moviePopular = mapOf("sort_by" to "popularity.desc", "vote_count.gte" to "5")
+            val tvPopular = mapOf("sort_by" to "popularity.desc", "vote_count.gte" to "3")
+            val movieNew = mapOf("sort_by" to "primary_release_date.desc", "primary_release_date.gte" to since)
+            val tvNew = mapOf("sort_by" to "first_air_date.desc", "first_air_date.gte" to since)
+            val (movies, shows, newMovies, newShows) = coroutineScope {
+                val wantMovies = filter != HomeFilter.TV
+                val wantTv = filter != HomeFilter.MOVIES
+                val m = async { if (wantMovies) tmdb.discoverMovieQuery(key, providerParams + moviePopular).results.map { it.toPlatformItem() } else emptyList() }
+                val t = async { if (wantTv) tmdb.discoverTvQuery(key, providerParams + tvPopular).results.map { it.toPlatformItem() } else emptyList() }
+                val mn = async { if (wantMovies) tmdb.discoverMovieQuery(key, providerParams + movieNew).results.map { it.toPlatformItem() } else emptyList() }
+                val tn = async { if (wantTv) tmdb.discoverTvQuery(key, providerParams + tvNew).results.map { it.toPlatformItem() } else emptyList() }
+                listOf(m.await(), t.await(), mn.await(), tn.await())
+            }
+            val featured = (movies.take(3) + shows.take(3)).map { item ->
+                FeaturedItem(item, FeaturedBadge.PLATFORM, null, item.genres.firstOrNull(), null, null)
+            }
+            val newest = (newMovies + newShows)
+                .distinctBy { it.key }
+                .sortedByDescending { it.year ?: 0 }
+            val rows = buildList {
+                if (newest.isNotEmpty()) add(CatalogRow("platform_${platform.id}_new", tr("Novedades", "New releases"), newest))
+                if (movies.isNotEmpty()) add(CatalogRow("platform_${platform.id}_movies", tr("Películas", "Movies"), movies))
+                if (shows.isNotEmpty()) add(CatalogRow("platform_${platform.id}_tv", tr("Series", "TV shows"), shows))
+            }
+            WatchPlatformCatalog(platform, featured, rows)
+        }
+
+    private fun TmdbMovieDto.toPlatformItem() = CatalogItem(
+        id = id.toString(), imdbId = null, type = MediaType.MOVIE, title = title, overview = overview,
+        posterUrl = poster_path?.let { "$IMG/w342$it" },
+        backdropUrl = backdrop_path?.let { "$IMG/w1280$it" },
+        year = release_date?.take(4)?.toIntOrNull(), rating = vote_average.toFloat(),
+    )
+
+    private fun TmdbTvDto.toPlatformItem() = CatalogItem(
+        id = id.toString(), imdbId = null, type = MediaType.TV, title = name, overview = overview,
+        posterUrl = poster_path?.let { "$IMG/w342$it" },
+        backdropUrl = backdrop_path?.let { "$IMG/w1280$it" },
+        year = first_air_date?.take(4)?.toIntOrNull(), rating = vote_average.toFloat(),
+    )
 
     // =====================================================================================
     // Portada grande

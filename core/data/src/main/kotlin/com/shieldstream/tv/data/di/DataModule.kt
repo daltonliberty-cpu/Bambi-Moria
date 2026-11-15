@@ -28,6 +28,8 @@ import com.shieldstream.tv.data.skip.IntroDbRepository
 import com.shieldstream.tv.domain.SkipSegmentsRepository
 import com.shieldstream.tv.data.repository.MyListRepositoryImpl
 import com.shieldstream.tv.domain.MyListRepository
+import com.shieldstream.tv.domain.WatchPlatformRepository
+import com.shieldstream.tv.data.repository.HomeExtrasSource
 import dagger.Binds
 import dagger.Module
 import dagger.hilt.InstallIn
@@ -65,6 +67,10 @@ abstract class DataModule {
     @Binds
     @Singleton
     abstract fun bindCatalogRepository(impl: CatalogRepositoryImpl): CatalogRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindWatchPlatformRepository(impl: HomeExtrasSource): WatchPlatformRepository
 
     @Binds
     @Singleton

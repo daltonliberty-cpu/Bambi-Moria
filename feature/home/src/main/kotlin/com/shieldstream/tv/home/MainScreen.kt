@@ -19,6 +19,7 @@ import androidx.compose.ui.graphics.Color
 import com.shieldstream.tv.model.CatalogItem
 import com.shieldstream.tv.model.Category
 import com.shieldstream.tv.model.HomeFilter
+import com.shieldstream.tv.model.WatchPlatform
 import com.shieldstream.tv.ui.component.TopBar
 import com.shieldstream.tv.ui.component.TopTab
 import com.shieldstream.tv.ui.component.onBackKey
@@ -38,6 +39,7 @@ fun MainScreen(
 ) {
     var tab by rememberSaveable { mutableStateOf(TopTab.HOME) }
     var category by rememberSaveable { mutableStateOf<Category?>(null) }
+    var watchPlatform by remember { mutableStateOf<WatchPlatform?>(null) }
     // Tras cambiar de pestaña, el foco se queda en el menú (como Netflix) en vez de saltar a la portada.
     var focusMenuAfterSwitch by remember { mutableStateOf(false) }
     val topBarRequester = remember { FocusRequester() }
@@ -70,7 +72,14 @@ fun MainScreen(
     val saveable = rememberSaveableStateHolder()
     Box(Modifier.fillMaxSize().background(Color.Black)) {
         val openCategory = category
+        val openWatchPlatform = watchPlatform
         when {
+            openWatchPlatform != null -> WatchPlatformScreen(
+                platform = openWatchPlatform,
+                filter = filter,
+                onItemClick = onOpenItem,
+                onBack = { watchPlatform = null },
+            )
             openCategory != null -> CategoryScreen(
                 category = openCategory,
                 filter = filter,
@@ -96,6 +105,7 @@ fun MainScreen(
                     filter = filter,
                     onItemClick = onOpenItem,
                     onOpenCategory = { category = it },
+                    onOpenPlatform = { watchPlatform = it },
                     topBar = topBar,
                     topBarRequester = topBarRequester,
                     focusTopBar = focusTopBar,
