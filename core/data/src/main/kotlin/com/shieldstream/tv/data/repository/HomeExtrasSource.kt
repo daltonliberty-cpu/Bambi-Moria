@@ -12,6 +12,8 @@ import com.shieldstream.tv.model.HomeFilter
 import com.shieldstream.tv.model.MediaType
 import com.shieldstream.tv.network.api.TmdbApi
 import com.shieldstream.tv.data.security.TokenStore
+import com.shieldstream.tv.data.moria.MoriaDatabaseReader
+import com.shieldstream.tv.data.moria.MoriaCatalogEntry
 import com.shieldstream.tv.network.dto.TmdbContentRatingsDto
 import com.shieldstream.tv.network.dto.TmdbImagesDto
 import com.shieldstream.tv.network.dto.TmdbMovieDto
@@ -22,6 +24,8 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
@@ -39,6 +43,7 @@ class HomeExtrasSource @Inject constructor(
     private val tmdb: TmdbApi,
     @ApplicationContext context: Context,
     private val store: TokenStore,
+    private val moria: MoriaDatabaseReader,
 ) {
     /** Clave de TMDB de Ajustes (ver CatalogRepositoryImpl). */
     private val key: String get() = store.tmdbKey.orEmpty()
@@ -61,9 +66,76 @@ class HomeExtrasSource @Inject constructor(
         val picks = readPicks(prefs.getString(prefKey, null), week) ?: choosePicks(filter).also { picks ->
             if (picks.isNotEmpty()) prefs.edit().putString(prefKey, writePicks(week, picks)).apply()
         }
-        return coroutineScope {
+        val tmdbFeatured = coroutineScope {
             picks.map { pick -> async { runCatching { loadFeatured(pick) }.getOrNull() } }.awaitAll().filterNotNull()
         }
+        // En Inicio (Todos): seis títulos adicionales de Moria, tres películas y tres series.
+        // La selección se guarda por día para que no cambie al entrar/salir de la pantalla.
+        return if (filter == HomeFilter.ALL) tmdbFeatured + moriaFeaturedForToday(tmdbFeatured.map { it.item.key }.toSet())
+        else tmdbFeatured
+    }
+
+    private data class MoriaPick(val type: MediaType, val id: Long)
+
+    private suspend fun moriaFeaturedForToday(excludedKeys: Set<String>): List<FeaturedItem> = withContext(Dispatchers.IO) {
+        if (!moria.isAvailable()) return@withContext emptyList()
+        val day = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
+        val prefKey = "moria_daily_featured_v1"
+        val stored = prefs.getString(prefKey, null)
+        var picks = if (stored?.substringBefore('|') == day) {
+            stored.substringAfter('|', "").split('|').mapNotNull { token ->
+                val parts = token.split(':')
+                val type = parts.getOrNull(0)?.let { runCatching { MediaType.valueOf(it) }.getOrNull() }
+                val id = parts.getOrNull(1)?.toLongOrNull()
+                if (type != null && id != null) MoriaPick(type, id) else null
+            }
+        } else emptyList()
+
+        if (picks.size != 6 || picks.any { (if (it.type == MediaType.TV) "TV" else "MOVIE") + "_${it.id}" in excludedKeys }) {
+            val movies = runCatching { moria.randomMovies(80) }.getOrDefault(emptyList())
+                .filter { !it.posterUrl.isNullOrBlank() && !it.backdropUrl.isNullOrBlank() }
+                .filter { "MOVIE_${it.tmdbId}" !in excludedKeys }
+                .shuffled().take(3).map { MoriaPick(MediaType.MOVIE, it.tmdbId) }
+            val shows = runCatching { moria.randomSeries(80) }.getOrDefault(emptyList())
+                .filter { !it.posterUrl.isNullOrBlank() && !it.backdropUrl.isNullOrBlank() }
+                .filter { "TV_${it.tmdbId}" !in excludedKeys }
+                .shuffled().take(3).map { MoriaPick(MediaType.TV, it.tmdbId) }
+            picks = movies + shows
+            if (picks.isNotEmpty()) {
+                prefs.edit().putString(prefKey, day + "|" + picks.joinToString("|") { "${it.type.name}:${it.id}" }).apply()
+            }
+        }
+
+        picks.mapNotNull { pick ->
+            val entry = runCatching {
+                if (pick.type == MediaType.TV) moria.series(pick.id) else moria.movie(pick.id)
+            }.getOrNull() ?: return@mapNotNull null
+            entry.toMoriaFeatured(pick.type)
+        }
+    }
+
+    private fun MoriaCatalogEntry.toMoriaFeatured(type: MediaType): FeaturedItem {
+        val genres = genres.orEmpty().split(',', '|').map { it.trim() }.filter { it.isNotBlank() }
+        val poster = posterUrl
+        return FeaturedItem(
+            item = CatalogItem(
+                id = tmdbId.toString(),
+                imdbId = null,
+                type = type,
+                title = title,
+                overview = overview,
+                posterUrl = poster,
+                backdropUrl = backdropUrl ?: poster,
+                year = releaseDate?.take(4)?.toIntOrNull(),
+                rating = rating,
+                genres = genres,
+            ),
+            badge = FeaturedBadge.MORIA,
+            logoUrl = clearLogoUrl,
+            genre = genres.firstOrNull(),
+            durationText = durationMinutes?.takeIf { it > 0 }?.let { formatRuntime(it) },
+            certification = mpaa?.takeIf { it.isNotBlank() },
+        )
     }
 
     /**
