@@ -56,4 +56,8 @@ interface SettingsRepository {
     /** Servicio debrid en uso (Real-Debrid por defecto). */
     val debridService: Flow<DebridService>
     suspend fun setDebridService(service: DebridService)
+
+    /** Mostrar la pestaña IPTV experimental (oculta por defecto). */
+    val showIptv: Flow<Boolean>
+    suspend fun setShowIptv(enabled: Boolean)
 }
