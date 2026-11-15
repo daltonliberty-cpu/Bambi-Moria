@@ -177,8 +177,11 @@ private fun IptvSetup(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Text("Conectar Xtream Codes", color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Bold)
-        Text("Introduce la dirección HTTPS, usuario y contraseña que te dio tu proveedor.", color = IptvDim, fontSize = 15.sp)
-        OutlinedTextField(server, { server = it }, label = { Text("Servidor (https://...) ") }, singleLine = true, modifier = Modifier.fillMaxWidth().focusRequester(first), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri))
+        Text("Introduce la dirección del servidor (http:// o https://), usuario y contraseña de tu proveedor.", color = IptvDim, fontSize = 15.sp)
+        OutlinedTextField(server, { server = it }, label = { Text("Servidor (http:// o https://)") }, singleLine = true, modifier = Modifier.fillMaxWidth().focusRequester(first), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri))
+        if (server.trim().startsWith("http://", ignoreCase = true)) {
+            Text("Este servidor usa HTTP sin cifrar; tu proveedor de red podría ver usuario y contraseña.", color = Color(0xFFFFC76A), fontSize = 13.sp)
+        }
         OutlinedTextField(username, { username = it }, label = { Text("Usuario") }, singleLine = true, modifier = Modifier.fillMaxWidth())
         OutlinedTextField(password, { password = it }, label = { Text("Contraseña") }, singleLine = true, visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth())
         if (error != null) Text(error, color = Color(0xFFFF7777), fontSize = 14.sp)
