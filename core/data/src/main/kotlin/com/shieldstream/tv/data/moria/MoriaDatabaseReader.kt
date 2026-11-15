@@ -68,6 +68,28 @@ class MoriaDatabaseReader @Inject constructor(
     fun searchSeries(query: String, limit: Int = DEFAULT_PAGE_SIZE, offset: Int = 0): List<MoriaCatalogEntry> =
         searchCatalog("series", query, limit, offset, hasCollection = false)
 
+    /** Selección aleatoria para la portada; solo devuelve metadatos del catálogo, nunca enlaces. */
+    fun randomMovies(limit: Int = 50): List<MoriaCatalogEntry> =
+        randomCatalog("pelis", limit, hasCollection = true)
+
+    fun randomSeries(limit: Int = 50): List<MoriaCatalogEntry> =
+        randomCatalog("series", limit, hasCollection = false)
+
+    private fun randomCatalog(table: String, limit: Int, hasCollection: Boolean): List<MoriaCatalogEntry> {
+        require(table == "pelis" || table == "series")
+        val safeLimit = limit.coerceIn(1, MAX_PAGE_SIZE)
+        val collection = if (hasCollection) "coleccion" else "NULL AS coleccion"
+        val duration = if (table == "pelis") "duration" else "NULL AS duration"
+        return readDatabase { db ->
+            db.rawQuery(
+                """SELECT tmdb, titulo, plot, poster, fondo, categoria, genero, $collection,
+                   $duration, mpaa, fecha, trailer, clearlogo, rating, updated
+                   FROM $table ORDER BY RANDOM() LIMIT $safeLimit""".trimIndent(),
+                null,
+            ).use { cursor -> cursor.mapCatalogEntries() }
+        }
+    }
+
     fun movie(tmdbId: Long): MoriaCatalogEntry? = catalogEntry("pelis", tmdbId, hasCollection = true)
 
     fun series(tmdbId: Long): MoriaCatalogEntry? = catalogEntry("series", tmdbId, hasCollection = false)
