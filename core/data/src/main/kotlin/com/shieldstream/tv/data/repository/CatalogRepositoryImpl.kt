@@ -340,29 +340,40 @@ class CatalogRepositoryImpl @Inject constructor(
     }
 
     override fun getStreams(item: CatalogItem, episode: Episode?): Flow<StreamResults> = channelFlow {
-        val imdbId = item.imdbId ?: resolveImdb(item) ?: error(tr("No se encontró el id de IMDb de «${item.title}»", "Couldn't find the IMDb id for “${item.title}”"))
-        val (type, streamId) = if (item.type == MediaType.TV) {
-            val ep = episode ?: error(tr("Elige un episodio", "Pick an episode"))
-            "series" to "$imdbId:${ep.season}:${ep.number}"
+        // MORIA se consulta por TMDB ID y no necesita IMDb. Se buscan primero sus enlaces para que
+        // una ficha sin IMDb (o una caída de la consulta externa) no impida mostrar las fuentes MORIA.
+        val moriaSources = if (!moria.isAvailable() || store.getSecret(TokenStore.keyNameFor(ApiService.ALLDEBRID)).isNullOrBlank()) {
+            emptyList()
         } else {
-            "movie" to imdbId
+            runCatching {
+                withContext(Dispatchers.IO) {
+                    val links = if (item.type == MediaType.TV) {
+                        episode?.let { moria.episodeLinks(item.id.toLongOrNull() ?: -1L, it.season, it.number) }.orEmpty()
+                    } else moria.movieLinks(item.id.toLongOrNull() ?: -1L)
+                    links.mapNotNull { it.toMoriaHosterSource(item, BuildConfig.MORIA_AES_MATERIAL_B64) }
+                }
+            }.onFailure { Log.w("Catalog", "Moria no pudo leer los enlaces: ${it.message}") }.getOrDefault(emptyList())
+        }
+
+        // Los demás buscadores sí necesitan IMDb; si falta, MORIA sigue apareciendo y funcionando.
+        val imdbId = item.imdbId ?: resolveImdb(item)
+        if (imdbId == null && moriaSources.isEmpty()) {
+            error(tr("No se encontró el id de IMDb ni hay enlaces MORIA para «${item.title}»", "No IMDb id or MORIA links found for “${item.title}”"))
+        }
+        val streamRequest = imdbId?.let {
+            if (item.type == MediaType.TV) {
+                val ep = episode ?: error(tr("Elige un episodio", "Pick an episode"))
+                "series" to "$it:${ep.season}:${ep.number}"
+            } else "movie" to it
         }
         // Todos los buscadores activados a la vez. Cada uno que responde se emite al momento (no se espera al
         // más lento); uno caído o lento (25 s máx.) no frena a los demás. AIOStreams solo si tiene URL.
         val aioConfigured = !store.getSecret(TokenStore.keyNameFor(ApiService.AIOSTREAMS)).isNullOrBlank()
         val enabled = settings.sourceProviders.first()
-        val providers = SourceProvider.entries.filter { it in enabled && (it != SourceProvider.AIOSTREAMS || aioConfigured) }
+        val providers = if (streamRequest == null) emptyList() else
+            SourceProvider.entries.filter { it in enabled && (it != SourceProvider.AIOSTREAMS || aioConfigured) }
         val done = LinkedHashMap<SourceProvider, Result<List<StreamSource>>>()
         val lock = Mutex()
-        // Moria aporta enlaces de hosters compatibles con AllDebrid sin alterar los buscadores actuales.
-        val moriaSources = if (!moria.isAvailable() || store.getSecret(TokenStore.keyNameFor(ApiService.ALLDEBRID)).isNullOrBlank()) emptyList() else {
-            withContext(Dispatchers.IO) {
-                val links = if (item.type == MediaType.TV) {
-                    episode?.let { moria.episodeLinks(item.id.toLongOrNull() ?: -1L, it.season, it.number) }.orEmpty()
-                } else moria.movieLinks(item.id.toLongOrNull() ?: -1L)
-                links.mapNotNull { it.toMoriaHosterSource(item, BuildConfig.MORIA_AES_MATERIAL_B64) }
-            }
-        }
         // Secciones: Torrentio, AIOStreams, Moria y "The Pirate Bay".
         fun snapshot(): StreamResults {
             val sources = moriaSources + providers.flatMap { p ->
@@ -384,7 +395,7 @@ class CatalogRepositoryImpl @Inject constructor(
         coroutineScope {
             providers.map { p ->
                 launch {
-                    val r = runCatching { withTimeout(PROVIDER_TIMEOUT_MS) { providerStreams(p, item, type, streamId) } }
+                    val r = runCatching { withTimeout(PROVIDER_TIMEOUT_MS) { providerStreams(p, item, streamRequest!!.first, streamRequest.second) } }
                     r.exceptionOrNull()?.let { Log.w("Catalog", "${p.title} falló: ${it.message}") }
                     lock.withLock {
                         done[p] = r
