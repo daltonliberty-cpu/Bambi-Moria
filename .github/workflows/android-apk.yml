@@ -94,6 +94,6 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: D+-v72.2-release
-          path: release-apk/D+-v61-release.apk
+          path: release-apk/D+-v72.2-release.apk
           if-no-files-found: error
           retention-days: 30
