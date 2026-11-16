@@ -43,14 +43,13 @@ enum class TopTab(val label: String) {
     HOME(tr("Inicio", "Home")),
     TV(tr("Series", "TV Shows")),
     MOVIES(tr("Películas", "Movies")),
-    IPTV("IPTV"),
-    /** Todo lo guardado con el botón «Mi lista» de las fichas (la fila del Inicio solo enseña lo último). */
+    LIVE_TV("LIVE TV"),
+    /** Todo lo guardado con el botón «Mi lista» de las fichas. */
     MY_LIST(tr("Mi lista", "My list")),
 }
 
 /**
- * Menú superior estilo Netflix: 🔍 · Inicio · Series · Películas · Mi lista centrados y ⚙ Ajustes a la derecha.
- * Para que ▲ desde la portada caiga en la pestaña activa, la pantalla usa focusProperties { up = selectedRequester }.
+ * Menú superior: Buscar · Inicio · Series · Películas · LIVE TV · Mi lista y Ajustes.
  */
 @Composable
 fun TopBar(
@@ -59,18 +58,15 @@ fun TopBar(
     onSettings: () -> Unit,
     selectedRequester: FocusRequester,
     modifier: Modifier = Modifier,
-    /** Perfil activo (inicial y color): avatar junto a Ajustes para cambiar de perfil, como en Netflix. */
     profileInitial: String? = null,
     profileAvatar: Int = 0,
     onProfile: () -> Unit = {},
-    showIptv: Boolean = false,
 ) {
     Box(
         modifier
             .fillMaxWidth()
             .height(64.dp),
     ) {
-        // Marca Dalton+ en la esquina superior izquierda.
         DaltonBrand(
             modifier = Modifier.align(Alignment.CenterStart).padding(start = 32.dp),
             markSize = 58.dp,
@@ -80,7 +76,7 @@ fun TopBar(
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            TopTab.entries.filter { it != TopTab.IPTV || showIptv }.forEach { tab ->
+            TopTab.entries.forEach { tab ->
                 TopBarItem(
                     icon = if (tab == TopTab.SEARCH) AppIcons.Search else null,
                     label = if (tab == TopTab.SEARCH) null else tab.label,
@@ -98,32 +94,18 @@ fun TopBar(
             if (profileInitial != null) {
                 ProfileButton(initial = profileInitial, avatar = profileAvatar, onClick = onProfile)
             }
-            TopBarItem(
-                icon = AppIcons.Settings,
-                label = null,
-                selected = false,
-                onClick = onSettings,
-            )
+            TopBarItem(icon = AppIcons.Settings, label = null, selected = false, onClick = onSettings)
         }
     }
 }
 
-/** Avatar pequeño del perfil activo: OK → "¿Quién está viendo?" para cambiar de perfil. */
 @Composable
 private fun ProfileButton(initial: String, avatar: Int, onClick: () -> Unit) {
     var focused by remember { mutableStateOf(false) }
     val scale by animateFloatAsState(if (focused) 1.12f else 1f, label = "profileScale")
     Box(
-        Modifier
-            .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
-            }
-            .border(
-                width = 2.dp,
-                color = if (focused) Color(0xFFF5B942) else Color.Transparent,
-                shape = RoundedCornerShape(8.dp),
-            )
+        Modifier.graphicsLayer { scaleX = scale; scaleY = scale }
+            .border(2.dp, if (focused) Color(0xFFF5B942) else Color.Transparent, RoundedCornerShape(8.dp))
             .padding(3.dp)
             .onFocusChanged { focused = it.isFocused }
             .tvClickable(onClick = onClick),
@@ -153,13 +135,7 @@ private fun TopBarItem(
         else -> Color.White.copy(alpha = 0.75f)
     }
     Box(
-        modifier = modifier
-            .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
-            }
-            // Fondo dibujado ya redondeado (sin clip): en la Shield el clip de una capa escalada
-            // se perdía y la pastilla enfocada salía cuadrada.
+        modifier = modifier.graphicsLayer { scaleX = scale; scaleY = scale }
             .background(background, RoundedCornerShape(50))
             .onFocusChanged { focused = it.isFocused }
             .tvClickable(onClick = onClick)
