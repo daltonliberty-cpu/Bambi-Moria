@@ -39,47 +39,51 @@ fun AppNavHost(holder: SelectedContentHolder, iptvChannelHolder: SelectedIptvCha
             SetupScreen(onFinish = toProfiles, onExit = toProfiles)
         }
         composable("profiles") { entry ->
+            val entryIsVisible = entry.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
             ProfilePickerScreen(
-                onSelected = { if (entry.isVisible()) toMainFresh() },
-                onEdit = { id -> if (entry.isVisible()) navController.navigate("profile_edit/$id") },
-                onAdd = { if (entry.isVisible()) navController.navigate("profile_edit/${ProfileEditViewModel.NEW}") },
+                onSelected = { if (entryIsVisible) toMainFresh() },
+                onEdit = { id -> if (entryIsVisible) navController.navigate("profile_edit/$id") },
+                onAdd = { if (entryIsVisible) navController.navigate("profile_edit/${ProfileEditViewModel.NEW}") },
             )
             UpdatePrompt()
         }
         composable("profile_edit/{id}") { entry ->
+            val entryIsVisible = entry.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
             ProfileEditScreen(
-                onDone = { if (entry.isVisible()) navController.popBackStack() },
-                onConnectTrakt = { id -> if (entry.isVisible()) navController.navigate("trakt_connect/$id") },
+                onDone = { if (entryIsVisible) navController.popBackStack() },
+                onConnectTrakt = { id -> if (entryIsVisible) navController.navigate("trakt_connect/$id") },
             )
         }
         composable("trakt_connect/{id}") { entry ->
-            TraktConnectScreen(onDone = { if (entry.isVisible()) navController.popBackStack() })
+            TraktConnectScreen(onDone = { if (entryIsVisible) navController.popBackStack() })
         }
         composable("setup_again") {
             SetupScreen(onFinish = { navController.popBackStack() }, onExit = { navController.popBackStack() })
         }
         composable("main") { entry ->
+            val entryIsVisible = entry.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
             val profiles: ProfilesViewModel = hiltViewModel()
             val active by profiles.active.collectAsState()
             MainScreen(
                 profileInitial = active.initial,
                 profileAvatar = active.avatar,
-                onSwitchProfile = { if (entry.isVisible()) navController.navigate("profiles") },
+                onSwitchProfile = { if (entryIsVisible) navController.navigate("profiles") },
                 onOpenItem = { item ->
-                    if (entry.isVisible()) {
+                    if (entryIsVisible) {
                         holder.selectItem(item)
                         navController.navigate("details")
                     }
                 },
                 onOpenLiveTv = { /* La pestaña LIVE TV se muestra dentro de MainScreen. */ },
-                onOpenSettings = { if (entry.isVisible()) navController.navigate("settings") },
+                onOpenSettings = { if (entryIsVisible) navController.navigate("settings") },
             )
             UpdatePrompt()
         }
         composable("details") { entry ->
+            val entryIsVisible = entry.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
             DetailsScreen(
-                onBack = { if (entry.isVisible()) navController.popBackStack() },
-                onPlay = { if (entry.isVisible()) navController.navigate("player") },
+                onBack = { if (entryIsVisible) navController.popBackStack() },
+                onPlay = { if (entryIsVisible) navController.navigate("player") },
             )
         }
         composable("player") { PlayerScreen(onBack = { navController.popBackStack() }) }
@@ -92,6 +96,4 @@ fun AppNavHost(holder: SelectedContentHolder, iptvChannelHolder: SelectedIptvCha
     }
 }
 
-@Composable
-private fun NavBackStackEntry.isVisible() = lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
 
