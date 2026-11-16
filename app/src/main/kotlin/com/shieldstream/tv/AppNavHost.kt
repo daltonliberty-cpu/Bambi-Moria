@@ -39,52 +39,47 @@ fun AppNavHost(holder: SelectedContentHolder, iptvChannelHolder: SelectedIptvCha
             SetupScreen(onFinish = toProfiles, onExit = toProfiles)
         }
         composable("profiles") { entry ->
-            val entryIsVisible = entry.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
             ProfilePickerScreen(
-                onSelected = { if (entryIsVisible) toMainFresh() },
-                onEdit = { id -> if (entryIsVisible) navController.navigate("profile_edit/$id") },
-                onAdd = { if (entryIsVisible) navController.navigate("profile_edit/${ProfileEditViewModel.NEW}") },
+                onSelected = { if (entry.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) toMainFresh() },
+                onEdit = { id -> if (entry.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) navController.navigate("profile_edit/$id") },
+                onAdd = { if (entry.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) navController.navigate("profile_edit/${ProfileEditViewModel.NEW}") },
             )
             UpdatePrompt()
         }
         composable("profile_edit/{id}") { entry ->
-            val entryIsVisible = entry.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
             ProfileEditScreen(
-                onDone = { if (entryIsVisible) navController.popBackStack() },
-                onConnectTrakt = { id -> if (entryIsVisible) navController.navigate("trakt_connect/$id") },
+                onDone = { if (entry.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) navController.popBackStack() },
+                onConnectTrakt = { id -> if (entry.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) navController.navigate("trakt_connect/$id") },
             )
         }
         composable("trakt_connect/{id}") { entry ->
-            val entryIsVisible = entry.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
-            TraktConnectScreen(onDone = { if (entryIsVisible) navController.popBackStack() })
+            TraktConnectScreen(onDone = { if (entry.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) navController.popBackStack() })
         }
         composable("setup_again") {
             SetupScreen(onFinish = { navController.popBackStack() }, onExit = { navController.popBackStack() })
         }
         composable("main") { entry ->
-            val entryIsVisible = entry.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
             val profiles: ProfilesViewModel = hiltViewModel()
             val active by profiles.active.collectAsState()
             MainScreen(
                 profileInitial = active.initial,
                 profileAvatar = active.avatar,
-                onSwitchProfile = { if (entryIsVisible) navController.navigate("profiles") },
+                onSwitchProfile = { if (entry.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) navController.navigate("profiles") },
                 onOpenItem = { item ->
-                    if (entryIsVisible) {
+                    if (entry.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) {
                         holder.selectItem(item)
                         navController.navigate("details")
                     }
                 },
                 onOpenLiveTv = { /* La pestaña LIVE TV se muestra dentro de MainScreen. */ },
-                onOpenSettings = { if (entryIsVisible) navController.navigate("settings") },
+                onOpenSettings = { if (entry.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) navController.navigate("settings") },
             )
             UpdatePrompt()
         }
         composable("details") { entry ->
-            val entryIsVisible = entry.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
             DetailsScreen(
-                onBack = { if (entryIsVisible) navController.popBackStack() },
-                onPlay = { if (entryIsVisible) navController.navigate("player") },
+                onBack = { if (entry.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) navController.popBackStack() },
+                onPlay = { if (entry.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) navController.navigate("player") },
             )
         }
         composable("player") { PlayerScreen(onBack = { navController.popBackStack() }) }
