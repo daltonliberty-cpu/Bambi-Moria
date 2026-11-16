@@ -50,11 +50,11 @@ fun IptvPlayerScreen(
 ) {
     val player by viewModel.player.collectAsStateWithLifecycle()
     val error by viewModel.error.collectAsStateWithLifecycle()
+    val isBuffering by viewModel.isBuffering.collectAsStateWithLifecycle()
     LaunchedEffect(channel.id, channel.streamUrl) { viewModel.play(channel) }
     DisposableEffect(Unit) { onDispose { viewModel.stop() } }
     BackHandler {
-        // Libera el reproductor antes de retirar la pantalla de navegación.
-        viewModel.stop()
+        // Primero se retira la pantalla; DisposableEffect libera el player al desmontar PlayerView.
         onBack()
     }
 
@@ -81,7 +81,7 @@ fun IptvPlayerScreen(
             fontWeight = FontWeight.Bold,
             modifier = Modifier.align(Alignment.TopStart).padding(start = 28.dp, top = 22.dp),
         )
-        if (player?.isPlaying != true && error == null) {
+        if ((player == null || isBuffering) && error == null) {
             CircularProgressIndicator(color = Color.White, modifier = Modifier.align(Alignment.Center))
         }
         if (error != null) {
@@ -99,6 +99,8 @@ class IptvPlayerViewModel @Inject constructor(
     val player: StateFlow<ExoPlayer?> = _player.asStateFlow()
     private val _error = MutableStateFlow<String?>(null)
     val error: StateFlow<String?> = _error.asStateFlow()
+    private val _isBuffering = MutableStateFlow(true)
+    val isBuffering: StateFlow<Boolean> = _isBuffering.asStateFlow()
     private var activeChannel: String? = null
     private var playJob: Job? = null
 
@@ -108,6 +110,7 @@ class IptvPlayerViewModel @Inject constructor(
         playJob?.cancel()
         releaseCurrentPlayer()
         _error.value = null
+        _isBuffering.value = true
 
         playJob = viewModelScope.launch {
             val maxBuffer = settings.maxBufferSeconds.first()
@@ -121,8 +124,15 @@ class IptvPlayerViewModel @Inject constructor(
 
             _player.value = created
             created.addListener(object : Player.Listener {
+                override fun onPlaybackStateChanged(playbackState: Int) {
+                    if (_player.value === created && activeChannel == channel.id) {
+                        _isBuffering.value = playbackState == Player.STATE_BUFFERING
+                    }
+                }
+
                 override fun onPlayerError(error: PlaybackException) {
                     if (_player.value === created && activeChannel == channel.id) {
+                        _isBuffering.value = false
                         _error.value = "No se pudo reproducir el canal (${error.errorCodeName}). Comprueba el enlace, la cuenta y el formato que ofrece el servidor."
                     }
                 }
@@ -143,6 +153,7 @@ class IptvPlayerViewModel @Inject constructor(
         activeChannel = null
         playJob?.cancel()
         playJob = null
+        _isBuffering.value = false
         releaseCurrentPlayer()
     }
 
