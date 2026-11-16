@@ -87,12 +87,12 @@ jobs:
           cp "$APK" "release-apk/D+-v61-release.apk"
           APK_SIGNER="$(find "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
           test -x "$APK_SIGNER"
-          "$APK_SIGNER" verify --verbose --print-certs "release-apk/D+-v60-release.apk"
+          "$APK_SIGNER" verify --verbose --print-certs "release-apk/D+-v61-release.apk"
 
       - name: Upload release APK
         uses: actions/upload-artifact@v4
         with:
           name: D+-v61-release
-          path: release-apk/D+-v60-release.apk
+          path: release-apk/D+-v61-release.apk
           if-no-files-found: error
           retention-days: 30
