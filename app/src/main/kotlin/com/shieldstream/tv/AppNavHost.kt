@@ -55,6 +55,7 @@ fun AppNavHost(holder: SelectedContentHolder, iptvChannelHolder: SelectedIptvCha
             )
         }
         composable("trakt_connect/{id}") { entry ->
+            val entryIsVisible = entry.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
             TraktConnectScreen(onDone = { if (entryIsVisible) navController.popBackStack() })
         }
         composable("setup_again") {
