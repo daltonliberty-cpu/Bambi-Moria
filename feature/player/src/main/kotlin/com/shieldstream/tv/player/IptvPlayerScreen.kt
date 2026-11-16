@@ -37,6 +37,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -99,26 +100,30 @@ class IptvPlayerViewModel @Inject constructor(
     private val _error = MutableStateFlow<String?>(null)
     val error: StateFlow<String?> = _error.asStateFlow()
     private var activeChannel: String? = null
-    private var alternateTried = false
+    private var playJob: Job? = null
 
     fun play(channel: IptvChannel) {
         if (activeChannel == channel.id && _player.value != null) return
         activeChannel = channel.id
+        playJob?.cancel()
+        releaseCurrentPlayer()
         _error.value = null
-        alternateTried = false
-        viewModelScope.launch {
-            _player.value?.release()
-            val created = media3.createPlayer(settings.maxBufferSeconds.first(), logEvents = false)
+
+        playJob = viewModelScope.launch {
+            val maxBuffer = settings.maxBufferSeconds.first()
+            if (activeChannel != channel.id) return@launch
+
+            val created = media3.createIptvPlayer(maxBuffer)
+            if (activeChannel != channel.id) {
+                created.release()
+                return@launch
+            }
+
             _player.value = created
             created.addListener(object : Player.Listener {
                 override fun onPlayerError(error: PlaybackException) {
-                    if (!alternateTried && channel.streamUrl.endsWith(".ts", ignoreCase = true)) {
-                        alternateTried = true
-                        created.setMediaItem(MediaItem.fromUri(channel.streamUrl.dropLast(3) + ".m3u8"))
-                        created.prepare()
-                        created.playWhenReady = true
-                    } else {
-                        _error.value = "No se pudo abrir este canal. Comprueba la conexión y el formato del servidor."
+                    if (_player.value === created && activeChannel == channel.id) {
+                        _error.value = "No se pudo reproducir el canal (${error.errorCodeName}). Comprueba el enlace, la cuenta y el formato que ofrece el servidor."
                     }
                 }
             })
@@ -128,10 +133,17 @@ class IptvPlayerViewModel @Inject constructor(
         }
     }
 
+    private fun releaseCurrentPlayer() {
+        val current = _player.value
+        _player.value = null
+        current?.release()
+    }
+
     fun stop() {
         activeChannel = null
-        _player.value?.release()
-        _player.value = null
+        playJob?.cancel()
+        playJob = null
+        releaseCurrentPlayer()
     }
 
     override fun onCleared() {
