@@ -16,4 +16,5 @@ data class XtreamLiveChannelDto(
     val category_id: JsonElement? = null,
     val stream_icon: String? = null,
     val epg_channel_id: String? = null,
+    val container_extension: String? = null,
 )
