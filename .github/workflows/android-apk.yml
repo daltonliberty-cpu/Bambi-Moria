@@ -6,6 +6,7 @@ on:
       - "dplus-38-pruebas"
       - "fix/dplus44-moria"
       - "fix/iptv-v61"
+      - "release/dplus72-2-peliculas-iptv"
   workflow_dispatch:
 
 permissions:
@@ -13,7 +14,7 @@ permissions:
 
 jobs:
   release:
-    name: Test and build D+ v61 Release
+    name: Test and build D+ v72.2 Release
     runs-on: ubuntu-latest
     env:
       MORIA_AES_MATERIAL_B64: ${{ secrets.MORIA_AES_MATERIAL_B64 }}
@@ -84,15 +85,15 @@ jobs:
           APK="app/build/outputs/apk/release/app-release.apk"
           test -s "$APK"
           mkdir -p release-apk
-          cp "$APK" "release-apk/D+-v61-release.apk"
+          cp "$APK" "release-apk/D+-v72.2-release.apk"
           APK_SIGNER="$(find "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
           test -x "$APK_SIGNER"
-          "$APK_SIGNER" verify --verbose --print-certs "release-apk/D+-v61-release.apk"
+          "$APK_SIGNER" verify --verbose --print-certs "release-apk/D+-v72.2-release.apk"
 
       - name: Upload release APK
         uses: actions/upload-artifact@v4
         with:
-          name: D+-v61-release
+          name: D+-v72.2-release
           path: release-apk/D+-v61-release.apk
           if-no-files-found: error
           retention-days: 30
