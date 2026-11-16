@@ -65,7 +65,7 @@ internal fun LiveTvScreen() {
                     domStorageEnabled = true
                     databaseEnabled = true
                     javaScriptCanOpenWindowsAutomatically = true
-                    setSupportMultipleWindows(false)
+                    setSupportMultipleWindows(true)
                     mediaPlaybackRequiresUserGesture = true
                     mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
                     allowFileAccess = false
@@ -122,6 +122,50 @@ internal fun LiveTvScreen() {
                 webChromeClient = object : WebChromeClient() {
                     override fun onProgressChanged(view: WebView, newProgress: Int) {
                         isLoading = newProgress < 100
+                    }
+
+                    // Algunos botones del portal abren el reproductor mediante
+                    // target="_blank" o window.open(). Redirigimos esa ventana
+                    // al WebView principal para mantener el vídeo dentro de D+.
+                    override fun onCreateWindow(
+                        view: WebView,
+                        isDialog: Boolean,
+                        isUserGesture: Boolean,
+                        resultMsg: android.os.Message,
+                    ): Boolean {
+                        val mainWebView = webView ?: return false
+                        val popup = WebView(context).apply {
+                            settings.javaScriptEnabled = true
+                            settings.domStorageEnabled = true
+                            webViewClient = object : WebViewClient() {
+                                override fun shouldOverrideUrlLoading(
+                                    popupView: WebView,
+                                    request: WebResourceRequest,
+                                ): Boolean {
+                                    val scheme = request.url.scheme?.lowercase()
+                                    if (scheme == "https" || scheme == "http") {
+                                        mainWebView.post {
+                                            mainWebView.loadUrl(request.url.toString())
+                                        }
+                                    }
+                                    return true
+                                }
+
+                                override fun onPageStarted(
+                                    popupView: WebView,
+                                    url: String?,
+                                    favicon: Bitmap?,
+                                ) {
+                                    if (!url.isNullOrBlank() && url != "about:blank") {
+                                        mainWebView.post { mainWebView.loadUrl(url) }
+                                    }
+                                }
+                            }
+                        }
+                        val transport = resultMsg.obj as WebView.WebViewTransport
+                        transport.webView = popup
+                        resultMsg.sendToTarget()
+                        return true
                     }
                 }
 
