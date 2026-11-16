@@ -20,34 +20,23 @@ import androidx.compose.ui.graphics.Color
 import com.shieldstream.tv.model.CatalogItem
 import com.shieldstream.tv.model.Category
 import com.shieldstream.tv.model.HomeFilter
-import com.shieldstream.tv.model.IptvChannel
 import com.shieldstream.tv.model.WatchPlatform
 import com.shieldstream.tv.ui.component.TopBar
 import com.shieldstream.tv.ui.component.TopTab
 import com.shieldstream.tv.ui.component.onBackKey
 
-/**
- * Contenedor principal: menú superior (🔍 · Inicio · Series · Películas · Mi lista · ⚙) + sección activa.
- * Las categorías (Dramas, Anime…) se abren encima; Atrás vuelve. Atrás desde el menú sale de la app.
- */
 @Composable
 fun MainScreen(
     onOpenItem: (CatalogItem) -> Unit,
-    onOpenIptvChannel: (IptvChannel) -> Unit,
+    onOpenLiveTv: () -> Unit,
     onOpenSettings: () -> Unit,
-    showIptv: Boolean = false,
-    /** Perfil activo para el avatar del menú (null = sin avatar). */
     profileInitial: String? = null,
     profileAvatar: Int = 0,
     onSwitchProfile: () -> Unit = {},
 ) {
     var tab by rememberSaveable { mutableStateOf(TopTab.HOME) }
-    LaunchedEffect(showIptv) {
-        if (!showIptv && tab == TopTab.IPTV) tab = TopTab.HOME
-    }
     var category by rememberSaveable { mutableStateOf<Category?>(null) }
     var watchPlatform by remember { mutableStateOf<WatchPlatform?>(null) }
-    // Tras cambiar de pestaña, el foco se queda en el menú (como Netflix) en vez de saltar a la portada.
     var focusMenuAfterSwitch by remember { mutableStateOf(false) }
     val topBarRequester = remember { FocusRequester() }
     val filter = when (tab) {
@@ -59,11 +48,11 @@ fun MainScreen(
     val topBar: @Composable (Modifier) -> Unit = { modifier ->
         TopBar(
             selected = tab,
-            showIptv = showIptv,
             onSelect = { selected ->
                 if (selected != tab) {
                     tab = selected
-                    focusMenuAfterSwitch = selected != TopTab.SEARCH && selected != TopTab.MY_LIST
+                    focusMenuAfterSwitch = selected != TopTab.SEARCH && selected != TopTab.MY_LIST && selected != TopTab.LIVE_TV
+                    if (selected == TopTab.LIVE_TV) onOpenLiveTv()
                 }
             },
             onSettings = onOpenSettings,
@@ -75,8 +64,6 @@ fun MainScreen(
         )
     }
 
-    // Guarda el estado de cada pestaña (foco, filas, portada) aunque se tape con una categoría: al volver
-    // con Atrás todo sigue donde estaba.
     val saveable = rememberSaveableStateHolder()
     Box(Modifier.fillMaxSize().background(Color.Black)) {
         val openCategory = category
@@ -94,20 +81,23 @@ fun MainScreen(
                 onItemClick = onOpenItem,
                 onBack = { category = null },
             )
-            // Buscar y Mi lista: menú arriba fijo y la pantalla debajo. Atrás (fuera del menú) → menú.
-            tab == TopTab.SEARCH || tab == TopTab.MY_LIST || tab == TopTab.IPTV -> {
+            tab == TopTab.SEARCH || tab == TopTab.MY_LIST -> {
                 var topBarFocused by remember { mutableStateOf(false) }
                 Column(Modifier.fillMaxSize().onBackKey(enabled = !topBarFocused) { focusTopBar() }) {
                     topBar(Modifier.onFocusChanged { topBarFocused = it.hasFocus })
                     Box(Modifier.fillMaxWidth().weight(1f)) {
                         if (tab == TopTab.SEARCH) {
                             SearchScreen(onItemClick = onOpenItem)
-                        } else if (tab == TopTab.IPTV) {
-                            IptvScreen(onOpenChannel = onOpenIptvChannel)
                         } else {
                             saveable.SaveableStateProvider("tab_${tab.name}") { MyListScreen(onItemClick = onOpenItem) }
                         }
                     }
+                }
+            }
+            tab == TopTab.LIVE_TV -> {
+                Column(Modifier.fillMaxSize()) {
+                    topBar(Modifier)
+                    LiveTvScreen()
                 }
             }
             else -> saveable.SaveableStateProvider("tab_${tab.name}") {
