@@ -100,7 +100,6 @@ fun SettingsScreen(
         uri?.let { viewModel.importMoriaDatabase(it.toString()) }
     }
     val providers by viewModel.providers.collectAsStateWithLifecycle()
-    val showIptv by viewModel.showIptv.collectAsStateWithLifecycle()
     Box(
         Modifier
             .fillMaxSize()
@@ -121,8 +120,6 @@ fun SettingsScreen(
                     onLanguage = { language -> viewModel.setLanguage(language) { restartApp(context) } },
                     providers = providers,
                     onToggleProvider = viewModel::toggleProvider,
-                    showIptv = showIptv,
-                    onShowIptv = viewModel::setShowIptv,
                     moriaStatus = moriaStatus,
                     onImportMoria = { moriaPicker.launch(arrayOf("*/*")) },
                 )
@@ -150,8 +147,6 @@ private fun SettingsList(
     onLanguage: (AppLanguage) -> Unit,
     providers: Set<SourceProvider>,
     onToggleProvider: (SourceProvider) -> Unit,
-    showIptv: Boolean,
-    onShowIptv: (Boolean) -> Unit,
     moriaStatus: com.shieldstream.tv.domain.MoriaDatabaseStatus,
     onImportMoria: () -> Unit,
 ) {
@@ -236,8 +231,6 @@ private fun SettingsList(
             }
             item { SectionTitle("Catálogo Moria") }
             item { MoriaDatabaseCard(status = moriaStatus, onImport = onImportMoria) }
-            item { SectionTitle(tr("IPTV experimental", "Experimental IPTV")) }
-            item { IptvVisibilityCard(enabled = showIptv, onChange = onShowIptv) }
             item { SectionTitle(tr("Buscadores de fuentes", "Source finders")) }
             // Una tarjeta por sección (Torrentio, The Pirate Bay = todos los buscadores propios, AIOStreams).
             items(SourceProvider.entries.distinctBy { it.section }) { p ->
@@ -256,31 +249,6 @@ private fun SettingsList(
             item { AboutCard() }
             item { UpdateCard() }
             item { SetupGuideCard(onClick = onOpenSetup) }
-        }
-    }
-}
-
-@Composable
-private fun IptvVisibilityCard(enabled: Boolean, onChange: (Boolean) -> Unit) {
-    FocusCard(onClick = { onChange(!enabled) }) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                Text(
-                    tr("Mostrar IPTV (experimental)", "Show IPTV (experimental)"),
-                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
-                    color = Color.White,
-                )
-                Text(
-                    tr(
-                        "Activa esta opción para mostrar IPTV en el menú principal y probar tus listas. Desactivada por defecto.",
-                        "Enable this option to show IPTV in the main menu and test your playlists. Off by default.",
-                    ),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = Muted,
-                )
-            }
-            Spacer(Modifier.width(20.dp))
-            Switch(checked = enabled, onCheckedChange = onChange)
         }
     }
 }
