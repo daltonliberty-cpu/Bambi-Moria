@@ -1,10 +1,9 @@
-name: Build D+ Release
+name: Build D+ v70 Release
 
 on:
   push:
     branches:
-      - "dplus-38-pruebas"
-      - "fix/dplus44-moria"
+      - "feature/live-tv-v70"
   workflow_dispatch:
 
 permissions:
@@ -12,7 +11,7 @@ permissions:
 
 jobs:
   release:
-    name: Test and build D+ v60 Release
+    name: Test and build D+ v70 Release
     runs-on: ubuntu-latest
     env:
       MORIA_AES_MATERIAL_B64: ${{ secrets.MORIA_AES_MATERIAL_B64 }}
@@ -24,16 +23,13 @@ jobs:
     steps:
       - name: Checkout source
         uses: actions/checkout@v4
-
       - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: "17"
-
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
-
       - name: Validate and install signing keystore
         shell: bash
         run: |
@@ -44,20 +40,15 @@ jobs:
           mkdir -p app
           printf '%s' "$RELEASE_KEYSTORE_BASE64" | base64 --decode > "$RELEASE_KEYSTORE_PATH"
           test -s "$RELEASE_KEYSTORE_PATH"
-          echo "Comprobando contraseña de la keystore..."
           keytool -list -keystore "$RELEASE_KEYSTORE_PATH" -storepass "$RELEASE_KEYSTORE_PASSWORD"
-          echo "Detectando el único alias de la keystore..."
           RELEASE_KEY_ALIAS="$(keytool -list -v -keystore "$RELEASE_KEYSTORE_PATH" -storepass "$RELEASE_KEYSTORE_PASSWORD" | sed -n "s/^Alias name: //p" | head -n 1)"
           test -n "$RELEASE_KEY_ALIAS"
           echo "RELEASE_KEY_ALIAS=$RELEASE_KEY_ALIAS" >> "$GITHUB_ENV"
-          echo "Keystore validada y alias detectado."
-
       - name: Validate Moria AES material
         shell: bash
         run: |
           python3 - <<'PY'
-          import os
-          import base64
+          import os, base64
           value = os.environ.get("MORIA_AES_MATERIAL_B64", "")
           if not value:
               raise SystemExit("Falta el secreto MORIA_AES_MATERIAL_B64")
@@ -66,16 +57,12 @@ jobs:
               raise SystemExit(f"Longitud AES incorrecta: {len(decoded)} bytes")
           print(f"Moria AES validado: {len(decoded)} bytes")
           PY
-
       - name: Make Gradle wrapper executable
         run: chmod +x ./gradlew
-
       - name: Run unit tests
         run: ./gradlew --no-daemon :core:data:testDebugUnitTest
-
       - name: Build signed release APK
         run: ./gradlew --no-daemon assembleRelease
-
       - name: Prepare numbered APK
         shell: bash
         run: |
@@ -83,15 +70,14 @@ jobs:
           APK="app/build/outputs/apk/release/app-release.apk"
           test -s "$APK"
           mkdir -p release-apk
-          cp "$APK" "release-apk/D+-v60-release.apk"
+          cp "$APK" "release-apk/D+-v70-release.apk"
           APK_SIGNER="$(find "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
           test -x "$APK_SIGNER"
-          "$APK_SIGNER" verify --verbose --print-certs "release-apk/D+-v60-release.apk"
-
+          "$APK_SIGNER" verify --verbose --print-certs "release-apk/D+-v70-release.apk"
       - name: Upload release APK
         uses: actions/upload-artifact@v4
         with:
-          name: D+-v60-release
-          path: release-apk/D+-v60-release.apk
+          name: D+-v70-release
+          path: release-apk/D+-v70-release.apk
           if-no-files-found: error
           retention-days: 30
