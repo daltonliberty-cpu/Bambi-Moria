@@ -1,7 +1,6 @@
 package com.shieldstream.tv
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -15,9 +14,7 @@ import com.shieldstream.tv.details.DetailsScreen
 import com.shieldstream.tv.domain.SelectedContentHolder
 import com.shieldstream.tv.home.MainScreen
 import com.shieldstream.tv.player.PlayerScreen
-import com.shieldstream.tv.player.IptvPlayerScreen
 import com.shieldstream.tv.settings.SettingsScreen
-import com.shieldstream.tv.settings.SettingsViewModel
 import com.shieldstream.tv.settings.SetupGateViewModel
 import com.shieldstream.tv.settings.SetupScreen
 import com.shieldstream.tv.settings.profiles.ProfileEditScreen
@@ -74,11 +71,8 @@ fun AppNavHost(holder: SelectedContentHolder, iptvChannelHolder: SelectedIptvCha
         // que apilaban fichas/reproductores de otro título.
         composable("main") { entry ->
             val profiles: ProfilesViewModel = hiltViewModel()
-            val settingsViewModel: SettingsViewModel = hiltViewModel()
-            val showIptv by settingsViewModel.showIptv.collectAsState()
             val active by profiles.active.collectAsState()
             MainScreen(
-                showIptv = showIptv,
                 profileInitial = active.initial,
                 profileAvatar = active.avatar,
                 onSwitchProfile = { if (entry.isVisible()) navController.navigate("profiles") },
@@ -86,12 +80,6 @@ fun AppNavHost(holder: SelectedContentHolder, iptvChannelHolder: SelectedIptvCha
                     if (entry.isVisible()) {
                         holder.selectItem(item)
                         navController.navigate("details")
-                    }
-                },
-                onOpenIptvChannel = { channel ->
-                    if (entry.isVisible()) {
-                        iptvChannelHolder.select(channel)
-                        navController.navigate("iptv_player")
                     }
                 },
                 onOpenSettings = { navController.navigate("settings") },
@@ -107,19 +95,6 @@ fun AppNavHost(holder: SelectedContentHolder, iptvChannelHolder: SelectedIptvCha
         }
         composable("player") {
             PlayerScreen(onBack = { navController.popBackStack() })
-        }
-        composable("iptv_player") {
-            val channel = iptvChannelHolder.current()
-            LaunchedEffect(channel) {
-                if (channel == null) navController.popBackStack()
-            }
-            if (channel != null) IptvPlayerScreen(
-                channel = channel,
-                onBack = {
-                    iptvChannelHolder.clear()
-                    navController.popBackStack()
-                },
-            )
         }
         composable("settings") {
             SettingsScreen(
