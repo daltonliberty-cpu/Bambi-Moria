@@ -87,11 +87,16 @@ class XtreamIptvRepositoryImpl @Inject constructor(
             .mapNotNull { dto ->
                 val id = dto.stream_id.asScalar()?.takeIf(String::isNotBlank) ?: return@mapNotNull null
                 val name = dto.name.trim().takeIf(String::isNotBlank) ?: return@mapNotNull null
+                val extension = dto.container_extension
+                    ?.trim()
+                    ?.lowercase()
+                    ?.takeIf { it.matches(Regex("[a-z0-9]{2,5}")) }
+                    ?: "ts"
                 val url = base.newBuilder()
                     .addPathSegment("live")
                     .addPathSegment(credentials.username)
                     .addPathSegment(credentials.password)
-                    .addPathSegment("$id.ts")
+                    .addPathSegment("$id.$extension")
                     .build()
                     .toString()
                 IptvChannel(
