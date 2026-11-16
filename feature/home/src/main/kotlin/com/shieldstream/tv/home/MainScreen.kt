@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -20,7 +19,6 @@ import androidx.compose.ui.graphics.Color
 import com.shieldstream.tv.model.CatalogItem
 import com.shieldstream.tv.model.Category
 import com.shieldstream.tv.model.HomeFilter
-import com.shieldstream.tv.model.IptvChannel
 import com.shieldstream.tv.model.WatchPlatform
 import com.shieldstream.tv.ui.component.TopBar
 import com.shieldstream.tv.ui.component.TopTab
@@ -33,18 +31,13 @@ import com.shieldstream.tv.ui.component.onBackKey
 @Composable
 fun MainScreen(
     onOpenItem: (CatalogItem) -> Unit,
-    onOpenIptvChannel: (IptvChannel) -> Unit,
     onOpenSettings: () -> Unit,
-    showIptv: Boolean = false,
     /** Perfil activo para el avatar del menú (null = sin avatar). */
     profileInitial: String? = null,
     profileAvatar: Int = 0,
     onSwitchProfile: () -> Unit = {},
 ) {
     var tab by rememberSaveable { mutableStateOf(TopTab.HOME) }
-    LaunchedEffect(showIptv) {
-        if (!showIptv && tab == TopTab.IPTV) tab = TopTab.HOME
-    }
     var category by rememberSaveable { mutableStateOf<Category?>(null) }
     var watchPlatform by remember { mutableStateOf<WatchPlatform?>(null) }
     // Tras cambiar de pestaña, el foco se queda en el menú (como Netflix) en vez de saltar a la portada.
@@ -59,7 +52,6 @@ fun MainScreen(
     val topBar: @Composable (Modifier) -> Unit = { modifier ->
         TopBar(
             selected = tab,
-            showIptv = showIptv,
             onSelect = { selected ->
                 if (selected != tab) {
                     tab = selected
@@ -95,15 +87,13 @@ fun MainScreen(
                 onBack = { category = null },
             )
             // Buscar y Mi lista: menú arriba fijo y la pantalla debajo. Atrás (fuera del menú) → menú.
-            tab == TopTab.SEARCH || tab == TopTab.MY_LIST || tab == TopTab.IPTV -> {
+            tab == TopTab.SEARCH || tab == TopTab.MY_LIST -> {
                 var topBarFocused by remember { mutableStateOf(false) }
                 Column(Modifier.fillMaxSize().onBackKey(enabled = !topBarFocused) { focusTopBar() }) {
                     topBar(Modifier.onFocusChanged { topBarFocused = it.hasFocus })
                     Box(Modifier.fillMaxWidth().weight(1f)) {
                         if (tab == TopTab.SEARCH) {
                             SearchScreen(onItemClick = onOpenItem)
-                        } else if (tab == TopTab.IPTV) {
-                            IptvScreen(onOpenChannel = onOpenIptvChannel)
                         } else {
                             saveable.SaveableStateProvider("tab_${tab.name}") { MyListScreen(onItemClick = onOpenItem) }
                         }
