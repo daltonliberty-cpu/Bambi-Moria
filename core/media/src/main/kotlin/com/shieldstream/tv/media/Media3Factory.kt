@@ -11,6 +11,8 @@ import androidx.media3.common.C
 import androidx.media3.common.Format
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.DataSource
+import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
@@ -43,7 +45,26 @@ import android.media.MediaCodecInfo.CodecProfileLevel as AndroidProfileLevel
 class Media3Factory @Inject constructor(
     @ApplicationContext private val context: Context,
 ) {
-    fun createPlayer(maxBufferSeconds: Int, logEvents: Boolean = true): ExoPlayer {
+    fun createPlayer(maxBufferSeconds: Int, logEvents: Boolean = true): ExoPlayer =
+        buildPlayer(maxBufferSeconds, logEvents, null)
+
+    fun createIptvPlayer(maxBufferSeconds: Int): ExoPlayer {
+        val httpFactory = DefaultHttpDataSource.Factory()
+            .setUserAgent("DaltonPlus/61 IPTV")
+            .setConnectTimeoutMs(15_000)
+            .setReadTimeoutMs(30_000)
+            .setAllowCrossProtocolRedirects(true)
+            .setDefaultRequestProperties(
+                mapOf("Accept" to "application/vnd.apple.mpegurl, application/x-mpegURL, */*"),
+            )
+        return buildPlayer(maxBufferSeconds, logEvents = false, dataSourceFactory = httpFactory)
+    }
+
+    private fun buildPlayer(
+        maxBufferSeconds: Int,
+        logEvents: Boolean,
+        dataSourceFactory: DataSource.Factory?,
+    ): ExoPlayer {
         val codecSelector = MediaCodecSelector { mimeType, secure, tunneling ->
             val infos = MediaCodecSelector.DEFAULT.getDecoderInfos(mimeType, secure, tunneling)
             if (mimeType == MimeTypes.VIDEO_DOLBY_VISION) {
@@ -89,7 +110,11 @@ class Media3Factory @Inject constructor(
             .setTrackSelector(trackSelector)
             .setLoadControl(loadControl)
             // MKV con una pista comprimida (zlib): se ignora esa pista y se reproduce el resto (antes: error al abrir).
-            .setMediaSourceFactory(DefaultMediaSourceFactory(context, LenientExtractorsFactory()))
+            .setMediaSourceFactory(
+                DefaultMediaSourceFactory(context, LenientExtractorsFactory()).apply {
+                    if (dataSourceFactory != null) setDataSourceFactory(dataSourceFactory)
+                },
+            )
             .build()
             // Log de decoders/formatos/errores (tag EventLogger) para diagnosticar pantallas negras.
             // Solo en "Bambi (pruebas)".
