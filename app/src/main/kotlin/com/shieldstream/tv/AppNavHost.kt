@@ -1,6 +1,8 @@
 package com.shieldstream.tv
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -58,7 +60,7 @@ fun AppNavHost(holder: SelectedContentHolder, iptvChannelHolder: SelectedIptvCha
         }
         composable("main") { entry ->
             val profiles: ProfilesViewModel = hiltViewModel()
-            val active by profiles.active.collectAsStateCompat()
+            val active by profiles.active.collectAsState()
             MainScreen(
                 profileInitial = active.initial,
                 profileAvatar = active.avatar,
@@ -93,5 +95,3 @@ fun AppNavHost(holder: SelectedContentHolder, iptvChannelHolder: SelectedIptvCha
 @Composable
 private fun NavBackStackEntry.isVisible() = lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
 
-@Composable
-private fun ProfilesViewModel.active.collectAsStateCompat() = androidx.compose.runtime.collectAsState(this)
