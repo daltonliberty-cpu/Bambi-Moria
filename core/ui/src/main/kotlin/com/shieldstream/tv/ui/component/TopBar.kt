@@ -43,7 +43,6 @@ enum class TopTab(val label: String) {
     HOME(tr("Inicio", "Home")),
     TV(tr("Series", "TV Shows")),
     MOVIES(tr("Películas", "Movies")),
-    IPTV("IPTV"),
     /** Todo lo guardado con el botón «Mi lista» de las fichas (la fila del Inicio solo enseña lo último). */
     MY_LIST(tr("Mi lista", "My list")),
 }
@@ -63,7 +62,6 @@ fun TopBar(
     profileInitial: String? = null,
     profileAvatar: Int = 0,
     onProfile: () -> Unit = {},
-    showIptv: Boolean = false,
 ) {
     Box(
         modifier
@@ -80,7 +78,7 @@ fun TopBar(
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            TopTab.entries.filter { it != TopTab.IPTV || showIptv }.forEach { tab ->
+            TopTab.entries.forEach { tab ->
                 TopBarItem(
                     icon = if (tab == TopTab.SEARCH) AppIcons.Search else null,
                     label = if (tab == TopTab.SEARCH) null else tab.label,
