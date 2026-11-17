@@ -122,24 +122,48 @@ class XtreamIptvRepositoryImpl @Inject constructor(
         val channels = withContext(Dispatchers.IO) {
             playlistClient.newCall(request).execute().use { response ->
                 if (!response.isSuccessful) error("No se pudo descargar la lista IPTV (HTTP " + response.code + ").")
+                val contentType = response.header("Content-Type").orEmpty()
                 val body = response.body?.string().orEmpty()
-                parsePlaylist(body, response.request.url)
+                parsePlaylist(body, response.request.url, contentType)
             }
         }
         playlistCache = PlaylistCache(url, System.currentTimeMillis(), channels)
         return channels
     }
 
-    private fun parsePlaylist(text: String, baseUrl: HttpUrl): List<IptvChannel> {
-        val lines = text.removePrefix("\uFEFF").lineSequence().map(String::trim).filter(String::isNotEmpty).toList()
-        require(lines.any { it.equals("#EXTM3U", ignoreCase = true) }) {
-            "El enlace no devolvió una lista IPTV M3U válida. Prueba con el enlace de descarga o compartido."
+    private fun parsePlaylist(text: String, baseUrl: HttpUrl, contentType: String): List<IptvChannel> {
+        val lines = text.removePrefix("\uFEFF")
+            .lineSequence()
+            .map { it.trim().removePrefix("\uFEFF") }
+            .filter(String::isNotEmpty)
+            .toList()
+
+        // Algunos proveedores añaden una línea informativa antes de #EXTM3U o
+        // entregan listas M3U sin cabecera. Aceptamos ambos formatos si hay EXTINF.
+        val headerIndex = lines.indexOfFirst { it.equals("#EXTM3U", ignoreCase = true) }
+        val hasEntries = lines.any { it.startsWith("#EXTINF", ignoreCase = true) }
+        val hasHeaderNearStart = headerIndex in 0..20
+        if (!hasHeaderNearStart && !hasEntries) {
+            val first = lines.firstOrNull().orEmpty()
+            val type = contentType.substringBefore(';').trim().lowercase()
+            when {
+                first.startsWith("<!doctype html", ignoreCase = true) ||
+                    first.startsWith("<html", ignoreCase = true) ||
+                    type.contains("text/html") ->
+                    error("El servidor ha devuelto una página web en vez de una lista M3U. Comprueba que el enlace sea el de la lista IPTV, no el de una página de acceso.")
+                first.startsWith("{") || type.contains("application/json") ->
+                    error("El servidor ha devuelto una respuesta JSON, no una lista M3U. Puede que el proveedor requiera otro enlace de lista.")
+                lines.isEmpty() ->
+                    error("El servidor ha devuelto una lista vacía. Comprueba el enlace IPTV.")
+                else ->
+                    error("La respuesta del servidor no contiene una cabecera #EXTM3U ni entradas #EXTINF. Comprueba que el enlace sea una URL directa de lista M3U/M3U8.")
+            }
         }
         val channels = mutableListOf<IptvChannel>()
         var attributes: Map<String, String> = emptyMap()
         var pendingName: String? = null
         var generated = 0
-        for (line in lines) {
+        for (line in lines.drop(if (hasHeaderNearStart) headerIndex + 1 else 0)) {
             when {
                 line.startsWith("#EXTINF", ignoreCase = true) -> {
                     val info = line.substringAfter(':', "")
