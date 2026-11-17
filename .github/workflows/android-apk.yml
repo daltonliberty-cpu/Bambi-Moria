@@ -8,6 +8,7 @@ on:
       - "fix/iptv-v61"
       - "release/dplus72-2-peliculas-iptv"
       - "fix/iptv-m3u-compat-diagnostics"
+      - "feature/iptv-external-favorites"
   workflow_dispatch:
 
 permissions:
