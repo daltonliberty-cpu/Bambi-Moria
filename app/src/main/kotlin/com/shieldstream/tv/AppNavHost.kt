@@ -88,11 +88,8 @@ fun AppNavHost(holder: SelectedContentHolder, iptvChannelHolder: SelectedIptvCha
                         navController.navigate("details")
                     }
                 },
-                onOpenIptvChannel = { channel ->
-                    if (entry.isVisible()) {
-                        iptvChannelHolder.select(channel)
-                        navController.navigate("iptv_player")
-                    }
+                iptvPlayerContent = { channel, onBack ->
+                    IptvPlayerScreen(channel = channel, onBack = onBack)
                 },
                 onOpenSettings = { navController.navigate("settings") },
             )
@@ -107,19 +104,6 @@ fun AppNavHost(holder: SelectedContentHolder, iptvChannelHolder: SelectedIptvCha
         }
         composable("player") {
             PlayerScreen(onBack = { navController.popBackStack() })
-        }
-        composable("iptv_player") {
-            val channel = iptvChannelHolder.current()
-            LaunchedEffect(channel) {
-                if (channel == null) navController.popBackStack()
-            }
-            if (channel != null) IptvPlayerScreen(
-                channel = channel,
-                onBack = {
-                    iptvChannelHolder.clear()
-                    navController.popBackStack()
-                },
-            )
         }
         composable("settings") {
             SettingsScreen(
