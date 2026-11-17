@@ -12,7 +12,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   release:
@@ -99,3 +99,16 @@ jobs:
           path: release-apk/D+-v73-IPTV-release.apk
           if-no-files-found: error
           retention-days: 30
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v73-iptv
+          name: D+ v73 IPTV
+          body: |
+            D+ v73 IPTV.
+
+            Incluye reproductor externo permanente para IPTV, favoritos de canales y buscador de canales.
+            Mantiene el contenido de películas y Moria.
+          files: release-apk/D+-v73-IPTV-release.apk
+          make_latest: true
