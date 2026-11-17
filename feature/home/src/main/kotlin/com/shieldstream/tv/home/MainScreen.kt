@@ -120,7 +120,14 @@ fun MainScreen(
                                     addCategory(Intent.CATEGORY_DEFAULT)
                                 }
                                 try {
-                                    context.startActivity(Intent.createChooser(playbackIntent, "Reproducir canal con"))
+                                    val directVlc = context.getSharedPreferences("iptv_playback", android.content.Context.MODE_PRIVATE)
+                                        .getBoolean("direct_vlc", true)
+                                    if (directVlc) {
+                                        playbackIntent.setPackage("org.videolan.vlc")
+                                        context.startActivity(playbackIntent)
+                                    } else {
+                                        context.startActivity(Intent.createChooser(playbackIntent, "Elegir reproductor IPTV"))
+                                    }
                                 } catch (_: Exception) {
                                     Toast.makeText(context, "No hay un reproductor externo instalado. Instala VLC.", Toast.LENGTH_LONG).show()
                                 }
