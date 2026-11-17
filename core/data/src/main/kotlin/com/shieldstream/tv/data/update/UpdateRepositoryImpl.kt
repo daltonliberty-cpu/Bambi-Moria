@@ -152,7 +152,7 @@ class UpdateRepositoryImpl @Inject constructor(
 
     private fun fetchLatest(): AppUpdate? {
         val request = Request.Builder()
-            .url("https://api.github.com/repos/${version.updateRepo}/releases/latest")
+            .url("https://api.github.com/repos/${version.updateRepo}/releases?per_page=100")
             .header("Accept", "application/vnd.github+json")
             .header("User-Agent", "Bambi/${version.name}")
             .build()
@@ -161,15 +161,20 @@ class UpdateRepositoryImpl @Inject constructor(
             check(response.isSuccessful) { "GitHub HTTP ${response.code}" }
             response.body?.string().orEmpty()
         }
-        val release = json.parseToJsonElement(body) as? JsonObject ?: return null
-        if (release["draft"]?.jsonPrimitive?.contentOrNull == "true") return null
+        val releases = json.parseToJsonElement(body) as? JsonArray ?: return null
+        // Solo publicaciones del canal IPTV: SIMPLE y otras variantes quedan excluidas.
+        val release = releases.mapNotNull { it as? JsonObject }.firstOrNull { candidate ->
+            candidate["draft"]?.jsonPrimitive?.contentOrNull != "true" &&
+                candidate["tag_name"]?.jsonPrimitive?.contentOrNull?.endsWith(version.updateTagSuffix) == true
+        } ?: return null
         val tag = release["tag_name"]?.jsonPrimitive?.contentOrNull ?: return null
         val assets = (release["assets"] as? JsonArray).orEmpty().mapNotNull { it as? JsonObject }
-        val apk = assets.firstOrNull { it.string("name") == APK_NAME }
-            ?: assets.firstOrNull { it.string("name")?.endsWith(".apk", ignoreCase = true) == true }
-            ?: return null
+        val apk = assets.firstOrNull {
+            val name = it.string("name").orEmpty()
+            name.startsWith("D+-v") && name.endsWith("-IPTV-release.apk", ignoreCase = true)
+        } ?: return null
         return AppUpdate(
-            version = tag.removePrefix("v"),
+            version = tag.removeSuffix(version.updateTagSuffix).removePrefix("v"),
             notes = release["body"]?.jsonPrimitive?.contentOrNull.orEmpty(),
             apkUrl = apk.string("browser_download_url") ?: return null,
             sizeBytes = apk["size"]?.jsonPrimitive?.longOrNull ?: 0L,
@@ -281,7 +286,7 @@ class UpdateRepositoryImpl @Inject constructor(
         private const val TAG = "Update"
         private const val KEY_LAST_CHECK = "last_check"
         private const val AUTO_CHECK_INTERVAL_MS = 6 * 3_600_000L
-        const val APK_NAME = "Bambi.apk"
+        const val APK_NAME = "D+-IPTV-release.apk"
 
         /** "1.0.10" > "1.0.9"; ignora sufijos ("-pruebas"). */
         fun isNewer(candidate: String, current: String): Boolean {
