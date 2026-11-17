@@ -1,6 +1,7 @@
 package com.shieldstream.tv.home
 
 import android.content.Context
+import dagger.hilt.android.qualifiers.ApplicationContext
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.pm.ResolveInfo
@@ -84,6 +85,7 @@ data class IptvUiState(
     val categories: List<IptvCategory> = emptyList(),
     val channels: List<IptvChannel> = emptyList(),
     val error: String? = null,
+    val favoriteIds: Set<String> = emptySet(),
 )
 
 @Composable
@@ -148,6 +150,9 @@ internal fun IptvScreen(
 
     var showSetup by remember { mutableStateOf(!state.configured) }
     var selectedCategoryId by remember { mutableStateOf<String?>(null) }
+    var showFavorites by remember { mutableStateOf(false) }
+    var searchQuery by remember { mutableStateOf("") }
+    val favoriteIds = state.favoriteIds
     val focusRequester = remember { FocusRequester() }
     val lifecycleOwner = LocalLifecycleOwner.current
 
@@ -205,20 +210,28 @@ internal fun IptvScreen(
                         ) {
                             Text("GRUPOS", color = IptvDim, fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(12.dp))
                             LazyColumn(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                item(key = "favorite_channels") {
+                                    IptvCategoryButton("★ Favoritos", showFavorites, { showFavorites = true; selectedCategoryId = null }, Modifier.focusRequester(focusRequester))
+                                }
                                 item(key = "all_channels") {
-                                    IptvCategoryButton("Todos los canales", selectedCategoryId == null, { selectedCategoryId = null }, Modifier.focusRequester(focusRequester))
+                                    IptvCategoryButton("Todos los canales", !showFavorites && selectedCategoryId == null, { showFavorites = false; selectedCategoryId = null })
                                 }
                                 items(state.categories, key = { it.id }) { category ->
-                                    IptvCategoryButton(category.name, selectedCategoryId == category.id, { selectedCategoryId = category.id })
+                                    IptvCategoryButton(category.name, !showFavorites && selectedCategoryId == category.id, { showFavorites = false; selectedCategoryId = category.id })
                                 }
                             }
                         }
-                        val channels = remember(state.channels, selectedCategoryId) {
-                            if (selectedCategoryId == null) state.channels else state.channels.filter { it.categoryId == selectedCategoryId }
+                        val channels = remember(state.channels, selectedCategoryId, showFavorites, favoriteIds, searchQuery) {
+                            state.channels.filter { channel ->
+                                (!showFavorites || channel.id in favoriteIds) &&
+                                    (showFavorites || selectedCategoryId == null || channel.categoryId == selectedCategoryId) &&
+                                    (searchQuery.isBlank() || channel.name.contains(searchQuery.trim(), ignoreCase = true))
+                            }
                         }
                         Column(Modifier.weight(1f).fillMaxHeight()) {
+                            OutlinedTextField(value = searchQuery, onValueChange = { searchQuery = it }, label = { Text("Buscar canal") }, singleLine = true, modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp))
                             Text(
-                                selectedCategoryId?.let { id -> state.categories.firstOrNull { it.id == id }?.name } ?: "Todos los canales",
+                                if (showFavorites) "Mis favoritos" else selectedCategoryId?.let { id -> state.categories.firstOrNull { it.id == id }?.name } ?: "Todos los canales",
                                 color = Color.White,
                                 fontSize = 19.sp,
                                 fontWeight = FontWeight.SemiBold,
@@ -231,7 +244,7 @@ internal fun IptvScreen(
                             } else {
                                 LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                     items(channels, key = { it.id }) { channel ->
-                                        IptvChannelButton(channel, onClick = { openChannel(channel) })
+                                        IptvChannelButton(channel, favorite = channel.id in favoriteIds, onFavorite = { viewModel.toggleFavorite(channel.id) }, onClick = { openChannel(channel) })
                                     }
                                 }
                             }
@@ -436,7 +449,7 @@ private fun IptvCategoryButton(name: String, selected: Boolean, onClick: () -> U
 }
 
 @Composable
-private fun IptvChannelButton(channel: IptvChannel, onClick: () -> Unit) {
+private fun IptvChannelButton(channel: IptvChannel, favorite: Boolean, onFavorite: () -> Unit, onClick: () -> Unit) {
     var focused by remember { mutableStateOf(false) }
     Row(
         verticalAlignment = Alignment.CenterVertically,
@@ -450,6 +463,7 @@ private fun IptvChannelButton(channel: IptvChannel, onClick: () -> Unit) {
         AsyncImage(channel.iconUrl, contentDescription = null, modifier = Modifier.size(width = 72.dp, height = 42.dp))
         Spacer(Modifier.width(14.dp))
         Text(channel.name, color = Color.White, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+        Text(if (favorite) "★" else "☆", color = Color(0xFFFFC857), fontSize = 24.sp, modifier = Modifier.tvClickable(onClick = onFavorite).padding(horizontal = 10.dp))
         Text("▶", color = IptvDim, fontSize = 16.sp, modifier = Modifier.padding(horizontal = 8.dp))
     }
 }
@@ -467,9 +481,21 @@ private fun IptvAction(title: String, onClick: () -> Unit) {
 }
 
 @HiltViewModel
-class IptvViewModel @Inject constructor(private val repository: IptvRepository) : ViewModel() {
-    private val _state = MutableStateFlow(IptvUiState(configured = repository.isConfigured))
+class IptvViewModel @Inject constructor(
+    private val repository: IptvRepository,
+    @ApplicationContext context: Context,
+) : ViewModel() {
+    private val favoritesPrefs = context.getSharedPreferences("iptv_favorites", Context.MODE_PRIVATE)
+    private val favorites = MutableStateFlow(favoritesPrefs.getStringSet("channel_ids", emptySet()).orEmpty().toSet())
+    private val _state = MutableStateFlow(IptvUiState(configured = repository.isConfigured, favoriteIds = favorites.value))
     val state: StateFlow<IptvUiState> = _state.asStateFlow()
+
+    fun toggleFavorite(id: String) {
+        val next = if (id in favorites.value) favorites.value - id else favorites.value + id
+        favoritesPrefs.edit().putStringSet("channel_ids", next).apply()
+        favorites.value = next
+        _state.update { it.copy(favoriteIds = next) }
+    }
 
     init { if (repository.isConfigured) refresh() }
 
@@ -480,7 +506,7 @@ class IptvViewModel @Inject constructor(private val repository: IptvRepository) 
                 repository.saveCredentials(server, username, password)
                 repository.getLiveCategories() to repository.getLiveChannels()
             }.onSuccess { (categories, channels) ->
-                _state.value = IptvUiState(configured = true, categories = categories, channels = channels)
+                _state.value = IptvUiState(configured = true, categories = categories, channels = channels, favoriteIds = favorites.value)
             }.onFailure { error ->
                 _state.update { it.copy(configured = repository.isConfigured, loading = false, error = error.message ?: "No se pudo conectar.") }
             }
@@ -494,7 +520,7 @@ class IptvViewModel @Inject constructor(private val repository: IptvRepository) 
                 repository.savePlaylistUrl(url)
                 repository.getLiveCategories() to repository.getLiveChannels()
             }.onSuccess { (categories, channels) ->
-                _state.value = IptvUiState(configured = true, categories = categories, channels = channels)
+                _state.value = IptvUiState(configured = true, categories = categories, channels = channels, favoriteIds = favorites.value)
             }.onFailure { error ->
                 _state.update { it.copy(configured = repository.isConfigured, loading = false, error = error.message ?: "No se pudo cargar la lista IPTV.") }
             }
@@ -506,7 +532,7 @@ class IptvViewModel @Inject constructor(private val repository: IptvRepository) 
         viewModelScope.launch {
             _state.update { it.copy(loading = true, error = null) }
             runCatching { repository.getLiveCategories() to repository.getLiveChannels() }
-                .onSuccess { (categories, channels) -> _state.value = IptvUiState(configured = true, categories = categories, channels = channels) }
+                .onSuccess { (categories, channels) -> _state.value = IptvUiState(configured = true, categories = categories, channels = channels, favoriteIds = favorites.value) }
                 .onFailure { error -> _state.update { it.copy(loading = false, error = error.message ?: "No se pudieron cargar los canales.") } }
         }
     }
@@ -514,11 +540,10 @@ class IptvViewModel @Inject constructor(private val repository: IptvRepository) 
     fun disconnect() {
         viewModelScope.launch {
             repository.clearCredentials()
-            _state.value = IptvUiState()
+            _state.value = IptvUiState(favoriteIds = favorites.value)
         }
     }
 }
-
 
 /** Lista aplicaciones instaladas que declaran aceptar vídeo o listas HLS. */
 private fun findCompatibleIptvPlayers(context: Context): List<ResolveInfo> {
