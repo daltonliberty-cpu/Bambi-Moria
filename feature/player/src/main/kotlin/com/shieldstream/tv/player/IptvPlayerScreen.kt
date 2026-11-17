@@ -1,5 +1,7 @@
 package com.shieldstream.tv.player
 
+import android.view.TextureView
+
 import androidx.activity.compose.BackHandler
 import androidx.annotation.OptIn
 import androidx.compose.foundation.background
@@ -54,7 +56,9 @@ fun IptvPlayerScreen(
     LaunchedEffect(channel.id, channel.streamUrl) { viewModel.play(channel) }
     DisposableEffect(Unit) { onDispose { viewModel.stop() } }
     BackHandler {
-        // Primero se retira la pantalla; DisposableEffect libera el player al desmontar PlayerView.
+        // Detener y desacoplar el vídeo ANTES de volver a la lista. Así no queda
+        // una superficie nativa de vídeo tapando la pantalla Compose al terminar la transición.
+        viewModel.stop()
         onBack()
     }
 
@@ -62,6 +66,9 @@ fun IptvPlayerScreen(
         AndroidView(
             factory = { context ->
                 PlayerView(context).apply {
+                    // TextureView evita que una SurfaceView nativa quede por encima
+                    // de la lista IPTV al cerrar el reproductor y volver con Navigation.
+                    setVideoTextureView(TextureView(context))
                     useController = true
                     controllerAutoShow = true
                     setShowBuffering(PlayerView.SHOW_BUFFERING_ALWAYS)
