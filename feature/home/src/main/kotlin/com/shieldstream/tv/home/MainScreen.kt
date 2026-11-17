@@ -33,7 +33,7 @@ import com.shieldstream.tv.ui.component.onBackKey
 @Composable
 fun MainScreen(
     onOpenItem: (CatalogItem) -> Unit,
-    onOpenIptvChannel: (IptvChannel) -> Unit,
+    iptvPlayerContent: @Composable (IptvChannel, () -> Unit) -> Unit,
     onOpenSettings: () -> Unit,
     showIptv: Boolean = false,
     /** Perfil activo para el avatar del menú (null = sin avatar). */
@@ -42,6 +42,7 @@ fun MainScreen(
     onSwitchProfile: () -> Unit = {},
 ) {
     var tab by rememberSaveable { mutableStateOf(TopTab.HOME) }
+    var selectedIptvChannel by remember { mutableStateOf<IptvChannel?>(null) }
     LaunchedEffect(showIptv) {
         if (!showIptv && tab == TopTab.IPTV) tab = TopTab.HOME
     }
@@ -79,6 +80,10 @@ fun MainScreen(
     // con Atrás todo sigue donde estaba.
     val saveable = rememberSaveableStateHolder()
     Box(Modifier.fillMaxSize().background(Color.Black)) {
+        val activeIptvChannel = selectedIptvChannel
+        if (activeIptvChannel != null) {
+            iptvPlayerContent(activeIptvChannel) { selectedIptvChannel = null }
+        } else {
         val openCategory = category
         val openWatchPlatform = watchPlatform
         when {
@@ -103,7 +108,7 @@ fun MainScreen(
                         if (tab == TopTab.SEARCH) {
                             SearchScreen(onItemClick = onOpenItem)
                         } else if (tab == TopTab.IPTV) {
-                            IptvScreen(onOpenChannel = onOpenIptvChannel)
+                            IptvScreen(onOpenChannel = { selectedIptvChannel = it })
                         } else {
                             saveable.SaveableStateProvider("tab_${tab.name}") { MyListScreen(onItemClick = onOpenItem) }
                         }
@@ -123,6 +128,7 @@ fun MainScreen(
                     onTopBarFocusConsumed = { focusMenuAfterSwitch = false },
                 )
             }
+        }
         }
     }
 }
