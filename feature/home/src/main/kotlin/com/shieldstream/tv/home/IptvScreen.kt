@@ -1,5 +1,14 @@
 package com.shieldstream.tv.home
 
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.content.pm.ResolveInfo
+import android.net.Uri
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
+import androidx.compose.ui.platform.LocalContext
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -83,6 +92,60 @@ internal fun IptvScreen(
     viewModel: IptvViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    val playerOptions = remember(context) { findCompatibleIptvPlayers(context) }
+    val playerPrefs = remember(context) { context.getSharedPreferences("iptv_external_player", Context.MODE_PRIVATE) }
+    var selectedPlayerComponent by remember { mutableStateOf(playerPrefs.getString("component", null)) }
+    var selectedPlayerLabel by remember { mutableStateOf(playerPrefs.getString("label", null)) }
+    var showPlayerPicker by remember { mutableStateOf(false) }
+    var pendingChannel by remember { mutableStateOf<IptvChannel?>(null) }
+    var playerError by remember { mutableStateOf<String?>(null) }
+
+    fun launchChannel(channel: IptvChannel, option: ResolveInfo) {
+        try {
+            val activity = option.activityInfo
+            val intent = Intent(Intent.ACTION_VIEW).apply {
+                setClassName(activity.packageName, activity.name)
+                setDataAndType(Uri.parse(channel.streamUrl), "video/*")
+            }
+            context.startActivity(intent)
+            playerError = null
+        } catch (error: Exception) {
+            playerError = "No se pudo abrir ${option.loadLabel(context.packageManager)}. Comprueba que el reproductor siga instalado."
+            playerPrefs.edit().remove("component").remove("label").apply()
+            selectedPlayerComponent = null
+            selectedPlayerLabel = null
+        }
+    }
+
+    fun openChannel(channel: IptvChannel) {
+        val selected = playerOptions.firstOrNull {
+            "${it.activityInfo.packageName}/${it.activityInfo.name}" == selectedPlayerComponent
+        }
+        if (selected != null) launchChannel(channel, selected)
+        else {
+            if (selectedPlayerComponent != null) {
+                playerPrefs.edit().remove("component").remove("label").apply()
+                selectedPlayerComponent = null
+                selectedPlayerLabel = null
+            }
+            pendingChannel = channel
+            showPlayerPicker = true
+        }
+    }
+
+    fun choosePlayer(option: ResolveInfo) {
+        val component = "${option.activityInfo.packageName}/${option.activityInfo.name}"
+        val label = option.loadLabel(context.packageManager).toString()
+        playerPrefs.edit().putString("component", component).putString("label", label).apply()
+        selectedPlayerComponent = component
+        selectedPlayerLabel = label
+        showPlayerPicker = false
+        pendingChannel?.let { launchChannel(it, option) }
+        pendingChannel = null
+        playerError = null
+    }
+
     var showSetup by remember { mutableStateOf(!state.configured) }
     var selectedCategoryId by remember { mutableStateOf<String?>(null) }
     val focusRequester = remember { FocusRequester() }
@@ -116,8 +179,10 @@ internal fun IptvScreen(
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                     Column(Modifier.weight(1f)) {
                         Text("TV en directo", color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold)
-                        Text("Elige un grupo y abre un canal", color = IptvDim, fontSize = 15.sp)
+                        Text("Elige un grupo y abre un canal · Reproductor: ${selectedPlayerLabel ?: "sin elegir"}", color = IptvDim, fontSize = 15.sp)
                     }
+                    IptvAction("Elegir reproductor", onClick = { pendingChannel = null; showPlayerPicker = true })
+                    Spacer(Modifier.width(10.dp))
                     IptvAction("Actualizar", onClick = viewModel::refresh)
                     Spacer(Modifier.width(10.dp))
                     IptvAction("Cambiar cuenta", onClick = { showSetup = true })
@@ -166,13 +231,40 @@ internal fun IptvScreen(
                             } else {
                                 LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                     items(channels, key = { it.id }) { channel ->
-                                        IptvChannelButton(channel, onClick = { onOpenChannel(channel) })
+                                        IptvChannelButton(channel, onClick = { openChannel(channel) })
                                     }
                                 }
                             }
                         }
                     }
                 }
+            }
+            if (playerError != null) {
+                Text(playerError.orEmpty(), color = Color(0xFFFF7777), fontSize = 13.sp,
+                    modifier = Modifier.align(Alignment.BottomStart).padding(8.dp))
+            }
+            if (showPlayerPicker) {
+                AlertDialog(
+                    onDismissRequest = { showPlayerPicker = false; pendingChannel = null },
+                    title = { Text("Elegir reproductor para IPTV") },
+                    text = {
+                        if (playerOptions.isEmpty()) {
+                            Text("No se han encontrado reproductores compatibles. Instala VLC u otro reproductor de vídeo y vuelve a intentarlo.")
+                        } else {
+                            Column(Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState()),
+                                verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                playerOptions.forEach { option ->
+                                    TextButton(onClick = { choosePlayer(option) }) {
+                                        Text(option.loadLabel(context.packageManager).toString())
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    confirmButton = {
+                        TextButton(onClick = { showPlayerPicker = false; pendingChannel = null }) { Text("Cerrar") }
+                    },
+                )
             }
             LaunchedEffect(state.configured, showSetup) { if (!showSetup) runCatching { focusRequester.requestFocus() } }
         }
@@ -425,4 +517,24 @@ class IptvViewModel @Inject constructor(private val repository: IptvRepository) 
             _state.value = IptvUiState()
         }
     }
+}
+
+
+/** Lista aplicaciones instaladas que declaran aceptar vídeo o listas HLS. */
+private fun findCompatibleIptvPlayers(context: Context): List<ResolveInfo> {
+    val packageManager = context.packageManager
+    val mimeTypes = listOf("video/*", "application/vnd.apple.mpegurl", "application/x-mpegURL", "audio/x-mpegurl")
+    val found = linkedMapOf<String, ResolveInfo>()
+    mimeTypes.forEach { mimeType ->
+        val intent = Intent(Intent.ACTION_VIEW).setType(mimeType)
+        @Suppress("DEPRECATION")
+        val matches = packageManager.queryIntentActivities(intent, PackageManager.MATCH_DEFAULT_ONLY)
+        matches.forEach { resolveInfo ->
+            val activity = resolveInfo.activityInfo
+            if (activity != null && activity.exported && activity.enabled) {
+                found["${activity.packageName}/${activity.name}"] = resolveInfo
+            }
+        }
+    }
+    return found.values.sortedBy { it.loadLabel(packageManager).toString().lowercase() }
 }
