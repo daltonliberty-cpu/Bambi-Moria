@@ -21,6 +21,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import android.view.LayoutInflater
+import android.view.View
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -54,10 +55,19 @@ fun IptvPlayerScreen(
     val error by viewModel.error.collectAsStateWithLifecycle()
     val isBuffering by viewModel.isBuffering.collectAsStateWithLifecycle()
     LaunchedEffect(channel.id, channel.streamUrl) { viewModel.play(channel) }
-    DisposableEffect(Unit) { onDispose { viewModel.stop() } }
+    val playerView = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<PlayerView?>(null) }
+    DisposableEffect(Unit) {
+        onDispose {
+            playerView.value?.player = null
+            playerView.value?.visibility = View.GONE
+            playerView.value = null
+            viewModel.stop()
+        }
+    }
     BackHandler {
-        // Detener y desacoplar el vídeo ANTES de volver a la lista. Así no queda
-        // una superficie nativa de vídeo tapando la pantalla Compose al terminar la transición.
+        // Ocultar y desconectar la superficie nativa antes de cerrar el destino.
+        playerView.value?.player = null
+        playerView.value?.visibility = View.GONE
         viewModel.stop()
         onBack()
     }
@@ -73,11 +83,19 @@ fun IptvPlayerScreen(
                     setKeepContentOnPlayerReset(true)
                     isFocusable = true
                     isFocusableInTouchMode = true
+                    playerView.value = this
                 }
             },
-            update = { view -> view.player = player },
+            update = { view ->
+                playerView.value = view
+                view.player = player
+            },
             modifier = Modifier.fillMaxSize(),
-            onRelease = { view -> view.player = null },
+            onRelease = { view ->
+                view.player = null
+                view.visibility = View.GONE
+                if (playerView.value === view) playerView.value = null
+            },
         )
         Text(
             text = channel.name,
