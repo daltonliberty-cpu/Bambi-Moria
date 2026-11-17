@@ -65,9 +65,8 @@ fun IptvPlayerScreen(
     Box(Modifier.fillMaxSize().background(Color.Black)) {
         AndroidView(
             factory = { context ->
-                LayoutInflater.from(context)
-                    .inflate(R.layout.view_iptv_player, null, false) as PlayerView
-                    .apply {
+                (LayoutInflater.from(context)
+                    .inflate(R.layout.view_iptv_player, null, false) as PlayerView).apply {
                     useController = true
                     controllerAutoShow = true
                     setShowBuffering(PlayerView.SHOW_BUFFERING_ALWAYS)
