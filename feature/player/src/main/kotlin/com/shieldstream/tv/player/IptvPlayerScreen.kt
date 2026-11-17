@@ -1,6 +1,5 @@
 package com.shieldstream.tv.player
 
-import android.view.TextureView
 
 import androidx.activity.compose.BackHandler
 import androidx.annotation.OptIn
@@ -21,6 +20,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import android.view.LayoutInflater
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -65,10 +65,9 @@ fun IptvPlayerScreen(
     Box(Modifier.fillMaxSize().background(Color.Black)) {
         AndroidView(
             factory = { context ->
-                PlayerView(context).apply {
-                    // TextureView evita que una SurfaceView nativa quede por encima
-                    // de la lista IPTV al cerrar el reproductor y volver con Navigation.
-                    setVideoTextureView(TextureView(context))
+                LayoutInflater.from(context)
+                    .inflate(R.layout.view_iptv_player, null, false) as PlayerView
+                    .apply {
                     useController = true
                     controllerAutoShow = true
                     setShowBuffering(PlayerView.SHOW_BUFFERING_ALWAYS)
