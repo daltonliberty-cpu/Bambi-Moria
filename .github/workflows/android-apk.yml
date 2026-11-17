@@ -7,6 +7,7 @@ on:
       - "fix/dplus44-moria"
       - "fix/iptv-v61"
       - "release/dplus72-2-peliculas-iptv"
+      - "fix/iptv-m3u-compat-diagnostics"
   workflow_dispatch:
 
 permissions:
@@ -14,7 +15,7 @@ permissions:
 
 jobs:
   release:
-    name: Test and build D+ v72.2 Release
+    name: Test and build D+ IPTV M3U compatibility
     runs-on: ubuntu-latest
     env:
       MORIA_AES_MATERIAL_B64: ${{ secrets.MORIA_AES_MATERIAL_B64 }}
