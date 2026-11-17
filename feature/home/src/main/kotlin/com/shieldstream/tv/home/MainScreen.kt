@@ -1,5 +1,9 @@
 package com.shieldstream.tv.home
 
+import android.content.Intent
+import android.net.Uri
+import android.widget.Toast
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,6 +21,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import com.shieldstream.tv.model.CatalogItem
 import com.shieldstream.tv.model.Category
 import com.shieldstream.tv.model.HomeFilter
@@ -42,6 +47,7 @@ fun MainScreen(
     onSwitchProfile: () -> Unit = {},
 ) {
     var tab by rememberSaveable { mutableStateOf(TopTab.HOME) }
+    val context = LocalContext.current
     var selectedIptvChannel by remember { mutableStateOf<IptvChannel?>(null) }
     LaunchedEffect(showIptv) {
         if (!showIptv && tab == TopTab.IPTV) tab = TopTab.HOME
@@ -108,7 +114,17 @@ fun MainScreen(
                         if (tab == TopTab.SEARCH) {
                             SearchScreen(onItemClick = onOpenItem)
                         } else if (tab == TopTab.IPTV) {
-                            IptvScreen(onOpenChannel = { selectedIptvChannel = it })
+                            IptvScreen(onOpenChannel = { channel ->
+                                val playbackIntent = Intent(Intent.ACTION_VIEW).apply {
+                                    setDataAndType(Uri.parse(channel.streamUrl), "video/*")
+                                    addCategory(Intent.CATEGORY_DEFAULT)
+                                }
+                                try {
+                                    context.startActivity(Intent.createChooser(playbackIntent, "Reproducir canal con"))
+                                } catch (_: Exception) {
+                                    Toast.makeText(context, "No hay un reproductor externo instalado. Instala VLC.", Toast.LENGTH_LONG).show()
+                                }
+                            })
                         } else {
                             saveable.SaveableStateProvider("tab_${tab.name}") { MyListScreen(onItemClick = onOpenItem) }
                         }
