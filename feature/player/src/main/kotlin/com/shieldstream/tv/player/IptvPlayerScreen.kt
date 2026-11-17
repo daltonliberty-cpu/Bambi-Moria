@@ -21,7 +21,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import android.view.LayoutInflater
-import android.view.View
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -59,7 +58,6 @@ fun IptvPlayerScreen(
     DisposableEffect(Unit) {
         onDispose {
             playerView.value?.player = null
-            playerView.value?.visibility = View.GONE
             playerView.value = null
             viewModel.stop()
         }
@@ -67,7 +65,6 @@ fun IptvPlayerScreen(
     BackHandler {
         // Ocultar y desconectar la superficie nativa antes de cerrar el destino.
         playerView.value?.player = null
-        playerView.value?.visibility = View.GONE
         viewModel.stop()
         onBack()
     }
@@ -93,7 +90,6 @@ fun IptvPlayerScreen(
             modifier = Modifier.fillMaxSize(),
             onRelease = { view ->
                 view.player = null
-                view.visibility = View.GONE
                 if (playerView.value === view) playerView.value = null
             },
         )
