@@ -124,6 +124,11 @@ internal fun IptvScreen(
         }
         if (selected != null) launchChannel(channel, selected)
         else {
+            if (selectedPlayerComponent != null) {
+                playerPrefs.edit().remove("component").remove("label").apply()
+                selectedPlayerComponent = null
+                selectedPlayerLabel = null
+            }
             pendingChannel = channel
             showPlayerPicker = true
         }
