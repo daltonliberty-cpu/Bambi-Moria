@@ -238,6 +238,7 @@ private fun SettingsList(
             item { MoriaDatabaseCard(status = moriaStatus, onImport = onImportMoria) }
             item { SectionTitle(tr("IPTV experimental", "Experimental IPTV")) }
             item { IptvVisibilityCard(enabled = showIptv, onChange = onShowIptv) }
+            item { IptvPlayerPreferenceCard() }
             item { SectionTitle(tr("Buscadores de fuentes", "Source finders")) }
             // Una tarjeta por sección (Torrentio, The Pirate Bay = todos los buscadores propios, AIOStreams).
             items(SourceProvider.entries.distinctBy { it.section }) { p ->
@@ -256,6 +257,28 @@ private fun SettingsList(
             item { AboutCard() }
             item { UpdateCard() }
             item { SetupGuideCard(onClick = onOpenSetup) }
+        }
+    }
+}
+
+@Composable
+private fun IptvPlayerPreferenceCard() {
+    val context = LocalContext.current
+    val prefs = remember { context.getSharedPreferences("iptv_playback", android.content.Context.MODE_PRIVATE) }
+    var directVlc by remember { mutableStateOf(prefs.getBoolean("direct_vlc", true)) }
+    FocusCard(onClick = {
+        directVlc = !directVlc
+        prefs.edit().putBoolean("direct_vlc", directVlc).apply()
+    }) {
+        Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            Text("Reproductor IPTV", style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold), color = Color.White)
+            Text(
+                if (directVlc) "VLC directo: los canales se abrirán siempre en VLC."
+                else "Elegir reproductor: Android mostrará las aplicaciones compatibles.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = Muted,
+            )
+            Text("Pulsa para cambiar entre las dos opciones.", style = MaterialTheme.typography.bodySmall, color = Green)
         }
     }
 }
