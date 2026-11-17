@@ -9,6 +9,8 @@ data class AppVersion(
     val isDebug: Boolean,
     /** Repositorio de GitHub con las releases, "usuario/repo". */
     val updateRepo: String,
+    /** Sufijo obligatorio del tag de GitHub para aislar el canal de actualizaciones. */
+    val updateTagSuffix: String,
 )
 
 /** Versión publicada en GitHub. */
