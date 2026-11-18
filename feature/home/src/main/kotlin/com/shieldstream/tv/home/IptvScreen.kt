@@ -122,8 +122,8 @@ internal fun IptvScreen(
     val visibleChannels = if (showAmigoKikito) state.secondaryChannels else state.channels
     val playerOptions = remember(context) { findCompatibleIptvPlayers(context) }
     val playerPrefs = remember(context) { context.getSharedPreferences("iptv_external_player", Context.MODE_PRIVATE) }
-    var selectedPlayerComponent by remember { mutableStateOf(playerPrefs.getString("component", null)) }
-    var selectedPlayerLabel by remember { mutableStateOf(playerPrefs.getString("label", null)) }
+    var selectedPlayerComponent by remember { mutableStateOf(playerPrefs.getString("component", "internal")) }
+    var selectedPlayerLabel by remember { mutableStateOf(playerPrefs.getString("label", "D+ (reproductor interno)")) }
     var showPlayerPicker by remember { mutableStateOf(false) }
     var pendingChannel by remember { mutableStateOf<IptvChannel?>(null) }
     var playerError by remember { mutableStateOf<String?>(null) }
@@ -146,6 +146,10 @@ internal fun IptvScreen(
     }
 
     fun openChannel(channel: IptvChannel) {
+        if (selectedPlayerComponent == "internal") {
+            onOpenChannel(channel)
+            return
+        }
         val selected = playerOptions.firstOrNull {
             "${it.activityInfo.packageName}/${it.activityInfo.name}" == selectedPlayerComponent
         }
@@ -159,6 +163,16 @@ internal fun IptvScreen(
             pendingChannel = channel
             showPlayerPicker = true
         }
+    }
+
+    fun chooseInternalPlayer() {
+        playerPrefs.edit().putString("component", "internal").putString("label", "D+ (reproductor interno)").apply()
+        selectedPlayerComponent = "internal"
+        selectedPlayerLabel = "D+ (reproductor interno)"
+        showPlayerPicker = false
+        pendingChannel?.let(onOpenChannel)
+        pendingChannel = null
+        playerError = null
     }
 
     fun choosePlayer(option: ResolveInfo) {
@@ -358,16 +372,18 @@ internal fun IptvScreen(
                     onDismissRequest = { showPlayerPicker = false; pendingChannel = null },
                     title = { Text("Elegir reproductor para IPTV") },
                     text = {
-                        if (playerOptions.isEmpty()) {
-                            Text("No se han encontrado reproductores compatibles. Instala VLC u otro reproductor de vídeo y vuelve a intentarlo.")
-                        } else {
-                            Column(Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState()),
-                                verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                playerOptions.forEach { option ->
-                                    TextButton(onClick = { choosePlayer(option) }) {
-                                        Text(option.loadLabel(context.packageManager).toString())
-                                    }
+                        Column(Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState()),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            TextButton(onClick = { chooseInternalPlayer() }) {
+                                Text("D+ (reproductor interno)")
+                            }
+                            playerOptions.forEach { option ->
+                                TextButton(onClick = { choosePlayer(option) }) {
+                                    Text(option.loadLabel(context.packageManager).toString())
                                 }
+                            }
+                            if (playerOptions.isEmpty()) {
+                                Text("No hay reproductores externos instalados. Puedes usar el reproductor interno de D+.")
                             }
                         }
                     },
