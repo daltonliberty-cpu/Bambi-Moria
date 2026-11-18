@@ -36,6 +36,15 @@ class SettingsRepositoryImpl @Inject constructor(
         prefs.edit().putBoolean(KEY_SHOW_IPTV, enabled).apply()
         showIptvFlow.value = enabled
     }
+
+    private val traktClientIdFlow = MutableStateFlow(prefs.getString(KEY_TRAKT_CLIENT_ID, "").orEmpty())
+    override val traktClientId: Flow<String> = traktClientIdFlow
+
+    override suspend fun setTraktClientId(clientId: String) {
+        val value = clientId.trim()
+        prefs.edit().putString(KEY_TRAKT_CLIENT_ID, value).apply()
+        traktClientIdFlow.value = value
+    }
     private val spanishFirstFlow = MutableStateFlow(prefs.getBoolean(KEY_SPANISH_FIRST, !Lang.isEnglish))
     override val spanishFirst: Flow<Boolean> = spanishFirstFlow
 
@@ -141,6 +150,7 @@ class SettingsRepositoryImpl @Inject constructor(
         const val KEY_BUFFER = "max_buffer_seconds"
         const val KEY_SEEK_THUMBNAILS = "seek_thumbnails"
         const val KEY_SHOW_IPTV = "show_iptv_experimental"
+        const val KEY_TRAKT_CLIENT_ID = "trakt_client_id"
         const val KEY_SPANISH_FIRST = "spanish_first"
         const val KEY_HIDDEN_CATEGORIES = "hidden_categories"
         const val KEY_HIDDEN_WATCH_PLATFORMS = "hidden_watch_platforms"
