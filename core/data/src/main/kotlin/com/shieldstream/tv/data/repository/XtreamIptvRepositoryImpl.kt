@@ -97,8 +97,11 @@ class XtreamIptvRepositoryImpl @Inject constructor(
     }
 
     override fun getPlaylistSources(): List<IptvPlaylistSource> {
-        val raw = secrets.getSecret(KEY_EXTRA_PLAYLISTS) ?: return emptyList()
-        return runCatching {
+        // Las dos listas compartidas se leen directamente desde Dropbox.
+        // No se empaqueta el contenido M3U ni se guarda una copia local fija.
+        val defaults = DEFAULT_DROPBOX_PLAYLISTS
+        val raw = secrets.getSecret(KEY_EXTRA_PLAYLISTS)
+        val saved = if (raw.isNullOrBlank()) emptyList() else runCatching {
             val json = JSONArray(raw)
             (0 until json.length()).mapNotNull { index ->
                 val item = json.optJSONObject(index) ?: return@mapNotNull null
@@ -108,6 +111,7 @@ class XtreamIptvRepositoryImpl @Inject constructor(
                 IptvPlaylistSource(id, name, url)
             }
         }.getOrDefault(emptyList())
+        return (defaults + saved).distinctBy { it.url.lowercase() }
     }
 
     override suspend fun saveSecondaryPlaylist(content: String) = withContext(Dispatchers.IO) {
@@ -436,6 +440,20 @@ class XtreamIptvRepositoryImpl @Inject constructor(
     private data class Credentials(val server: String, val apiUrl: String, val username: String, val password: String)
 
     private companion object {
+        // Enlaces compartidos de solo lectura. Dropbox entrega el M3U actual en cada refresco.
+        // Nota: al ser enlaces compartidos, su clave forma parte de la configuración del cliente.
+        val DEFAULT_DROPBOX_PLAYLISTS = listOf(
+            IptvPlaylistSource(
+                "dropbox-amigokikito",
+                "Amigo Kikito",
+                "https://www.dropbox.com/scl/fi/dqe07d9joek1w1omltr7m/amigokikito.m3u?rlkey=jsnau5fbf6kcfgzbma041s9or&dl=1",
+            ),
+            IptvPlaylistSource(
+                "dropbox-canales-tv",
+                "Canales TV",
+                "https://www.dropbox.com/scl/fi/t2odcb0hf9qmgcd2pgfx3/canales_tv-1.m3u?rlkey=dictlud4c8rl77wv5dqtuqps5&st=9lbz7oar&dl=1",
+            ),
+        )
         const val KEY_SERVER = "xtream_server"
         const val KEY_USERNAME = "xtream_username"
         const val KEY_PASSWORD = "xtream_password"
