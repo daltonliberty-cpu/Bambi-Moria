@@ -116,7 +116,7 @@ class CatalogRepositoryImpl @Inject constructor(
 
     override suspend fun getHome(filter: HomeFilter): List<CatalogRow> =
         if (kids) cachedHome("home_kids_${filter.name}") { loadHome(kidsRowsFor(filter)) }
-        else cachedHome("home_${filter.name}") { loadHome(rowsFor(filter)) }
+        else cachedHome("home_${filter.name}_trakt_${traktClient.isConfigured}") { loadHome(rowsFor(filter)) }
 
     private suspend fun loadHome(specs: List<RowSpec>): List<CatalogRow> = coroutineScope {
         if (key.isBlank()) throw IllegalStateException(MISSING_TMDB_KEY)
