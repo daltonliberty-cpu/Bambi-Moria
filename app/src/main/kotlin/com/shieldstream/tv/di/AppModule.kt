@@ -4,6 +4,9 @@ import com.shieldstream.tv.BuildConfig
 import com.shieldstream.tv.domain.SelectedContentHolder
 import com.shieldstream.tv.domain.TraktCredentials
 import com.shieldstream.tv.domain.AppVersion
+import android.content.Context
+import dagger.hilt.android.qualifiers.ApplicationContext
+import com.shieldstream.tv.model.AppLanguage
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -27,6 +30,15 @@ object AppModule {
 
     @Provides
     @Singleton
-    fun provideTraktCredentials(): TraktCredentials =
-        TraktCredentials(BuildConfig.TRAKT_CLIENT_ID, BuildConfig.TRAKT_CLIENT_SECRET, BuildConfig.TRAKT_REDIRECT_URI)
+    fun provideTraktCredentials(@ApplicationContext context: Context): TraktCredentials {
+        val prefs = context.getSharedPreferences(AppLanguage.PREFS, Context.MODE_PRIVATE)
+        return TraktCredentials(
+            clientIdProvider = {
+                if (prefs.contains("trakt_client_id")) prefs.getString("trakt_client_id", "").orEmpty()
+                else BuildConfig.TRAKT_CLIENT_ID
+            },
+            clientSecretProvider = { BuildConfig.TRAKT_CLIENT_SECRET },
+            redirectUriProvider = { BuildConfig.TRAKT_REDIRECT_URI },
+        )
+    }
 }
