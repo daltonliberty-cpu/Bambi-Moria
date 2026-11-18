@@ -1,0 +1,44 @@
+name: Build D+ IPTV Modificación 8 (pruebas)
+
+on:
+  push:
+    branches:
+      - "fix/dplus73-iptv-mod-8"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Compile and test D+ IPTV Mod. 8
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Make Gradle wrapper executable
+        run: chmod +x ./gradlew
+
+      - name: Run unit tests
+        run: ./gradlew --no-daemon :core:data:testDebugUnitTest
+
+      - name: Build isolated test APK
+        run: ./gradlew --no-daemon assembleDebug
+
+      - name: Upload test APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: D+-v73-IPTV-Modificacion-8-pruebas
+          path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 30
