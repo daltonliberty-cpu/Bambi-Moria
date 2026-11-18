@@ -5,6 +5,7 @@ import com.shieldstream.tv.domain.SourceProvider
 import com.shieldstream.tv.model.Lang
 import com.shieldstream.tv.model.tr
 import android.net.Uri
+import android.util.Log
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.channelFlow
@@ -13,7 +14,6 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.MediaType.Companion.toMediaType
 import com.shieldstream.tv.domain.StreamResults
 import com.shieldstream.tv.domain.ApiService
-import android.util.Log
 import com.shieldstream.tv.domain.CatalogRepository
 import com.shieldstream.tv.domain.DebridService
 import com.shieldstream.tv.domain.SettingsRepository
@@ -143,10 +143,12 @@ class CatalogRepositoryImpl @Inject constructor(
         HomeFilter.ALL -> listOf(
             RowSpec("trending", tr("Tendencias hoy", "Trending today")) { tmdb.trendingAll(key).results.mapNotNull { it.toCatalogItemOrNull() } },
             RowSpec("top10_movies", if (includeTrakt) "Top 10 Trakt · Películas" else tr("Top 10 películas hoy", "Top 10 movies today"), RowStyle.TOP10) { if (includeTrakt) traktTop(MediaType.MOVIE) else tmdb.trendingMovies(key).results.map { it.toCatalogItem() } },
+            RowSpec("new_movies_trakt", tr("Novedades de películas · Trakt", "New movies · Trakt")) { if (includeTrakt) traktAnticipated(MediaType.MOVIE) else emptyList() },
             RowSpec("popular_movies", tr("Películas populares", "Popular movies")) { tmdb.popularMovies(key).results.map { it.toCatalogItem() } },
 
             RowSpec("popular_tv", tr("Series populares", "Popular TV shows")) { tmdb.popularTv(key).results.map { it.toCatalogItem() } },
             RowSpec("top10_tv", if (includeTrakt) "Top 10 Trakt · Series" else tr("Top 10 series hoy", "Top 10 TV shows today"), RowStyle.TOP10) { if (includeTrakt) traktTop(MediaType.TV) else tmdb.trendingTv(key).results.map { it.toCatalogItem() } },
+            RowSpec("new_tv_trakt", tr("Novedades de series · Trakt", "New shows · Trakt")) { if (includeTrakt) traktAnticipated(MediaType.TV) else emptyList() },
 
             RowSpec("now_playing", tr("Estrenos en cines", "Now in theaters")) { tmdb.nowPlayingMovies(key).results.map { it.toCatalogItem() } },
             RowSpec("action", tr("Acción", "Action")) { tmdb.discoverMovies(key, "28").results.map { it.toCatalogItem() } },
@@ -157,7 +159,7 @@ class CatalogRepositoryImpl @Inject constructor(
         )
         HomeFilter.MOVIES -> listOf(
             RowSpec("m_top10", if (includeTrakt) "Top 10 Trakt" else tr("Top 10 películas hoy", "Top 10 movies today"), RowStyle.TOP10) { if (includeTrakt) traktTop(MediaType.MOVIE) else tmdb.trendingMovies(key).results.map { it.toCatalogItem() } },
-
+            RowSpec("m_new_trakt", tr("Novedades · Trakt", "New releases · Trakt")) { if (includeTrakt) traktAnticipated(MediaType.MOVIE) else emptyList() },
             RowSpec("m_popular", tr("Populares", "Popular")) { tmdb.popularMovies(key).results.map { it.toCatalogItem() } },
             RowSpec("m_now", tr("Estrenos en cines", "Now in theaters")) { tmdb.nowPlayingMovies(key).results.map { it.toCatalogItem() } },
             RowSpec("m_action", tr("Acción", "Action")) { tmdb.discoverMovies(key, "28").results.map { it.toCatalogItem() } },
@@ -170,7 +172,7 @@ class CatalogRepositoryImpl @Inject constructor(
         )
         HomeFilter.TV -> listOf(
             RowSpec("t_top10", if (includeTrakt) "Top 10 Trakt" else tr("Top 10 series hoy", "Top 10 TV shows today"), RowStyle.TOP10) { if (includeTrakt) traktTop(MediaType.TV) else tmdb.trendingTv(key).results.map { it.toCatalogItem() } },
-
+            RowSpec("t_new_trakt", tr("Novedades · Trakt", "New releases · Trakt")) { if (includeTrakt) traktAnticipated(MediaType.TV) else emptyList() },
             RowSpec("t_popular", tr("Populares", "Popular")) { tmdb.popularTv(key).results.map { it.toCatalogItem() } },
             RowSpec("t_drama", "Dramas") { tmdb.discoverTv(key, "18").results.map { it.toCatalogItem() } },
             RowSpec("t_crime", tr("Crimen", "Crime")) { tmdb.discoverTv(key, "80").results.map { it.toCatalogItem() } },
@@ -187,23 +189,48 @@ class CatalogRepositoryImpl @Inject constructor(
      * TMDB aporta póster, fondo y metadatos para reutilizar las fichas normales de D+.
      */
     private suspend fun traktTop(type: MediaType): List<CatalogItem> {
-        if (!traktClient.isConfigured) return emptyList()
-        val path = if (type == MediaType.MOVIE) "/movies/trending?extended=full" else "/shows/trending?extended=full"
-        val response = runCatching { traktClient.get(path, null) }.getOrNull() ?: return emptyList()
-        if (!response.ok) return emptyList()
-        val entries = response.body as? JsonArray ?: return emptyList()
-        return coroutineScope {
-            entries.mapNotNull { entry ->
-                runCatching {
-                    val wrapper = entry.jsonObject
-                    val content = wrapper["movie"] ?: wrapper["show"] ?: entry
-                    val tmdbId = content.jsonObject["ids"]?.jsonObject?.get("tmdb")?.jsonPrimitive?.intOrNull
-                    tmdbId?.takeIf { it > 0 }
-                }.getOrNull()
-            }.distinct().take(10).map { id ->
-                async { runCatching { getItem(type, id.toString()) }.getOrNull() }
-            }.awaitAll().filterNotNull().filter { it.posterUrl != null }
+        val primary = if (type == MediaType.MOVIE) "/movies/trending?extended=full" else "/shows/trending?extended=full"
+        val fallback = if (type == MediaType.MOVIE) "/movies/popular?extended=full" else "/shows/popular?extended=full"
+        return traktItems(type, primary, 10).ifEmpty { traktItems(type, fallback, 10) }
+    }
+
+    /** Próximas novedades de Trakt; TMDB solo aporta ficha, póster y metadatos. */
+    private suspend fun traktAnticipated(type: MediaType): List<CatalogItem> {
+        val path = if (type == MediaType.MOVIE) "/movies/anticipated?extended=full" else "/shows/anticipated?extended=full"
+        return traktItems(type, path, 20)
+    }
+
+    /** Convierte respuestas de Trakt a fichas TMDB conservando el orden de Trakt. */
+    private suspend fun traktItems(type: MediaType, path: String, limit: Int): List<CatalogItem> {
+        if (!traktClient.isConfigured) {
+            Log.w("DplusTrakt", "No se cargan listas: falta TRAKT_CLIENT_ID")
+            return emptyList()
         }
+        val response = runCatching { traktClient.get(path, null) }.getOrElse {
+            Log.w("DplusTrakt", "Error de red en $path: ${it.message}")
+            return emptyList()
+        }
+        if (!response.ok) {
+            Log.w("DplusTrakt", "Trakt respondió HTTP ${response.code} en $path")
+            return emptyList()
+        }
+        val entries = response.body as? JsonArray ?: run {
+            Log.w("DplusTrakt", "Respuesta vacía o inesperada en $path")
+            return emptyList()
+        }
+        val ids = entries.mapNotNull { entry ->
+            runCatching {
+                val wrapper = entry.jsonObject
+                val content = wrapper["movie"] ?: wrapper["show"] ?: entry
+                content.jsonObject["ids"]?.jsonObject?.get("tmdb")?.jsonPrimitive?.intOrNull
+            }.getOrNull()?.takeIf { it > 0 }
+        }.distinct().take(limit)
+        val items = coroutineScope {
+            ids.map { id -> async { runCatching { getItem(type, id.toString()) }.getOrNull() } }
+                .awaitAll().filterNotNull().filter { it.posterUrl != null }
+        }
+        if (items.isEmpty()) Log.w("DplusTrakt", "Trakt devolvió ${entries.size} entradas, pero ninguna ficha TMDB válida para $path")
+        return items
     }
 
     override suspend fun trending(): List<CatalogItem> =
