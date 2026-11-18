@@ -96,7 +96,7 @@ class XtreamIptvRepositoryImpl @Inject constructor(
         secrets.setSecret(KEY_EXTRA_PLAYLISTS, json.toString().takeIf { next.isNotEmpty() })
     }
 
-    override suspend fun getPlaylistSources(): List<IptvPlaylistSource> {
+    override fun getPlaylistSources(): List<IptvPlaylistSource> {
         val raw = secrets.getSecret(KEY_EXTRA_PLAYLISTS) ?: return emptyList()
         return runCatching {
             val json = JSONArray(raw)
