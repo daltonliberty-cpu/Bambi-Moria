@@ -1,5 +1,7 @@
 package com.shieldstream.tv.data.repository
 
+import android.net.Uri
+
 import com.shieldstream.tv.data.security.TokenStore
 import com.shieldstream.tv.domain.IptvRepository
 import com.shieldstream.tv.model.IptvCategory
@@ -19,6 +21,7 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import javax.inject.Inject
 import javax.inject.Singleton
+import org.json.JSONObject
 
 @Singleton
 class XtreamIptvRepositoryImpl @Inject constructor(
@@ -139,12 +142,63 @@ class XtreamIptvRepositoryImpl @Inject constructor(
         var attributes: Map<String, String> = emptyMap()
         var pendingName: String? = null
         var generated = 0
+        var requestHeaders = linkedMapOf<String, String>()
+        var mimeType: String? = null
         for (line in lines) {
             when {
                 line.startsWith("#EXTINF", ignoreCase = true) -> {
                     val info = line.substringAfter(':', "")
                     attributes = ATTRIBUTE_REGEX.findAll(info).associate { it.groupValues[1].lowercase() to it.groupValues[2] }
                     pendingName = extinfTitle(info).takeIf(String::isNotBlank)
+                }
+                line.startsWith("#EXTVLCOPT:", ignoreCase = true) -> {
+                    val option = line.substringAfter(':')
+                    val key = option.substringBefore('=').trim().lowercase()
+                    val value = option.substringAfter('=', "").trim()
+                    when (key) {
+                        "http-user-agent" -> if (value.isNotBlank()) requestHeaders["User-Agent"] = value
+                        "http-referrer", "http-referer" -> if (value.isNotBlank()) requestHeaders["Referer"] = value
+                        "http-origin" -> if (value.isNotBlank()) requestHeaders["Origin"] = value
+                        "http-cookie" -> if (value.isNotBlank()) requestHeaders["Cookie"] = value
+                        "http-header" -> {
+                            val headerName = value.substringBefore('=', "").trim()
+                            val headerValue = value.substringAfter('=', "").trim()
+                            if (headerName.isNotBlank() && headerValue.isNotBlank() &&
+                                headerName.lowercase() !in BLOCKED_HEADERS
+                            ) requestHeaders[headerName] = headerValue
+                        }
+                    }
+                }
+                line.startsWith("#EXTHTTP:", ignoreCase = true) -> {
+                    runCatching {
+                        val json = JSONObject(line.substringAfter(':'))
+                        json.keys().forEach { key ->
+                            val value = json.optString(key).trim()
+                            if (value.isNotBlank() && key.lowercase() !in BLOCKED_HEADERS) {
+                                requestHeaders[key] = value
+                            }
+                        }
+                    }
+                }
+                line.startsWith("#KODIPROP:", ignoreCase = true) -> {
+                    val property = line.substringAfter(':')
+                    val key = property.substringBefore('=').trim().lowercase()
+                    val value = property.substringAfter('=', "").trim()
+                    if (key.endsWith("manifest_type")) {
+                        mimeType = when (value.lowercase()) {
+                            "mpd" -> "application/dash+xml"
+                            "hls", "m3u8" -> "application/x-mpegURL"
+                            else -> mimeType
+                        }
+                    } else if (key.endsWith("stream_headers")) {
+                        value.split('&').forEach { pair ->
+                            val headerName = Uri.decode(pair.substringBefore('=').trim())
+                            val headerValue = Uri.decode(pair.substringAfter('=', "").trim())
+                            if (headerName.isNotBlank() && headerValue.isNotBlank() &&
+                                headerName.lowercase() !in BLOCKED_HEADERS
+                            ) requestHeaders[headerName] = headerValue
+                        }
+                    }
                 }
                 line.startsWith("#") -> Unit
                 else -> {
@@ -166,9 +220,17 @@ class XtreamIptvRepositoryImpl @Inject constructor(
                         iconUrl = attributes["tvg-logo"]?.let(baseUrl::resolve)?.toString(),
                         streamUrl = stream.toString(),
                         epgId = attributes["tvg-id"]?.takeIf(String::isNotBlank),
+                        requestHeaders = requestHeaders.toMap(),
+                        mimeType = mimeType ?: when (stream.encodedPath.substringAfterLast('.', "").lowercase()) {
+                            "mpd" -> "application/dash+xml"
+                            "m3u8" -> "application/x-mpegURL"
+                            else -> null
+                        },
                     )
                     attributes = emptyMap()
                     pendingName = null
+                    requestHeaders = linkedMapOf()
+                    mimeType = null
                 }
             }
         }
@@ -231,5 +293,6 @@ class XtreamIptvRepositoryImpl @Inject constructor(
         const val KEY_PLAYLIST_URL = "iptv_playlist_url"
         const val PLAYLIST_CACHE_MILLIS = 30_000L
         val ATTRIBUTE_REGEX = Regex("([A-Za-z0-9_-]+)=\"([^\"]*)\"")
+        val BLOCKED_HEADERS = setOf("host", "content-length", "connection", "transfer-encoding")
     }
 }
