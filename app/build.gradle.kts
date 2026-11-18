@@ -36,8 +36,8 @@ android {
         minSdk = 21
         targetSdk = 35
         // Al publicar una versión nueva: subir versionCode (+1) y versionName (1.0.1, 1.1.0…).
-        versionCode = 76
-        versionName = "73 IPTV Modificación 7"
+        versionCode = 77
+        versionName = "73 IPTV Modificación 8"
         manifestPlaceholders["appLabel"] = "@string/app_name"
 
         buildConfigField("String", "RD_TOKEN", "\"$rdToken\"")
@@ -78,8 +78,8 @@ android {
         // "D+ (pruebas)": se instala junto a la estable, con sus propios datos. Aquí se prueban los cambios.
         debug {
             applicationIdSuffix = ".iptvmod6"
-            versionNameSuffix = "-mod7-pruebas"
-            manifestPlaceholders["appLabel"] = "D+ IPTV Mod. 7 (pruebas)"
+            versionNameSuffix = "-mod8-pruebas"
+            manifestPlaceholders["appLabel"] = "D+ IPTV Mod. 8 (pruebas)"
         }
         // "Bambi": la de diario. Sin R8/minificar a propósito: en una app personal apenas aporta y es una
         // fuente típica de cierres raros (reflexión de libgav1, JNI de dav1d, serialización).
