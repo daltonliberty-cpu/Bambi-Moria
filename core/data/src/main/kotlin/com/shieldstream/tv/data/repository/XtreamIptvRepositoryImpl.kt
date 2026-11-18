@@ -1,6 +1,8 @@
 package com.shieldstream.tv.data.repository
 
 import android.net.Uri
+import android.content.Context
+import java.io.File
 
 import com.shieldstream.tv.data.security.TokenStore
 import com.shieldstream.tv.domain.IptvRepository
@@ -8,6 +10,7 @@ import com.shieldstream.tv.model.IptvCategory
 import com.shieldstream.tv.model.IptvChannel
 import com.shieldstream.tv.network.api.XtreamApi
 import dagger.Lazy
+import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonElement
@@ -28,7 +31,11 @@ class XtreamIptvRepositoryImpl @Inject constructor(
     private val api: Lazy<XtreamApi>,
     private val secrets: TokenStore,
     @Named("iptvPrivate") private val playlistClient: OkHttpClient,
+    @ApplicationContext private val context: Context,
 ) : IptvRepository {
+    override val hasSecondaryPlaylist: Boolean
+        get() = secondaryPlaylistFile().isFile
+
     override val isConfigured: Boolean
         get() = !secrets.getSecret(KEY_PLAYLIST_URL).isNullOrBlank() || (
             !secrets.getSecret(KEY_SERVER).isNullOrBlank() &&
@@ -62,6 +69,37 @@ class XtreamIptvRepositoryImpl @Inject constructor(
         secrets.setSecret(KEY_PASSWORD, null)
         secrets.setSecret(KEY_PLAYLIST_URL, null)
         playlistCache = null
+    }
+
+    override suspend fun saveSecondaryPlaylist(content: String) = withContext(Dispatchers.IO) {
+        val safeLines = content.removePrefix("\uFEFF").lineSequence()
+            // No se almacenan ni se aplican claves ClearKey incrustadas en la lista.
+            .filterNot { it.trim().startsWith("#KODIPROP:inputstream.adaptive.license_key=", ignoreCase = true) }
+            .toList()
+        require(safeLines.any { it.trim().equals("#EXTM3U", ignoreCase = true) }) {
+            "El archivo no contiene una lista M3U válida."
+        }
+        secondaryPlaylistFile().writeText(safeLines.joinToString("\n"))
+        secondaryPlaylistCache = null
+    }
+
+    override suspend fun clearSecondaryPlaylist() = withContext(Dispatchers.IO) {
+        secondaryPlaylistFile().delete()
+        secondaryPlaylistCache = null
+    }
+
+    override suspend fun getSecondaryCategories(): List<IptvCategory> =
+        getSecondaryChannels().mapNotNull { channel ->
+            channel.categoryId?.let { IptvCategory(it, it) }
+        }.distinctBy { it.id }
+
+    override suspend fun getSecondaryChannels(): List<IptvChannel> = withContext(Dispatchers.IO) {
+        secondaryPlaylistCache?.let { return@withContext it }
+        val file = secondaryPlaylistFile()
+        require(file.isFile) { "Todavía no has importado la lista Amigo Kikito." }
+        val channels = parsePlaylist(file.readText(), "https://localhost/".toHttpUrl())
+        secondaryPlaylistCache = channels
+        channels
     }
 
     override suspend fun getLiveCategories(): List<IptvCategory> = withContext(Dispatchers.IO) {
@@ -280,7 +318,10 @@ class XtreamIptvRepositoryImpl @Inject constructor(
 
     private fun JsonElement?.asScalar(): String? = runCatching { this?.jsonPrimitive?.contentOrNull }.getOrNull()
 
+    private fun secondaryPlaylistFile() = File(context.filesDir, SECONDARY_PLAYLIST_FILE)
+
     @Volatile private var playlistCache: PlaylistCache? = null
+    @Volatile private var secondaryPlaylistCache: List<IptvChannel>? = null
 
     private data class PlaylistCache(val url: String, val loadedAt: Long, val channels: List<IptvChannel>)
 
@@ -291,6 +332,7 @@ class XtreamIptvRepositoryImpl @Inject constructor(
         const val KEY_USERNAME = "xtream_username"
         const val KEY_PASSWORD = "xtream_password"
         const val KEY_PLAYLIST_URL = "iptv_playlist_url"
+        const val SECONDARY_PLAYLIST_FILE = "amigokikito.m3u"
         const val PLAYLIST_CACHE_MILLIS = 30_000L
         val ATTRIBUTE_REGEX = Regex("([A-Za-z0-9_-]+)=\"([^\"]*)\"")
         val BLOCKED_HEADERS = setOf("host", "content-length", "connection", "transfer-encoding")

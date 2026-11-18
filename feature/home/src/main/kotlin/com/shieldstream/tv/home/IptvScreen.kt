@@ -86,6 +86,8 @@ data class IptvUiState(
     val channels: List<IptvChannel> = emptyList(),
     val error: String? = null,
     val favoriteIds: Set<String> = emptySet(),
+    val secondaryCategories: List<IptvCategory> = emptyList(),
+    val secondaryChannels: List<IptvChannel> = emptyList(),
 )
 
 @Composable
@@ -95,6 +97,20 @@ internal fun IptvScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    var showAmigoKikito by remember { mutableStateOf(false) }
+    val importPlaylistLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            runCatching {
+                context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+                    ?: error("No se pudo leer el archivo seleccionado.")
+            }.onSuccess { content ->
+                showAmigoKikito = true
+                viewModel.importSecondaryPlaylist(content)
+            }.onFailure { viewModel.reportImportError(it.message ?: "No se pudo importar la lista.") }
+        }
+    }
+    val visibleCategories = if (showAmigoKikito) state.secondaryCategories else state.categories
+    val visibleChannels = if (showAmigoKikito) state.secondaryChannels else state.channels
     val playerOptions = remember(context) { findCompatibleIptvPlayers(context) }
     val playerPrefs = remember(context) { context.getSharedPreferences("iptv_external_player", Context.MODE_PRIVATE) }
     var selectedPlayerComponent by remember { mutableStateOf(playerPrefs.getString("component", null)) }
@@ -167,7 +183,7 @@ internal fun IptvScreen(
     }
 
     LaunchedEffect(state.configured) { if (!state.configured) showSetup = true }
-    LaunchedEffect(state.categories) { if (selectedCategoryId !in state.categories.map { it.id }) selectedCategoryId = null }
+    LaunchedEffect(visibleCategories) { if (selectedCategoryId !in visibleCategories.map { it.id }) selectedCategoryId = null }
 
     Box(Modifier.fillMaxSize().background(IptvBackground).padding(horizontal = 36.dp, vertical = 24.dp)) {
         if (!state.configured || showSetup) {
@@ -184,20 +200,37 @@ internal fun IptvScreen(
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                     Column(Modifier.weight(1f)) {
                         Text("TV en directo", color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold)
-                        Text("Elige un grupo y abre un canal · Reproductor: ${selectedPlayerLabel ?: "sin elegir"}", color = IptvDim, fontSize = 15.sp)
+                        Text("${if (showAmigoKikito) "Lista: Amigo Kikito" else "Lista principal"} · Reproductor: ${selectedPlayerLabel ?: "sin elegir"}", color = IptvDim, fontSize = 15.sp)
                     }
+                    IptvAction(if (showAmigoKikito) "Lista principal" else "Amigo Kikito", onClick = {
+                        showAmigoKikito = !showAmigoKikito
+                        showFavorites = false
+                        selectedCategoryId = null
+                        if (showAmigoKikito && state.secondaryChannels.isEmpty() && state.error == null) viewModel.refreshSecondary()
+                    })
+                    Spacer(Modifier.width(10.dp))
+                    IptvAction("Importar M3U", onClick = { importPlaylistLauncher.launch(arrayOf("application/x-mpegURL", "audio/x-mpegurl", "text/plain", "*/*")) })
+                    Spacer(Modifier.width(10.dp))
                     IptvAction("Elegir reproductor", onClick = { pendingChannel = null; showPlayerPicker = true })
                     Spacer(Modifier.width(10.dp))
-                    IptvAction("Actualizar", onClick = viewModel::refresh)
+                    IptvAction("Actualizar", onClick = { if (showAmigoKikito) viewModel.refreshSecondary() else viewModel.refresh() })
                     Spacer(Modifier.width(10.dp))
                     IptvAction("Cambiar cuenta", onClick = { showSetup = true })
                     Spacer(Modifier.width(10.dp))
                     IptvAction("Desconectar", onClick = viewModel::disconnect)
                 }
                 Spacer(Modifier.height(22.dp))
-                if (state.loading && state.channels.isEmpty()) {
+                if (showAmigoKikito && state.secondaryChannels.isEmpty() && !state.loading) {
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text(state.error ?: "Importa el archivo M3U de Amigo Kikito para cargar sus grupos y canales.", color = Color.White, fontSize = 18.sp)
+                            Spacer(Modifier.height(14.dp))
+                            IptvAction("Seleccionar archivo M3U", onClick = { importPlaylistLauncher.launch(arrayOf("application/x-mpegURL", "audio/x-mpegurl", "text/plain", "*/*")) })
+                        }
+                    }
+                } else if (state.loading && state.secondaryChannels.isEmpty() && showAmigoKikito || state.loading && visibleChannels.isEmpty() && !showAmigoKikito) {
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Color.White) }
-                } else if (state.error != null && state.channels.isEmpty()) {
+                } else if (state.error != null && visibleChannels.isEmpty()) {
                     Column(Modifier.align(Alignment.CenterHorizontally), horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(state.error.orEmpty(), color = Color.White, fontSize = 18.sp)
                         Spacer(Modifier.height(14.dp))
@@ -216,13 +249,13 @@ internal fun IptvScreen(
                                 item(key = "all_channels") {
                                     IptvCategoryButton("Todos los canales", !showFavorites && selectedCategoryId == null, { showFavorites = false; selectedCategoryId = null })
                                 }
-                                items(state.categories, key = { it.id }) { category ->
+                                items(visibleCategories, key = { it.id }) { category ->
                                     IptvCategoryButton(category.name, !showFavorites && selectedCategoryId == category.id, { showFavorites = false; selectedCategoryId = category.id })
                                 }
                             }
                         }
-                        val channels = remember(state.channels, selectedCategoryId, showFavorites, favoriteIds, searchQuery) {
-                            state.channels.filter { channel ->
+                        val channels = remember(visibleChannels, selectedCategoryId, showFavorites, favoriteIds, searchQuery) {
+                            visibleChannels.filter { channel ->
                                 (!showFavorites || channel.id in favoriteIds) &&
                                     (showFavorites || selectedCategoryId == null || channel.categoryId == selectedCategoryId) &&
                                     (searchQuery.isBlank() || channel.name.contains(searchQuery.trim(), ignoreCase = true))
@@ -231,7 +264,7 @@ internal fun IptvScreen(
                         Column(Modifier.weight(1f).fillMaxHeight()) {
                             OutlinedTextField(value = searchQuery, onValueChange = { searchQuery = it }, label = { Text("Buscar canal") }, singleLine = true, modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp))
                             Text(
-                                if (showFavorites) "Mis favoritos" else selectedCategoryId?.let { id -> state.categories.firstOrNull { it.id == id }?.name } ?: "Todos los canales",
+                                if (showFavorites) "Mis favoritos" else selectedCategoryId?.let { id -> visibleCategories.firstOrNull { it.id == id }?.name } ?: "Todos los canales",
                                 color = Color.White,
                                 fontSize = 19.sp,
                                 fontWeight = FontWeight.SemiBold,
@@ -497,7 +530,42 @@ class IptvViewModel @Inject constructor(
         _state.update { it.copy(favoriteIds = next) }
     }
 
-    init { if (repository.isConfigured) refresh() }
+    init {
+        if (repository.isConfigured) refresh()
+        if (repository.hasSecondaryPlaylist) refreshSecondary()
+    }
+
+    fun importSecondaryPlaylist(content: String) {
+        viewModelScope.launch {
+            _state.update { it.copy(loading = true, error = null) }
+            runCatching {
+                repository.saveSecondaryPlaylist(content)
+                repository.getSecondaryCategories() to repository.getSecondaryChannels()
+            }.onSuccess { (categories, channels) ->
+                _state.update { it.copy(loading = false, secondaryCategories = categories, secondaryChannels = channels) }
+            }.onFailure { error ->
+                _state.update { it.copy(loading = false, error = error.message ?: "No se pudo importar la lista Amigo Kikito.") }
+            }
+        }
+    }
+
+    fun refreshSecondary() {
+        if (!repository.hasSecondaryPlaylist) return
+        viewModelScope.launch {
+            _state.update { it.copy(loading = true, error = null) }
+            runCatching { repository.getSecondaryCategories() to repository.getSecondaryChannels() }
+                .onSuccess { (categories, channels) ->
+                    _state.update { it.copy(loading = false, secondaryCategories = categories, secondaryChannels = channels) }
+                }
+                .onFailure { error ->
+                    _state.update { it.copy(loading = false, error = error.message ?: "No se pudo cargar la lista Amigo Kikito.") }
+                }
+        }
+    }
+
+    fun reportImportError(message: String) {
+        _state.update { it.copy(error = message) }
+    }
 
     fun connect(server: String, username: String, password: String) {
         viewModelScope.launch {
