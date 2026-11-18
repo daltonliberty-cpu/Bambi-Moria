@@ -13,7 +13,7 @@ interface IptvRepository {
     /** Gestiona listas M3U remotas adicionales sin sustituir Xtream Codes ni otras listas. */
     suspend fun addPlaylistSource(name: String, url: String)
     suspend fun removePlaylistSource(id: String)
-    suspend fun getPlaylistSources(): List<IptvPlaylistSource>
+    fun getPlaylistSources(): List<IptvPlaylistSource>
     suspend fun clearCredentials()
     /** Lista M3U adicional, independiente de la cuenta o lista IPTV principal. */
     suspend fun saveSecondaryPlaylist(content: String)
