@@ -273,7 +273,7 @@ private fun TraktClientIdCard(clientId: String, onSave: (String) -> Unit) {
     val keyboard = LocalSoftwareKeyboardController.current
     val fieldRequester = remember { FocusRequester() }
     var fieldFocused by remember { mutableStateOf(false) }
-    FocusCard {
+    FocusCard(onClick = { fieldRequester.requestFocus() }) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("Trakt", style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold), color = Color.White)
             Text(
