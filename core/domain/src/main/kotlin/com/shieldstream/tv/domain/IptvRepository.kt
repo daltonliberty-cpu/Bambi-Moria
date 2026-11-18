@@ -12,6 +12,9 @@ interface IptvRepository {
     suspend fun clearCredentials()
     /** Lista M3U adicional, independiente de la cuenta o lista IPTV principal. */
     suspend fun saveSecondaryPlaylist(content: String)
+    /** Enlace remoto de la lista secundaria, independiente de la lista principal. */
+    suspend fun saveSecondaryPlaylistUrl(url: String)
+    suspend fun refreshSecondaryPlaylist()
     suspend fun clearSecondaryPlaylist()
     suspend fun getSecondaryCategories(): List<IptvCategory>
     suspend fun getSecondaryChannels(): List<IptvChannel>
