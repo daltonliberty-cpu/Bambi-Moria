@@ -81,6 +81,13 @@ class SettingsViewModel @Inject constructor(
     val hiddenWatchPlatforms: StateFlow<Set<Int>> = settings.hiddenWatchPlatforms
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptySet())
 
+    val traktClientId: StateFlow<String> = settings.traktClientId
+        .stateIn(viewModelScope, SharingStarted.Eagerly, "")
+
+    fun setTraktClientId(clientId: String) {
+        viewModelScope.launch { settings.setTraktClientId(clientId) }
+    }
+
     /** IPTV permanece oculta salvo que el usuario la active expresamente. */
     val showIptv: StateFlow<Boolean> = settings.showIptv
         .stateIn(viewModelScope, SharingStarted.Eagerly, false)
