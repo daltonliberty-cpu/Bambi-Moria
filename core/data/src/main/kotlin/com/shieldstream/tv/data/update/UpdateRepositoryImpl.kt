@@ -288,17 +288,26 @@ class UpdateRepositoryImpl @Inject constructor(
         private const val AUTO_CHECK_INTERVAL_MS = 6 * 3_600_000L
         const val APK_NAME = "D+-IPTV-release.apk"
 
-        /** "1.0.10" > "1.0.9"; ignora sufijos ("-pruebas"). */
+        /** Compara versiones visibles y revisiones internas: 73-m2 > 73-m1 > 73. */
         fun isNewer(candidate: String, current: String): Boolean {
-            fun parts(v: String) = v.substringBefore('-').split('.').map { it.toIntOrNull() ?: 0 }
-            val a = parts(candidate)
-            val b = parts(current)
-            for (i in 0 until maxOf(a.size, b.size)) {
-                val x = a.getOrElse(i) { 0 }
-                val y = b.getOrElse(i) { 0 }
-                if (x != y) return x > y
+            fun parsed(value: String): Pair<List<Int>, Int> {
+                val base = value.substringBefore("-m").substringBefore('-')
+                val modification = Regex("-m(\\d+)")
+                    .find(value)
+                    ?.groupValues
+                    ?.getOrNull(1)
+                    ?.toIntOrNull() ?: 0
+                return base.split('.').map { it.toIntOrNull() ?: 0 } to modification
             }
-            return false
+
+            val (candidateBase, candidateModification) = parsed(candidate)
+            val (currentBase, currentModification) = parsed(current)
+            for (i in 0 until maxOf(candidateBase.size, currentBase.size)) {
+                val a = candidateBase.getOrElse(i) { 0 }
+                val b = currentBase.getOrElse(i) { 0 }
+                if (a != b) return a > b
+            }
+            return candidateModification > currentModification
         }
     }
 }
