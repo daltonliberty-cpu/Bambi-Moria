@@ -116,7 +116,11 @@ class CatalogRepositoryImpl @Inject constructor(
 
     override suspend fun getHome(filter: HomeFilter): List<CatalogRow> =
         if (kids) cachedHome("home_kids_${filter.name}") { loadHome(kidsRowsFor(filter)) }
-        else cachedHome("home_${filter.name}_trakt_${traktClient.isConfigured}") { loadHome(rowsFor(filter)) }
+        else cachedHome("home_${filter.name}_trakt_${traktClient.isConfigured}") { loadHome(rowsFor(filter, includeTrakt = true)) }
+
+    override suspend fun getTmdbHome(filter: HomeFilter): List<CatalogRow> =
+        if (kids) cachedHome("tmdb_kids_${filter.name}") { loadHome(kidsRowsFor(filter)) }
+        else cachedHome("tmdb_${filter.name}") { loadHome(rowsFor(filter, includeTrakt = false)) }
 
     private suspend fun loadHome(specs: List<RowSpec>): List<CatalogRow> = coroutineScope {
         if (key.isBlank()) throw IllegalStateException(MISSING_TMDB_KEY)
@@ -135,15 +139,15 @@ class CatalogRepositoryImpl @Inject constructor(
             .filter { it.items.isNotEmpty() }
     }
 
-    private fun rowsFor(filter: HomeFilter): List<RowSpec> = when (filter) {
+    private fun rowsFor(filter: HomeFilter, includeTrakt: Boolean): List<RowSpec> = when (filter) {
         HomeFilter.ALL -> listOf(
             RowSpec("trending", tr("Tendencias hoy", "Trending today")) { tmdb.trendingAll(key).results.mapNotNull { it.toCatalogItemOrNull() } },
-            RowSpec("top10_movies", tr("Top 10 películas hoy", "Top 10 movies today"), RowStyle.TOP10) { tmdb.trendingMovies(key).results.map { it.toCatalogItem() } },
+            RowSpec("top10_movies", if (includeTrakt) "Top 10 Trakt · Películas" else tr("Top 10 películas hoy", "Top 10 movies today"), RowStyle.TOP10) { if (includeTrakt) traktTop(MediaType.MOVIE) else tmdb.trendingMovies(key).results.map { it.toCatalogItem() } },
             RowSpec("popular_movies", tr("Películas populares", "Popular movies")) { tmdb.popularMovies(key).results.map { it.toCatalogItem() } },
-            RowSpec("trakt_top10_movies", "Top 10 Trakt · Películas", RowStyle.TOP10) { traktTop(MediaType.MOVIE) },
+
             RowSpec("popular_tv", tr("Series populares", "Popular TV shows")) { tmdb.popularTv(key).results.map { it.toCatalogItem() } },
-            RowSpec("top10_tv", tr("Top 10 series hoy", "Top 10 TV shows today"), RowStyle.TOP10) { tmdb.trendingTv(key).results.map { it.toCatalogItem() } },
-            RowSpec("trakt_top10_tv", "Top 10 Trakt · Series", RowStyle.TOP10) { traktTop(MediaType.TV) },
+            RowSpec("top10_tv", if (includeTrakt) "Top 10 Trakt · Series" else tr("Top 10 series hoy", "Top 10 TV shows today"), RowStyle.TOP10) { if (includeTrakt) traktTop(MediaType.TV) else tmdb.trendingTv(key).results.map { it.toCatalogItem() } },
+
             RowSpec("now_playing", tr("Estrenos en cines", "Now in theaters")) { tmdb.nowPlayingMovies(key).results.map { it.toCatalogItem() } },
             RowSpec("action", tr("Acción", "Action")) { tmdb.discoverMovies(key, "28").results.map { it.toCatalogItem() } },
             RowSpec("scifi", tr("Ciencia ficción", "Sci-fi")) { tmdb.discoverMovies(key, "878").results.map { it.toCatalogItem() } },
@@ -152,8 +156,8 @@ class CatalogRepositoryImpl @Inject constructor(
             RowSpec("top_tv", tr("Series aclamadas", "Acclaimed TV shows")) { tmdb.topRatedTv(key).results.map { it.toCatalogItem() } },
         )
         HomeFilter.MOVIES -> listOf(
-            RowSpec("m_top10", tr("Top 10 películas hoy", "Top 10 movies today"), RowStyle.TOP10) { tmdb.trendingMovies(key).results.map { it.toCatalogItem() } },
-            RowSpec("m_trakt_top10", "Top 10 Trakt", RowStyle.TOP10) { traktTop(MediaType.MOVIE) },
+            RowSpec("m_top10", if (includeTrakt) "Top 10 Trakt" else tr("Top 10 películas hoy", "Top 10 movies today"), RowStyle.TOP10) { if (includeTrakt) traktTop(MediaType.MOVIE) else tmdb.trendingMovies(key).results.map { it.toCatalogItem() } },
+
             RowSpec("m_popular", tr("Populares", "Popular")) { tmdb.popularMovies(key).results.map { it.toCatalogItem() } },
             RowSpec("m_now", tr("Estrenos en cines", "Now in theaters")) { tmdb.nowPlayingMovies(key).results.map { it.toCatalogItem() } },
             RowSpec("m_action", tr("Acción", "Action")) { tmdb.discoverMovies(key, "28").results.map { it.toCatalogItem() } },
@@ -165,8 +169,8 @@ class CatalogRepositoryImpl @Inject constructor(
             RowSpec("m_top", tr("Aclamadas por la crítica", "Critically acclaimed")) { tmdb.topRatedMovies(key).results.map { it.toCatalogItem() } },
         )
         HomeFilter.TV -> listOf(
-            RowSpec("t_top10", tr("Top 10 series hoy", "Top 10 TV shows today"), RowStyle.TOP10) { tmdb.trendingTv(key).results.map { it.toCatalogItem() } },
-            RowSpec("t_trakt_top10", "Top 10 Trakt", RowStyle.TOP10) { traktTop(MediaType.TV) },
+            RowSpec("t_top10", if (includeTrakt) "Top 10 Trakt" else tr("Top 10 series hoy", "Top 10 TV shows today"), RowStyle.TOP10) { if (includeTrakt) traktTop(MediaType.TV) else tmdb.trendingTv(key).results.map { it.toCatalogItem() } },
+
             RowSpec("t_popular", tr("Populares", "Popular")) { tmdb.popularTv(key).results.map { it.toCatalogItem() } },
             RowSpec("t_drama", "Dramas") { tmdb.discoverTv(key, "18").results.map { it.toCatalogItem() } },
             RowSpec("t_crime", tr("Crimen", "Crime")) { tmdb.discoverTv(key, "80").results.map { it.toCatalogItem() } },

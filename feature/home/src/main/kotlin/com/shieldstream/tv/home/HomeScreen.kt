@@ -107,9 +107,10 @@ fun HomeScreen(
     focusTopBar: () -> Unit,
     preferTopBarFocus: Boolean,
     onTopBarFocusConsumed: () -> Unit,
-    viewModel: HomeViewModel = hiltViewModel(key = "home_${filter.name}"),
+    tmdbOnly: Boolean = false,
+    viewModel: HomeViewModel = hiltViewModel(key = "${if (tmdbOnly) "tmdb" else "home"}_${filter.name}"),
 ) {
-    LaunchedEffect(filter) { viewModel.load(filter) }
+    LaunchedEffect(filter, tmdbOnly) { viewModel.load(filter, tmdbOnly = tmdbOnly) }
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val hiddenPlatforms by viewModel.hiddenWatchPlatforms.collectAsStateWithLifecycle()
     val platforms by viewModel.watchPlatforms.collectAsStateWithLifecycle()

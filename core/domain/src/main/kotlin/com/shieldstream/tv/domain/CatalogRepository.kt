@@ -17,6 +17,9 @@ interface CatalogRepository {
     /** Filas de la pantalla principal para el filtro dado. */
     suspend fun getHome(filter: HomeFilter): List<CatalogRow>
 
+    /** Filas exclusivamente de TMDB para la pestaña independiente TMDB. */
+    suspend fun getTmdbHome(filter: HomeFilter): List<CatalogRow>
+
     /**
      * Portada grande del Inicio: hasta 5 destacados ("Recién llegada", "La más popular"…). Se eligen el
      * primer día que se abre la app en la semana y se mantienen toda la semana.

@@ -85,6 +85,7 @@ class HomeViewModel @Inject constructor(
     }.stateIn(viewModelScope, SharingStarted.Eagerly, HomeUiState.Loading)
 
     private var loadedFilter: HomeFilter? = null
+    private var loadedTmdbOnly: Boolean = false
 
     init {
         viewModelScope.launch {
@@ -197,22 +198,23 @@ class HomeViewModel @Inject constructor(
     }
 
     /** Idempotente: al volver del detalle no se recarga el catálogo. */
-    fun load(filter: HomeFilter, force: Boolean = false) {
+    fun load(filter: HomeFilter, tmdbOnly: Boolean = false, force: Boolean = false) {
         filterFlow.value = filter
-        if (!force && loadedFilter == filter && _uiState.value is HomeUiState.Content) return
+        if (!force && loadedFilter == filter && loadedTmdbOnly == tmdbOnly && _uiState.value is HomeUiState.Content) return
         loadedFilter = filter
+        loadedTmdbOnly = tmdbOnly
         viewModelScope.launch {
             _uiState.value = HomeUiState.Loading
             // Portada semanal en paralelo; si falla, el Inicio sale igual (sin portada).
             val featured = async { runCatching { catalogRepository.getFeatured(filter) }.getOrDefault(emptyList()) }
-            runCatching { catalogRepository.getHome(filter) }
+            runCatching { if (tmdbOnly) catalogRepository.getTmdbHome(filter) else catalogRepository.getHome(filter) }
                 .onSuccess { rows ->
                     _uiState.value = if (rows.isEmpty()) {
                         HomeUiState.Error(tr("No se pudo cargar el catálogo. Revisa la conexión.", "Couldn't load the catalog. Check your connection."))
                     } else {
                         HomeUiState.Content(rows, featured.await())
                     }
-                    if (filter == HomeFilter.ALL) prefetchOtherTabs()
+                    if (!tmdbOnly && filter == HomeFilter.ALL) prefetchOtherTabs()
                 }
                 .onFailure { e ->
                     _uiState.value = HomeUiState.Error(e.message ?: tr("Error cargando el catálogo", "Error loading the catalog"))

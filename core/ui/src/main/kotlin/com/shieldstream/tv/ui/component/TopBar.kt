@@ -41,6 +41,7 @@ import androidx.compose.ui.unit.sp
 enum class TopTab(val label: String) {
     SEARCH(tr("Buscar", "Search")),
     HOME(tr("Inicio", "Home")),
+    TMDB("TMDB"),
     TV(tr("Series", "TV Shows")),
     MOVIES(tr("Películas", "Movies")),
     IPTV("IPTV"),

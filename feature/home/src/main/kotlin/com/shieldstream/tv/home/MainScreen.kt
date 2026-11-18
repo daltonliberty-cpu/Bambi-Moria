@@ -121,6 +121,7 @@ fun MainScreen(
                     focusTopBar = focusTopBar,
                     preferTopBarFocus = focusMenuAfterSwitch,
                     onTopBarFocusConsumed = { focusMenuAfterSwitch = false },
+                    tmdbOnly = tab == TopTab.TMDB,
                 )
             }
         }
