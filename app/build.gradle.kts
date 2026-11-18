@@ -36,7 +36,7 @@ android {
         minSdk = 21
         targetSdk = 35
         // Al publicar una versión nueva: subir versionCode (+1) y versionName (1.0.1, 1.1.0…).
-        versionCode = 75
+        versionCode = 76
         versionName = "73"
         manifestPlaceholders["appLabel"] = "@string/app_name"
 
