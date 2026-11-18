@@ -226,10 +226,8 @@ internal fun IptvScreen(
                 if (showAmigoKikito && state.secondaryChannels.isEmpty() && !state.loading) {
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(state.error ?: "Conecta la lista Amigo Kikito para cargar sus grupos y canales.", color = Color.White, fontSize = 18.sp)
+                            Text(state.error ?: "Importa el archivo M3U de Amigo Kikito para cargar sus grupos y canales.", color = Color.White, fontSize = 18.sp)
                             Spacer(Modifier.height(14.dp))
-                            IptvAction("Conectar lista Amigo Kikito", onClick = { viewModel.connectSecondaryPlaylist(AMIGO_KIKITO_PLAYLIST_URL) })
-                            Spacer(Modifier.height(8.dp))
                             IptvAction("Seleccionar archivo M3U", onClick = { importPlaylistLauncher.launch(arrayOf("application/x-mpegURL", "audio/x-mpegurl", "text/plain", "*/*")) })
                         }
                     }
@@ -325,7 +323,6 @@ internal fun IptvScreen(
 private enum class IptvSetupMode { TAKY_SERVER, XTREAM, PLAYLIST }
 
 private const val TAKY_SERVER_URL = "http://taky1.duckdns.org"
-private const val AMIGO_KIKITO_PLAYLIST_URL = "https://www.dropbox.com/scl/fi/t2odcb0hf9qmgcd2pgfx3/canales_tv-1.m3u?rlkey=dictlud4c8rl77wv5dqtuqps5&st=9lbz7oar&dl=1"
 
 @Composable
 private fun IptvSetup(
@@ -559,30 +556,13 @@ class IptvViewModel @Inject constructor(
         if (!repository.hasSecondaryPlaylist) return
         viewModelScope.launch {
             _state.update { it.copy(loading = true, error = null) }
-            runCatching {
-                repository.refreshSecondaryPlaylist()
-                repository.getSecondaryCategories() to repository.getSecondaryChannels()
-            }
+            runCatching { repository.getSecondaryCategories() to repository.getSecondaryChannels() }
                 .onSuccess { (categories, channels) ->
                     _state.update { it.copy(loading = false, secondaryCategories = categories, secondaryChannels = channels) }
                 }
                 .onFailure { error ->
                     _state.update { it.copy(loading = false, error = error.message ?: "No se pudo cargar la lista Amigo Kikito.") }
                 }
-        }
-    }
-
-    fun connectSecondaryPlaylist(url: String) {
-        viewModelScope.launch {
-            _state.update { it.copy(loading = true, error = null) }
-            runCatching {
-                repository.saveSecondaryPlaylistUrl(url)
-                repository.getSecondaryCategories() to repository.getSecondaryChannels()
-            }.onSuccess { (categories, channels) ->
-                _state.update { it.copy(loading = false, secondaryCategories = categories, secondaryChannels = channels, error = null) }
-            }.onFailure { error ->
-                _state.update { it.copy(loading = false, error = error.message ?: "No se pudo conectar la lista Amigo Kikito.") }
-            }
         }
     }
 
