@@ -68,6 +68,7 @@ import coil.compose.AsyncImage
 import com.shieldstream.tv.domain.IptvRepository
 import com.shieldstream.tv.model.IptvCategory
 import com.shieldstream.tv.model.IptvChannel
+import com.shieldstream.tv.model.IptvPlaylistSource
 import com.shieldstream.tv.ui.component.tvClickable
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -91,6 +92,7 @@ data class IptvUiState(
     val favoriteIds: Set<String> = emptySet(),
     val secondaryCategories: List<IptvCategory> = emptyList(),
     val secondaryChannels: List<IptvChannel> = emptyList(),
+    val playlistSources: List<IptvPlaylistSource> = emptyList(),
 )
 
 @Composable
@@ -101,6 +103,9 @@ internal fun IptvScreen(
     val state by viewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
     var showAmigoKikito by remember { mutableStateOf(false) }
+    var showPlaylistManager by remember { mutableStateOf(false) }
+    var newPlaylistName by remember { mutableStateOf("") }
+    var newPlaylistUrl by remember { mutableStateOf("") }
     val importPlaylistLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
             runCatching {
@@ -203,14 +208,16 @@ internal fun IptvScreen(
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                     Column(Modifier.weight(1f)) {
                         Text("TV en directo", color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold)
-                        Text("${if (showAmigoKikito) "Lista: Amigo Kikito" else "Lista principal"} · Reproductor: ${selectedPlayerLabel ?: "sin elegir"}", color = IptvDim, fontSize = 15.sp)
+                        Text("${if (showAmigoKikito) "Lista secundaria" else "Todas las listas"} · Reproductor: ${selectedPlayerLabel ?: "sin elegir"}", color = IptvDim, fontSize = 15.sp)
                     }
-                    IptvAction(if (showAmigoKikito) "Lista principal" else "Amigo Kikito", onClick = {
+                    IptvAction(if (showAmigoKikito) "Todas las listas" else "Lista secundaria", onClick = {
                         showAmigoKikito = !showAmigoKikito
                         showFavorites = false
                         selectedCategoryId = null
                         if (showAmigoKikito && state.secondaryChannels.isEmpty() && state.error == null) viewModel.refreshSecondary()
                     })
+                    Spacer(Modifier.width(10.dp))
+                    IptvAction("Gestionar listas", onClick = { showPlaylistManager = true })
                     Spacer(Modifier.width(10.dp))
                     IptvAction("Importar M3U", onClick = { importPlaylistLauncher.launch(arrayOf("application/x-mpegURL", "audio/x-mpegurl", "text/plain", "*/*")) })
                     Spacer(Modifier.width(10.dp))
@@ -226,7 +233,7 @@ internal fun IptvScreen(
                 if (showAmigoKikito && state.secondaryChannels.isEmpty() && !state.loading) {
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(state.error ?: "Importa el archivo M3U de Amigo Kikito para cargar sus grupos y canales.", color = Color.White, fontSize = 18.sp)
+                            Text(state.error ?: "Importa un archivo M3U para cargar sus grupos y canales.", color = Color.White, fontSize = 18.sp)
                             Spacer(Modifier.height(14.dp))
                             IptvAction("Seleccionar archivo M3U", onClick = { importPlaylistLauncher.launch(arrayOf("application/x-mpegURL", "audio/x-mpegurl", "text/plain", "*/*")) })
                         }
@@ -288,6 +295,61 @@ internal fun IptvScreen(
                     }
                 }
             }
+            if (showPlaylistManager) {
+                AlertDialog(
+                    onDismissRequest = { showPlaylistManager = false },
+                    title = { Text("Gestionar listas IPTV") },
+                    text = {
+                        Column(
+                            Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState()),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Text("Xtream Codes se mantiene conectado. Desde aquí puedes añadir varias listas M3U, incluidas listas compartidas de Dropbox.", fontSize = 14.sp)
+                            if (state.playlistSources.isEmpty()) {
+                                Text("Todavía no has añadido listas M3U remotas.", fontSize = 13.sp)
+                            }
+                            state.playlistSources.forEach { source ->
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Column(Modifier.weight(1f)) {
+                                        Text(source.name, fontWeight = FontWeight.SemiBold)
+                                        Text(source.url, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    }
+                                    TextButton(onClick = { viewModel.removePlaylistSource(source.id) }) { Text("Quitar") }
+                                }
+                            }
+                            OutlinedTextField(
+                                value = newPlaylistName,
+                                onValueChange = { newPlaylistName = it },
+                                label = { Text("Nombre de la lista") },
+                                singleLine = true,
+                            )
+                            OutlinedTextField(
+                                value = newPlaylistUrl,
+                                onValueChange = { newPlaylistUrl = it },
+                                label = { Text("Enlace M3U o Dropbox") },
+                                singleLine = true,
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+                            )
+                            Text("Se comprobará el enlace antes de guardarlo. Cada lista se podrá quitar sin afectar a las demás.", fontSize = 12.sp)
+                            if (state.error != null) Text(state.error.orEmpty(), color = Color(0xFFFF7777), fontSize = 12.sp)
+                        }
+                    },
+                    confirmButton = {
+                        TextButton(
+                            enabled = !state.loading && newPlaylistName.isNotBlank() && newPlaylistUrl.isNotBlank(),
+                            onClick = {
+                                viewModel.addPlaylistSource(newPlaylistName, newPlaylistUrl)
+                                newPlaylistName = ""
+                                newPlaylistUrl = ""
+                            },
+                        ) { Text(if (state.loading) "Cargando…" else "Añadir lista") }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = { showPlaylistManager = false }) { Text("Cerrar") }
+                    },
+                )
+            }
+
             if (playerError != null) {
                 Text(playerError.orEmpty(), color = Color(0xFFFF7777), fontSize = 13.sp,
                     modifier = Modifier.align(Alignment.BottomStart).padding(8.dp))
@@ -547,7 +609,7 @@ class IptvViewModel @Inject constructor(
             }.onSuccess { (categories, channels) ->
                 _state.update { it.copy(loading = false, secondaryCategories = categories, secondaryChannels = channels) }
             }.onFailure { error ->
-                _state.update { it.copy(loading = false, error = error.message ?: "No se pudo importar la lista Amigo Kikito.") }
+                _state.update { it.copy(loading = false, error = error.message ?: "No se pudo importar la lista secundaria.") }
             }
         }
     }
@@ -561,7 +623,7 @@ class IptvViewModel @Inject constructor(
                     _state.update { it.copy(loading = false, secondaryCategories = categories, secondaryChannels = channels) }
                 }
                 .onFailure { error ->
-                    _state.update { it.copy(loading = false, error = error.message ?: "No se pudo cargar la lista Amigo Kikito.") }
+                    _state.update { it.copy(loading = false, error = error.message ?: "No se pudo cargar la lista secundaria.") }
                 }
         }
     }
@@ -569,6 +631,35 @@ class IptvViewModel @Inject constructor(
     fun reportImportError(message: String) {
         _state.update { it.copy(error = message) }
     }
+
+    fun addPlaylistSource(name: String, url: String) {
+        viewModelScope.launch {
+            _state.update { it.copy(loading = true, error = null) }
+            runCatching {
+                repository.addPlaylistSource(name, url)
+                Triple(repository.getLiveCategories(), repository.getLiveChannels(), repository.getPlaylistSources())
+            }.onSuccess { (categories, channels, sources) ->
+                _state.update { it.copy(configured = true, loading = false, categories = categories, channels = channels, playlistSources = sources, error = null) }
+            }.onFailure { error ->
+                _state.update { it.copy(loading = false, error = error.message ?: "No se pudo añadir la lista.") }
+            }
+        }
+    }
+
+    fun removePlaylistSource(id: String) {
+        viewModelScope.launch {
+            _state.update { it.copy(loading = true, error = null) }
+            runCatching {
+                repository.removePlaylistSource(id)
+                Triple(repository.getLiveCategories(), repository.getLiveChannels(), repository.getPlaylistSources())
+            }.onSuccess { (categories, channels, sources) ->
+                _state.update { it.copy(loading = false, categories = categories, channels = channels, playlistSources = sources, error = null) }
+            }.onFailure { error ->
+                _state.update { it.copy(loading = false, error = error.message ?: "No se pudo quitar la lista.") }
+            }
+        }
+    }
+
 
     fun connect(server: String, username: String, password: String) {
         viewModelScope.launch {
@@ -602,8 +693,8 @@ class IptvViewModel @Inject constructor(
         if (!repository.isConfigured) return
         viewModelScope.launch {
             _state.update { it.copy(loading = true, error = null) }
-            runCatching { repository.getLiveCategories() to repository.getLiveChannels() }
-                .onSuccess { (categories, channels) -> _state.update { it.copy(configured = true, loading = false, error = null, categories = categories, channels = channels, favoriteIds = favorites.value) } }
+            runCatching { Triple(repository.getLiveCategories(), repository.getLiveChannels(), repository.getPlaylistSources()) }
+                .onSuccess { (categories, channels, sources) -> _state.update { it.copy(configured = true, loading = false, error = null, categories = categories, channels = channels, playlistSources = sources, favoriteIds = favorites.value) } }
                 .onFailure { error -> _state.update { it.copy(loading = false, error = error.message ?: "No se pudieron cargar los canales.") } }
         }
     }
