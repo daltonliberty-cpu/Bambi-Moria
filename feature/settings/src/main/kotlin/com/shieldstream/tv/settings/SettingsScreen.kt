@@ -101,6 +101,7 @@ fun SettingsScreen(
     }
     val providers by viewModel.providers.collectAsStateWithLifecycle()
     val showIptv by viewModel.showIptv.collectAsStateWithLifecycle()
+    val traktClientId by viewModel.traktClientId.collectAsStateWithLifecycle()
     Box(
         Modifier
             .fillMaxSize()
@@ -123,6 +124,8 @@ fun SettingsScreen(
                     onToggleProvider = viewModel::toggleProvider,
                     showIptv = showIptv,
                     onShowIptv = viewModel::setShowIptv,
+                    traktClientId = traktClientId,
+                    onSaveTraktClientId = viewModel::setTraktClientId,
                     moriaStatus = moriaStatus,
                     onImportMoria = { moriaPicker.launch(arrayOf("*/*")) },
                 )
@@ -152,6 +155,8 @@ private fun SettingsList(
     onToggleProvider: (SourceProvider) -> Unit,
     showIptv: Boolean,
     onShowIptv: (Boolean) -> Unit,
+    traktClientId: String,
+    onSaveTraktClientId: (String) -> Unit,
     moriaStatus: com.shieldstream.tv.domain.MoriaDatabaseStatus,
     onImportMoria: () -> Unit,
 ) {
@@ -236,6 +241,8 @@ private fun SettingsList(
             }
             item { SectionTitle("Catálogo Moria") }
             item { MoriaDatabaseCard(status = moriaStatus, onImport = onImportMoria) }
+            item { SectionTitle(tr("Integraciones", "Integrations")) }
+            item { TraktClientIdCard(clientId = traktClientId, onSave = onSaveTraktClientId) }
             item { SectionTitle(tr("IPTV experimental", "Experimental IPTV")) }
             item { IptvVisibilityCard(enabled = showIptv, onChange = onShowIptv) }
             item { SectionTitle(tr("Buscadores de fuentes", "Source finders")) }
@@ -261,6 +268,58 @@ private fun SettingsList(
 }
 
 @Composable
+@Composable
+private fun TraktClientIdCard(clientId: String, onSave: (String) -> Unit) {
+    var draft by rememberSaveable(clientId) { mutableStateOf(clientId) }
+    FocusCard {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text("Trakt", style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold), color = Color.White)
+            Text(
+                tr("Introduce el Client ID de tu aplicación Trakt. Después podrás enlazar tu cuenta desde el perfil.",
+                   "Enter your Trakt app Client ID. Then you can link your account from the profile."),
+                style = MaterialTheme.typography.bodyMedium,
+                color = Muted,
+            )
+            BasicTextField(
+                value = draft,
+                onValueChange = { draft = it },
+                singleLine = true,
+                textStyle = TextStyle(color = Color.White, fontSize = 16.sp),
+                cursorBrush = SolidColor(Color.White),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(Color.Black.copy(alpha = 0.28f), RoundedCornerShape(8.dp))
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                decorationBox = { inner ->
+                    Box {
+                        if (draft.isBlank()) Text("Client ID de Trakt", color = Muted)
+                        inner()
+                    }
+                },
+            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    if (clientId.isBlank()) tr("Sin configurar", "Not configured") else tr("Client ID guardado", "Client ID saved"),
+                    color = if (clientId.isBlank()) Amber else Green,
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.weight(1f),
+                )
+                TvButton(
+                    text = tr("Guardar", "Save"),
+                    onClick = { onSave(draft.trim()) },
+                    enabled = draft.trim() != clientId,
+                )
+            }
+            Text(
+                tr("El Client ID no es tu contraseña. La cuenta se conecta después con el código oficial de Trakt.",
+                   "The Client ID is not your password. Your account is linked later using Trakt's official code."),
+                style = MaterialTheme.typography.bodySmall,
+                color = Muted,
+            )
+        }
+    }
+}
+
 private fun IptvVisibilityCard(enabled: Boolean, onChange: (Boolean) -> Unit) {
     FocusCard(onClick = { onChange(!enabled) }) {
         Row(verticalAlignment = Alignment.CenterVertically) {
