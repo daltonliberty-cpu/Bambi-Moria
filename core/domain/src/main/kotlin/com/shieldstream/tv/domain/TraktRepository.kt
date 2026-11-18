@@ -7,15 +7,22 @@ package com.shieldstream.tv.domain
  * Desde oct-2026 Trakt ya no da Client Secret a las apps nuevas (PKCE); el enlace con código de la tele funciona
  * solo con el Client ID. Si hay secreto (apps antiguas) se envía igualmente.
  */
-data class TraktCredentials(
-    val clientId: String,
-    val clientSecret: String = "",
-    /** Redirect URI registrada en la app de Trakt (traktRedirectUri). Solo se usa al renovar el token. */
-    val redirectUri: String = "urn:ietf:wg:oauth:2.0:oob",
+class TraktCredentials(
+    private val clientIdProvider: () -> String,
+    private val clientSecretProvider: () -> String = { "" },
+    private val redirectUriProvider: () -> String = { "urn:ietf:wg:oauth:2.0:oob" },
 ) {
+    constructor(
+        clientId: String,
+        clientSecret: String = "",
+        redirectUri: String = "urn:ietf:wg:oauth:2.0:oob",
+    ) : this({ clientId }, { clientSecret }, { redirectUri })
+
+    val clientId: String get() = clientIdProvider()
+    val clientSecret: String get() = clientSecretProvider()
+    val redirectUri: String get() = redirectUriProvider()
     val isConfigured: Boolean get() = clientId.isNotBlank()
 }
-
 /** Código para enlazar la cuenta: se escribe en [verificationUrl] desde el móvil. */
 data class TraktDeviceCode(
     val deviceCode: String,
