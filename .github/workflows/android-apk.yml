@@ -9,6 +9,7 @@ on:
       - "release/dplus72-2-peliculas-iptv"
       - "fix/iptv-reproductor-v72.2"
       - "release/dplus73-iptv"
+      - "fix/dplus73-iptv-mod-1"
   workflow_dispatch:
 
 permissions:
@@ -87,28 +88,29 @@ jobs:
           APK="app/build/outputs/apk/release/app-release.apk"
           test -s "$APK"
           mkdir -p release-apk
-          cp "$APK" "release-apk/D+-v73-IPTV-release.apk"
+          cp "$APK" "release-apk/D+-v73-m1-IPTV-release.apk"
           APK_SIGNER="$(find "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
           test -x "$APK_SIGNER"
-          "$APK_SIGNER" verify --verbose --print-certs "release-apk/D+-v73-IPTV-release.apk"
+          "$APK_SIGNER" verify --verbose --print-certs "release-apk/D+-v73-m1-IPTV-release.apk"
 
       - name: Upload release APK
         uses: actions/upload-artifact@v4
         with:
-          name: D+-v73-IPTV
-          path: release-apk/D+-v73-IPTV-release.apk
+          name: D+-v73-modificacion-1-IPTV
+          path: release-apk/D+-v73-m1-IPTV-release.apk
           if-no-files-found: error
           retention-days: 30
 
       - name: Publish GitHub Release
+        if: github.ref == 'refs/heads/release/dplus73-iptv'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v73-iptv
-          name: D+ v73 IPTV
+          tag_name: v73-m1-iptv
+          name: D+ v73 IPTV - Modificación 1
           body: |
-            D+ v73 IPTV.
+            D+ IPTV v73 - Modificación 1.
 
-            Incluye reproductor externo permanente para IPTV, favoritos de canales y buscador de canales.
-            Mantiene el contenido de películas y Moria.
-          files: release-apk/D+-v73-IPTV-release.apk
+            Se retira el servidor personal y quedan únicamente Xtream Codes y listas M3U/M3U8.
+            Se conservan reproductor externo para IPTV, favoritos y buscador. La versión visible sigue siendo 73.
+          files: release-apk/D+-v73-m1-IPTV-release.apk
           make_latest: true
