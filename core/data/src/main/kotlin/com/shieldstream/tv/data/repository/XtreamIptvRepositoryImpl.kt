@@ -97,9 +97,49 @@ class XtreamIptvRepositoryImpl @Inject constructor(
         secondaryPlaylistCache?.let { return@withContext it }
         val file = secondaryPlaylistFile()
         require(file.isFile) { "Todavía no has importado la lista Amigo Kikito." }
-        val channels = parsePlaylist(file.readText(), "https://localhost/".toHttpUrl())
+        val parsed = parsePlaylist(file.readText(), "https://localhost/".toHttpUrl())
+        val channels = expandNestedPlaylistLinks(parsed, mutableSetOf(), depth = 0)
         secondaryPlaylistCache = channels
         channels
+    }
+
+    private suspend fun expandNestedPlaylistLinks(
+        entries: List<IptvChannel>,
+        visited: MutableSet<String>,
+        depth: Int,
+    ): List<IptvChannel> {
+        val result = mutableListOf<IptvChannel>()
+        val nestedExtensions = setOf("m3u", "m3u8", "txt")
+        for (entry in entries) {
+            val url = entry.streamUrl.toHttpUrlOrNull()
+            val extension = url?.encodedPath?.substringAfterLast('.', "")?.lowercase()
+            if (extension == null || extension !in nestedExtensions) {
+                result += entry
+                continue
+            }
+            if (depth >= 2 || !visited.add(entry.streamUrl)) continue
+            runCatching {
+                val nested = withContext(Dispatchers.IO) {
+                    val request = Request.Builder()
+                        .url(entry.streamUrl)
+                        .header("Accept", "application/x-mpegURL, audio/x-mpegurl, text/plain, */*")
+                        .apply { entry.requestHeaders.forEach { (name, value) -> header(name, value) } }
+                        .build()
+                    playlistClient.newCall(request).execute().use { response ->
+                        if (!response.isSuccessful) error("HTTP " + response.code)
+                        parsePlaylist(response.body?.string().orEmpty(), response.request.url)
+                    }
+                }
+                expandNestedPlaylistLinks(nested, visited, depth + 1)
+            }.onSuccess { expanded ->
+                result += expanded.map { channel ->
+                    if (channel.categoryId.isNullOrBlank() || channel.categoryId == "Sin grupo") {
+                        channel.copy(categoryId = entry.categoryId ?: entry.name)
+                    } else channel
+                }
+            }
+        }
+        return result.distinctBy { it.id }
     }
 
     override suspend fun getLiveCategories(): List<IptvCategory> = withContext(Dispatchers.IO) {
@@ -173,7 +213,7 @@ class XtreamIptvRepositoryImpl @Inject constructor(
 
     private fun parsePlaylist(text: String, baseUrl: HttpUrl): List<IptvChannel> {
         val lines = text.removePrefix("\uFEFF").lineSequence().map(String::trim).filter(String::isNotEmpty).toList()
-        require(lines.any { it.equals("#EXTM3U", ignoreCase = true) }) {
+        require(lines.any { it.equals("#EXTM3U", ignoreCase = true) } || lines.any { it.startsWith("#EXTINF", ignoreCase = true) }) {
             "El enlace no devolvió una lista IPTV M3U válida. Prueba con el enlace de descarga o compartido."
         }
         val channels = mutableListOf<IptvChannel>()

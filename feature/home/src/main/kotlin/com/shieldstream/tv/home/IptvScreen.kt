@@ -574,7 +574,7 @@ class IptvViewModel @Inject constructor(
                 repository.saveCredentials(server, username, password)
                 repository.getLiveCategories() to repository.getLiveChannels()
             }.onSuccess { (categories, channels) ->
-                _state.value = IptvUiState(configured = true, categories = categories, channels = channels, favoriteIds = favorites.value)
+                _state.update { it.copy(configured = true, loading = false, error = null, categories = categories, channels = channels, favoriteIds = favorites.value) }
             }.onFailure { error ->
                 _state.update { it.copy(configured = repository.isConfigured, loading = false, error = error.message ?: "No se pudo conectar.") }
             }
@@ -588,7 +588,7 @@ class IptvViewModel @Inject constructor(
                 repository.savePlaylistUrl(url)
                 repository.getLiveCategories() to repository.getLiveChannels()
             }.onSuccess { (categories, channels) ->
-                _state.value = IptvUiState(configured = true, categories = categories, channels = channels, favoriteIds = favorites.value)
+                _state.update { it.copy(configured = true, loading = false, error = null, categories = categories, channels = channels, favoriteIds = favorites.value) }
             }.onFailure { error ->
                 _state.update { it.copy(configured = repository.isConfigured, loading = false, error = error.message ?: "No se pudo cargar la lista IPTV.") }
             }
@@ -600,7 +600,7 @@ class IptvViewModel @Inject constructor(
         viewModelScope.launch {
             _state.update { it.copy(loading = true, error = null) }
             runCatching { repository.getLiveCategories() to repository.getLiveChannels() }
-                .onSuccess { (categories, channels) -> _state.value = IptvUiState(configured = true, categories = categories, channels = channels, favoriteIds = favorites.value) }
+                .onSuccess { (categories, channels) -> _state.update { it.copy(configured = true, loading = false, error = null, categories = categories, channels = channels, favoriteIds = favorites.value) } }
                 .onFailure { error -> _state.update { it.copy(loading = false, error = error.message ?: "No se pudieron cargar los canales.") } }
         }
     }
@@ -608,7 +608,7 @@ class IptvViewModel @Inject constructor(
     fun disconnect() {
         viewModelScope.launch {
             repository.clearCredentials()
-            _state.value = IptvUiState(favoriteIds = favorites.value)
+            _state.update { it.copy(configured = false, loading = false, categories = emptyList(), channels = emptyList(), error = null, favoriteIds = favorites.value) }
         }
     }
 }
