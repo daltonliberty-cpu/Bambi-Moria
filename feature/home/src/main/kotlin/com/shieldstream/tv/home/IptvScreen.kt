@@ -31,6 +31,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -205,31 +206,29 @@ internal fun IptvScreen(
             )
         } else {
             Column(Modifier.fillMaxSize()) {
-                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                    Column(Modifier.weight(1f)) {
-                        Text("TV en directo", color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold)
-                        Text("${if (showAmigoKikito) "Lista secundaria" else "Todas las listas"} · Reproductor: ${selectedPlayerLabel ?: "sin elegir"}", color = IptvDim, fontSize = 15.sp)
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+                    Text("TV en directo", color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+                    Text("${if (showAmigoKikito) "Lista secundaria" else "Todas las listas"} · Reproductor: ${selectedPlayerLabel ?: "sin elegir"}", color = IptvDim, fontSize = 15.sp)
+                    Row(
+                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        IptvAction(if (showAmigoKikito) "Todas las listas" else "Lista secundaria", onClick = {
+                            showAmigoKikito = !showAmigoKikito
+                            showFavorites = false
+                            selectedCategoryId = null
+                            if (showAmigoKikito && state.secondaryChannels.isEmpty() && state.error == null) viewModel.refreshSecondary()
+                        })
+                        IptvAction("Gestionar listas", onClick = { showPlaylistManager = true })
+                        IptvAction("Importar M3U", onClick = { importPlaylistLauncher.launch(arrayOf("application/x-mpegURL", "audio/x-mpegurl", "text/plain", "*/*")) })
+                        IptvAction("Elegir reproductor", onClick = { pendingChannel = null; showPlayerPicker = true })
+                        IptvAction("Actualizar", onClick = { if (showAmigoKikito) viewModel.refreshSecondary() else viewModel.refresh() })
+                        IptvAction("Cambiar cuenta", onClick = { showSetup = true })
+                        IptvAction("Desconectar", onClick = viewModel::disconnect)
                     }
-                    IptvAction(if (showAmigoKikito) "Todas las listas" else "Lista secundaria", onClick = {
-                        showAmigoKikito = !showAmigoKikito
-                        showFavorites = false
-                        selectedCategoryId = null
-                        if (showAmigoKikito && state.secondaryChannels.isEmpty() && state.error == null) viewModel.refreshSecondary()
-                    })
-                    Spacer(Modifier.width(10.dp))
-                    IptvAction("Gestionar listas", onClick = { showPlaylistManager = true })
-                    Spacer(Modifier.width(10.dp))
-                    IptvAction("Importar M3U", onClick = { importPlaylistLauncher.launch(arrayOf("application/x-mpegURL", "audio/x-mpegurl", "text/plain", "*/*")) })
-                    Spacer(Modifier.width(10.dp))
-                    IptvAction("Elegir reproductor", onClick = { pendingChannel = null; showPlayerPicker = true })
-                    Spacer(Modifier.width(10.dp))
-                    IptvAction("Actualizar", onClick = { if (showAmigoKikito) viewModel.refreshSecondary() else viewModel.refresh() })
-                    Spacer(Modifier.width(10.dp))
-                    IptvAction("Cambiar cuenta", onClick = { showSetup = true })
-                    Spacer(Modifier.width(10.dp))
-                    IptvAction("Desconectar", onClick = viewModel::disconnect)
                 }
-                Spacer(Modifier.height(22.dp))
+                Spacer(Modifier.height(18.dp))
                 if (showAmigoKikito && state.secondaryChannels.isEmpty() && !state.loading) {
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
