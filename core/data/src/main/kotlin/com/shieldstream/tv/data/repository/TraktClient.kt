@@ -32,6 +32,8 @@ class TraktClient @Inject constructor(
     private val json: Json,
     private val credentials: TraktCredentials,
 ) {
+    val isConfigured: Boolean get() = credentials.isConfigured
+
     private val client = base.newBuilder()
         .addInterceptor { chain ->
             chain.proceed(
