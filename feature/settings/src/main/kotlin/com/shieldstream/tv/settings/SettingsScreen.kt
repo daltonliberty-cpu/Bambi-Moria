@@ -270,6 +270,9 @@ private fun SettingsList(
 @Composable
 private fun TraktClientIdCard(clientId: String, onSave: (String) -> Unit) {
     var draft by rememberSaveable(clientId) { mutableStateOf(clientId) }
+    val keyboard = LocalSoftwareKeyboardController.current
+    val fieldRequester = remember { FocusRequester() }
+    var fieldFocused by remember { mutableStateOf(false) }
     FocusCard {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("Trakt", style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold), color = Color.White)
@@ -283,11 +286,27 @@ private fun TraktClientIdCard(clientId: String, onSave: (String) -> Unit) {
                 value = draft,
                 onValueChange = { draft = it },
                 singleLine = true,
-                textStyle = TextStyle(color = Color.White, fontSize = 16.sp),
+                textStyle = TextStyle(color = Color.White, fontSize = 18.sp),
                 cursorBrush = SolidColor(Color.White),
+                keyboardOptions = KeyboardOptions(
+                    autoCorrectEnabled = false,
+                    keyboardType = KeyboardType.Ascii,
+                    imeAction = ImeAction.Done,
+                ),
+                keyboardActions = KeyboardActions(onDone = { keyboard?.hide() }),
                 modifier = Modifier
                     .fillMaxWidth()
+                    .focusRequester(fieldRequester)
+                    .onFocusChanged {
+                        fieldFocused = it.isFocused
+                        if (it.isFocused) keyboard?.show()
+                    }
                     .background(Color.Black.copy(alpha = 0.28f), RoundedCornerShape(8.dp))
+                    .border(
+                        width = if (fieldFocused) 2.dp else 1.dp,
+                        color = if (fieldFocused) Color.White else Color.White.copy(alpha = 0.2f),
+                        shape = RoundedCornerShape(8.dp),
+                    )
                     .padding(horizontal = 14.dp, vertical = 12.dp),
                 decorationBox = { inner ->
                     Box {
