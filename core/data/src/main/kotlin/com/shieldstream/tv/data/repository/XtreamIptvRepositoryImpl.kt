@@ -8,6 +8,7 @@ import com.shieldstream.tv.data.security.TokenStore
 import com.shieldstream.tv.domain.IptvRepository
 import com.shieldstream.tv.model.IptvCategory
 import com.shieldstream.tv.model.IptvChannel
+import com.shieldstream.tv.model.IptvPlaylistSource
 import com.shieldstream.tv.network.api.XtreamApi
 import dagger.Lazy
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -25,6 +26,8 @@ import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import javax.inject.Inject
 import javax.inject.Singleton
 import org.json.JSONObject
+import org.json.JSONArray
+import java.util.UUID
 
 @Singleton
 class XtreamIptvRepositoryImpl @Inject constructor(
@@ -37,11 +40,11 @@ class XtreamIptvRepositoryImpl @Inject constructor(
         get() = secondaryPlaylistFile().isFile
 
     override val isConfigured: Boolean
-        get() = !secrets.getSecret(KEY_PLAYLIST_URL).isNullOrBlank() || (
-            !secrets.getSecret(KEY_SERVER).isNullOrBlank() &&
+        get() = !secrets.getSecret(KEY_PLAYLIST_URL).isNullOrBlank() ||
+            (!secrets.getSecret(KEY_SERVER).isNullOrBlank() &&
                 !secrets.getSecret(KEY_USERNAME).isNullOrBlank() &&
-                !secrets.getSecret(KEY_PASSWORD).isNullOrBlank()
-        )
+                !secrets.getSecret(KEY_PASSWORD).isNullOrBlank()) ||
+            getPlaylistSources().isNotEmpty()
 
     override suspend fun saveCredentials(server: String, username: String, password: String) {
         val normalized = normalizeServer(server)
@@ -69,6 +72,46 @@ class XtreamIptvRepositoryImpl @Inject constructor(
         secrets.setSecret(KEY_PASSWORD, null)
         secrets.setSecret(KEY_PLAYLIST_URL, null)
         playlistCache = null
+    }
+
+    override suspend fun addPlaylistSource(name: String, url: String) {
+        val cleanName = name.trim()
+        require(cleanName.isNotBlank()) { "Escribe un nombre para la lista." }
+        val normalized = normalizePlaylistUrl(url)
+        val current = getPlaylistSources()
+        require(current.none { it.url.equals(normalized, ignoreCase = true) }) {
+            "Esa lista ya está añadida."
+        }
+        loadPlaylist(normalized)
+        val next = current + IptvPlaylistSource(UUID.randomUUID().toString(), cleanName, normalized)
+        val json = JSONArray()
+        next.forEach { source ->
+            json.put(JSONObject().put("id", source.id).put("name", source.name).put("url", source.url))
+        }
+        secrets.setSecret(KEY_EXTRA_PLAYLISTS, json.toString())
+    }
+
+    override suspend fun removePlaylistSource(id: String) {
+        val next = getPlaylistSources().filterNot { it.id == id }
+        val json = JSONArray()
+        next.forEach { source ->
+            json.put(JSONObject().put("id", source.id).put("name", source.name).put("url", source.url))
+        }
+        secrets.setSecret(KEY_EXTRA_PLAYLISTS, json.toString().takeIf { next.isNotEmpty() })
+    }
+
+    override suspend fun getPlaylistSources(): List<IptvPlaylistSource> {
+        val raw = secrets.getSecret(KEY_EXTRA_PLAYLISTS) ?: return emptyList()
+        return runCatching {
+            val json = JSONArray(raw)
+            (0 until json.length()).mapNotNull { index ->
+                val item = json.optJSONObject(index) ?: return@mapNotNull null
+                val id = item.optString("id").takeIf(String::isNotBlank) ?: return@mapNotNull null
+                val name = item.optString("name").takeIf(String::isNotBlank) ?: return@mapNotNull null
+                val url = item.optString("url").takeIf(String::isNotBlank) ?: return@mapNotNull null
+                IptvPlaylistSource(id, name, url)
+            }
+        }.getOrDefault(emptyList())
     }
 
     override suspend fun saveSecondaryPlaylist(content: String) = withContext(Dispatchers.IO) {
@@ -143,53 +186,82 @@ class XtreamIptvRepositoryImpl @Inject constructor(
     }
 
     override suspend fun getLiveCategories(): List<IptvCategory> = withContext(Dispatchers.IO) {
-        val playlist = secrets.getSecret(KEY_PLAYLIST_URL)?.takeIf(String::isNotBlank)
-        if (playlist != null) {
-            return@withContext loadPlaylist(playlist).mapNotNull { channel ->
-                channel.categoryId?.let { IptvCategory(it, it) }
-            }.distinctBy { it.id }
+        val categories = mutableListOf<IptvCategory>()
+        val hasXtream = !secrets.getSecret(KEY_SERVER).isNullOrBlank() &&
+            !secrets.getSecret(KEY_USERNAME).isNullOrBlank() &&
+            !secrets.getSecret(KEY_PASSWORD).isNullOrBlank()
+        if (hasXtream) {
+            val credentials = credentials()
+            api.get().liveCategories(credentials.apiUrl, credentials.username, credentials.password)
+                .mapNotNull { dto ->
+                    val id = dto.category_id.asScalar()?.takeIf(String::isNotBlank) ?: return@mapNotNull null
+                    val name = dto.category_name.trim().takeIf(String::isNotBlank) ?: return@mapNotNull null
+                    IptvCategory("xtream:$id", name)
+                }.let(categories::addAll)
         }
-        val credentials = credentials()
-        api.get().liveCategories(credentials.apiUrl, credentials.username, credentials.password)
-            .mapNotNull { dto ->
-                val id = dto.category_id.asScalar()?.takeIf(String::isNotBlank) ?: return@mapNotNull null
-                val name = dto.category_name.trim().takeIf(String::isNotBlank) ?: return@mapNotNull null
-                IptvCategory(id, name)
-            }
-            .distinctBy { it.id }
+        val playlistChannels = mutableListOf<IptvChannel>()
+        val primaryUrl = secrets.getSecret(KEY_PLAYLIST_URL)?.takeIf(String::isNotBlank)
+        if (primaryUrl != null) {
+            runCatching { loadPlaylist(primaryUrl) }.onSuccess { playlistChannels += it.map { channel ->
+                channel.copy(categoryId = "Lista principal · " + (channel.categoryId ?: "Sin grupo"))
+            } }
+        }
+        getPlaylistSources().forEach { source ->
+            runCatching { loadPlaylist(source.url) }.onSuccess { playlistChannels += it.map { channel ->
+                channel.copy(categoryId = source.name + " · " + (channel.categoryId ?: "Sin grupo"))
+            } }
+        }
+        categories += playlistChannels.mapNotNull { channel ->
+            channel.categoryId?.let { IptvCategory(it, it) }
+        }
+        categories.distinctBy { it.id }
     }
 
     override suspend fun getLiveChannels(): List<IptvChannel> = withContext(Dispatchers.IO) {
-        val playlist = secrets.getSecret(KEY_PLAYLIST_URL)?.takeIf(String::isNotBlank)
-        if (playlist != null) return@withContext loadPlaylist(playlist)
-        val credentials = credentials()
-        val base = credentials.server.toHttpUrl()
-        api.get().liveChannels(credentials.apiUrl, credentials.username, credentials.password)
-            .mapNotNull { dto ->
-                val id = dto.stream_id.asScalar()?.takeIf(String::isNotBlank) ?: return@mapNotNull null
-                val name = dto.name.trim().takeIf(String::isNotBlank) ?: return@mapNotNull null
-                val extension = dto.container_extension
-                    ?.trim()
-                    ?.lowercase()
-                    ?.takeIf { it.matches(Regex("[a-z0-9]{2,5}")) }
-                    ?: "ts"
-                val url = base.newBuilder()
-                    .addPathSegment("live")
-                    .addPathSegment(credentials.username)
-                    .addPathSegment(credentials.password)
-                    .addPathSegment("$id.$extension")
-                    .build()
-                    .toString()
-                IptvChannel(
-                    id = id,
-                    name = name,
-                    categoryId = dto.category_id.asScalar(),
-                    iconUrl = dto.stream_icon?.trim()?.takeIf(String::isNotBlank),
-                    streamUrl = url,
-                    epgId = dto.epg_channel_id?.trim()?.takeIf(String::isNotBlank),
+        val channels = mutableListOf<IptvChannel>()
+        val primaryUrl = secrets.getSecret(KEY_PLAYLIST_URL)?.takeIf(String::isNotBlank)
+        if (primaryUrl != null) {
+            val loaded = loadPlaylist(primaryUrl)
+            channels += loaded.map { channel ->
+                channel.copy(id = "primary:${channel.id}", categoryId = "Lista principal · " + (channel.categoryId ?: "Sin grupo"))
+            }
+        }
+        val hasXtream = !secrets.getSecret(KEY_SERVER).isNullOrBlank() &&
+            !secrets.getSecret(KEY_USERNAME).isNullOrBlank() &&
+            !secrets.getSecret(KEY_PASSWORD).isNullOrBlank()
+        if (hasXtream) {
+            val credentials = credentials()
+            val base = credentials.server.toHttpUrl()
+            val xtreamChannels = api.get().liveChannels(credentials.apiUrl, credentials.username, credentials.password)
+                .mapNotNull { dto ->
+                    val id = dto.stream_id.asScalar()?.takeIf(String::isNotBlank) ?: return@mapNotNull null
+                    val name = dto.name.trim().takeIf(String::isNotBlank) ?: return@mapNotNull null
+                    val extension = dto.container_extension?.trim()?.lowercase()
+                        ?.takeIf { it.matches(Regex("[a-z0-9]{2,5}")) } ?: "ts"
+                    val url = base.newBuilder().addPathSegment("live")
+                        .addPathSegment(credentials.username).addPathSegment(credentials.password)
+                        .addPathSegment("$id.$extension").build().toString()
+                    IptvChannel(
+                        id = "xtream:$id", name = name, categoryId = dto.category_id.asScalar()?.let { "xtream:$it" },
+                        iconUrl = dto.stream_icon?.trim()?.takeIf(String::isNotBlank),
+                        streamUrl = url, epgId = dto.epg_channel_id?.trim()?.takeIf(String::isNotBlank),
+                    )
+                }
+            channels += xtreamChannels
+        }
+        getPlaylistSources().forEach { source ->
+            val loaded = runCatching { loadPlaylist(source.url) }.getOrElse { emptyList() }
+            channels += loaded.map { channel ->
+                channel.copy(
+                    id = "list:${source.id}:${channel.id}",
+                    categoryId = source.name + " · " + (channel.categoryId ?: "Sin grupo"),
                 )
             }
-            .distinctBy { it.id }
+        }
+        require(channels.isNotEmpty()) {
+            "No se pudieron cargar canales. Comprueba las credenciales Xtream y los enlaces de las listas."
+        }
+        channels.distinctBy { it.id }
     }
 
     private suspend fun loadPlaylist(url: String): List<IptvChannel> {
@@ -372,6 +444,7 @@ class XtreamIptvRepositoryImpl @Inject constructor(
         const val KEY_USERNAME = "xtream_username"
         const val KEY_PASSWORD = "xtream_password"
         const val KEY_PLAYLIST_URL = "iptv_playlist_url"
+        const val KEY_EXTRA_PLAYLISTS = "iptv_extra_playlist_sources"
         const val SECONDARY_PLAYLIST_FILE = "amigokikito.m3u"
         const val PLAYLIST_CACHE_MILLIS = 30_000L
         val ATTRIBUTE_REGEX = Regex("([A-Za-z0-9_-]+)=\"([^\"]*)\"")
