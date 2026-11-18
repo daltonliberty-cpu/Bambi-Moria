@@ -60,4 +60,8 @@ interface SettingsRepository {
     /** Mostrar la pestaña IPTV experimental (oculta por defecto). */
     val showIptv: Flow<Boolean>
     suspend fun setShowIptv(enabled: Boolean)
+
+    /** Client ID propio de Trakt para esta instalación. */
+    val traktClientId: Flow<String>
+    suspend fun setTraktClientId(clientId: String)
 }
