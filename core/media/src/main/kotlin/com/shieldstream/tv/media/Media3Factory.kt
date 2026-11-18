@@ -48,14 +48,21 @@ class Media3Factory @Inject constructor(
     fun createPlayer(maxBufferSeconds: Int, logEvents: Boolean = true): ExoPlayer =
         buildPlayer(maxBufferSeconds, logEvents, null)
 
-    fun createIptvPlayer(maxBufferSeconds: Int): ExoPlayer {
+    fun createIptvPlayer(
+        maxBufferSeconds: Int,
+        requestHeaders: Map<String, String> = emptyMap(),
+    ): ExoPlayer {
+        val suppliedUserAgent = requestHeaders.entries.firstOrNull {
+            it.key.equals("User-Agent", ignoreCase = true)
+        }?.value
+        val otherHeaders = requestHeaders.filterKeys { !it.equals("User-Agent", ignoreCase = true) }
         val httpFactory = DefaultHttpDataSource.Factory()
-            .setUserAgent("DaltonPlus/61 IPTV")
+            .setUserAgent(suppliedUserAgent?.takeIf(String::isNotBlank) ?: "DaltonPlus/73 IPTV")
             .setConnectTimeoutMs(15_000)
             .setReadTimeoutMs(30_000)
             .setAllowCrossProtocolRedirects(true)
             .setDefaultRequestProperties(
-                mapOf("Accept" to "application/vnd.apple.mpegurl, application/x-mpegURL, */*"),
+                mapOf("Accept" to "application/vnd.apple.mpegurl, application/dash+xml, video/*, */*") + otherHeaders,
             )
         return buildPlayer(maxBufferSeconds, logEvents = false, dataSourceFactory = httpFactory)
     }

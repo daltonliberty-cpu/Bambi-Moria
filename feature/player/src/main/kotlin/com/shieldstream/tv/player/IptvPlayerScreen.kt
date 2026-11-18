@@ -116,7 +116,7 @@ class IptvPlayerViewModel @Inject constructor(
             val maxBuffer = settings.maxBufferSeconds.first()
             if (activeChannel != channel.id) return@launch
 
-            val created = media3.createIptvPlayer(maxBuffer)
+            val created = media3.createIptvPlayer(maxBuffer, channel.requestHeaders)
             if (activeChannel != channel.id) {
                 created.release()
                 return@launch
@@ -137,7 +137,11 @@ class IptvPlayerViewModel @Inject constructor(
                     }
                 }
             })
-            created.setMediaItem(MediaItem.fromUri(channel.streamUrl))
+            val mediaItem = MediaItem.Builder()
+                .setUri(channel.streamUrl)
+                .apply { channel.mimeType?.let(::setMimeType) }
+                .build()
+            created.setMediaItem(mediaItem)
             created.prepare()
             created.playWhenReady = true
         }

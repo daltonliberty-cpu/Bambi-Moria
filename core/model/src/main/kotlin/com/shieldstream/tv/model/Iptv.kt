@@ -14,4 +14,8 @@ data class IptvChannel(
     val iconUrl: String?,
     val streamUrl: String,
     val epgId: String? = null,
+    /** Cabeceras HTTP declaradas por el proveedor en la entrada M3U. */
+    val requestHeaders: Map<String, String> = emptyMap(),
+    /** MIME explícito para manifiestos DASH/HLS cuando la extensión no basta. */
+    val mimeType: String? = null,
 )

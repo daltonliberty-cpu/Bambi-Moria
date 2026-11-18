@@ -152,6 +152,8 @@ class XtreamIptvRepositoryImpl @Inject constructor(
                     if (stream == null || !(stream.isHttps || stream.scheme == "http")) {
                         attributes = emptyMap()
                         pendingName = null
+                        requestHeaders = linkedMapOf()
+                        mimeType = null
                         continue
                     }
                     generated++
