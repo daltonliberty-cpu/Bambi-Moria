@@ -268,7 +268,6 @@ private fun SettingsList(
 }
 
 @Composable
-@Composable
 private fun TraktClientIdCard(clientId: String, onSave: (String) -> Unit) {
     var draft by rememberSaveable(clientId) { mutableStateOf(clientId) }
     FocusCard {
@@ -320,6 +319,7 @@ private fun TraktClientIdCard(clientId: String, onSave: (String) -> Unit) {
     }
 }
 
+@Composable
 private fun IptvVisibilityCard(enabled: Boolean, onChange: (Boolean) -> Unit) {
     FocusCard(onClick = { onChange(!enabled) }) {
         Row(verticalAlignment = Alignment.CenterVertically) {
