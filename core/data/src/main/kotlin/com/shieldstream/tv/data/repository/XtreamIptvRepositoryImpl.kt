@@ -34,7 +34,7 @@ class XtreamIptvRepositoryImpl @Inject constructor(
     @ApplicationContext private val context: Context,
 ) : IptvRepository {
     override val hasSecondaryPlaylist: Boolean
-        get() = secondaryPlaylistFile().isFile
+        get() = !secrets.getSecret(KEY_SECONDARY_PLAYLIST_URL).isNullOrBlank() || secondaryPlaylistFile().isFile
 
     override val isConfigured: Boolean
         get() = !secrets.getSecret(KEY_PLAYLIST_URL).isNullOrBlank() || (
@@ -80,11 +80,24 @@ class XtreamIptvRepositoryImpl @Inject constructor(
             "El archivo no contiene una lista M3U válida."
         }
         secondaryPlaylistFile().writeText(safeLines.joinToString("\n"))
+        secrets.setSecret(KEY_SECONDARY_PLAYLIST_URL, null)
+        secondaryPlaylistCache = null
+    }
+
+    override suspend fun saveSecondaryPlaylistUrl(url: String) = withContext(Dispatchers.IO) {
+        val normalized = normalizePlaylistUrl(url)
+        secrets.setSecret(KEY_SECONDARY_PLAYLIST_URL, normalized)
+        secondaryPlaylistFile().delete()
+        secondaryPlaylistCache = null
+    }
+
+    override suspend fun refreshSecondaryPlaylist() {
         secondaryPlaylistCache = null
     }
 
     override suspend fun clearSecondaryPlaylist() = withContext(Dispatchers.IO) {
         secondaryPlaylistFile().delete()
+        secrets.setSecret(KEY_SECONDARY_PLAYLIST_URL, null)
         secondaryPlaylistCache = null
     }
 
@@ -95,9 +108,21 @@ class XtreamIptvRepositoryImpl @Inject constructor(
 
     override suspend fun getSecondaryChannels(): List<IptvChannel> = withContext(Dispatchers.IO) {
         secondaryPlaylistCache?.let { return@withContext it }
-        val file = secondaryPlaylistFile()
-        require(file.isFile) { "Todavía no has importado la lista Amigo Kikito." }
-        val parsed = parsePlaylist(file.readText(), "https://localhost/".toHttpUrl())
+        val remoteUrl = secrets.getSecret(KEY_SECONDARY_PLAYLIST_URL)?.takeIf(String::isNotBlank)
+        val parsed = if (remoteUrl != null) {
+            val request = Request.Builder()
+                .url(remoteUrl)
+                .header("Accept", "application/x-mpegURL, audio/x-mpegurl, text/plain, */*")
+                .build()
+            playlistClient.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) error("No se pudo descargar Amigo Kikito (HTTP " + response.code + ").")
+                parsePlaylist(response.body?.string().orEmpty(), response.request.url)
+            }
+        } else {
+            val file = secondaryPlaylistFile()
+            require(file.isFile) { "Todavía no has conectado la lista Amigo Kikito." }
+            parsePlaylist(file.readText(), "https://localhost/".toHttpUrl())
+        }
         val channels = expandNestedPlaylistLinks(parsed, mutableSetOf(), depth = 0)
         secondaryPlaylistCache = channels
         channels
@@ -120,14 +145,21 @@ class XtreamIptvRepositoryImpl @Inject constructor(
             if (depth >= 2 || !visited.add(entry.streamUrl)) continue
             runCatching {
                 val nested = withContext(Dispatchers.IO) {
+                    val nestedUrl = normalizePlaylistUrl(entry.streamUrl)
                     val request = Request.Builder()
-                        .url(entry.streamUrl)
+                        .url(nestedUrl)
                         .header("Accept", "application/x-mpegURL, audio/x-mpegurl, text/plain, */*")
                         .apply { entry.requestHeaders.forEach { (name, value) -> header(name, value) } }
                         .build()
                     playlistClient.newCall(request).execute().use { response ->
                         if (!response.isSuccessful) error("HTTP " + response.code)
-                        parsePlaylist(response.body?.string().orEmpty(), response.request.url)
+                        val body = response.body?.string().orEmpty()
+                        val upper = body.uppercase()
+                        if ("#EXT-X-TARGETDURATION" in upper || "#EXT-X-STREAM-INF" in upper || "#EXT-X-MEDIA:" in upper) {
+                            error("El enlace es un manifiesto HLS de reproducción, no una lista de canales.")
+                        }
+                        if (!upper.contains("#EXTINF")) error("El enlace no contiene canales M3U anidados.")
+                        parsePlaylist(body, response.request.url)
                     }
                 }
                 expandNestedPlaylistLinks(nested, visited, depth + 1)
@@ -372,6 +404,7 @@ class XtreamIptvRepositoryImpl @Inject constructor(
         const val KEY_USERNAME = "xtream_username"
         const val KEY_PASSWORD = "xtream_password"
         const val KEY_PLAYLIST_URL = "iptv_playlist_url"
+        const val KEY_SECONDARY_PLAYLIST_URL = "iptv_secondary_playlist_url"
         const val SECONDARY_PLAYLIST_FILE = "amigokikito.m3u"
         const val PLAYLIST_CACHE_MILLIS = 30_000L
         val ATTRIBUTE_REGEX = Regex("([A-Za-z0-9_-]+)=\"([^\"]*)\"")
