@@ -53,15 +53,11 @@ class XtreamIptvRepositoryImpl @Inject constructor(
         secrets.setSecret(KEY_SERVER, normalized)
         secrets.setSecret(KEY_USERNAME, username.trim())
         secrets.setSecret(KEY_PASSWORD, password)
-        secrets.setSecret(KEY_PLAYLIST_URL, null)
         playlistCache = null
     }
 
     override suspend fun savePlaylistUrl(url: String) {
         val normalized = normalizePlaylistUrl(url)
-        secrets.setSecret(KEY_SERVER, null)
-        secrets.setSecret(KEY_USERNAME, null)
-        secrets.setSecret(KEY_PASSWORD, null)
         secrets.setSecret(KEY_PLAYLIST_URL, normalized)
         playlistCache = null
     }
@@ -223,7 +219,7 @@ class XtreamIptvRepositoryImpl @Inject constructor(
         if (primaryUrl != null) {
             val loaded = loadPlaylist(primaryUrl)
             channels += loaded.map { channel ->
-                channel.copy(id = "primary:${channel.id}", categoryId = "Lista principal · " + (channel.categoryId ?: "Sin grupo"))
+                channel.copy(id = channel.id, categoryId = "Lista principal · " + (channel.categoryId ?: "Sin grupo"))
             }
         }
         val hasXtream = !secrets.getSecret(KEY_SERVER).isNullOrBlank() &&
@@ -242,7 +238,7 @@ class XtreamIptvRepositoryImpl @Inject constructor(
                         .addPathSegment(credentials.username).addPathSegment(credentials.password)
                         .addPathSegment("$id.$extension").build().toString()
                     IptvChannel(
-                        id = "xtream:$id", name = name, categoryId = dto.category_id.asScalar()?.let { "xtream:$it" },
+                        id = id, name = name, categoryId = dto.category_id.asScalar()?.let { "xtream:$it" },
                         iconUrl = dto.stream_icon?.trim()?.takeIf(String::isNotBlank),
                         streamUrl = url, epgId = dto.epg_channel_id?.trim()?.takeIf(String::isNotBlank),
                     )
@@ -403,7 +399,7 @@ class XtreamIptvRepositoryImpl @Inject constructor(
         require(parsed.isHttps || parsed.scheme == "http") { "El enlace IPTV debe usar http:// o https://." }
         val sharedDropbox = parsed.host.equals("www.dropbox.com", ignoreCase = true) ||
             parsed.host.equals("dropbox.com", ignoreCase = true)
-        return if (sharedDropbox && parsed.encodedPath.contains("/scl/fi/")) {
+        return if (sharedDropbox) {
             parsed.newBuilder().setQueryParameter("dl", "1").build().toString()
         } else parsed.toString()
     }
