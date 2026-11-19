@@ -31,7 +31,7 @@ dependencies {
     implementation(project(":core:model"))
     implementation(project(":core:domain"))
     implementation(project(":core:media"))
-    implementation(project(":core:ui")) // iconos de los controles
+    implementation(project(":core:ui"))
 
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.compose.ui)
@@ -44,11 +44,12 @@ dependencies {
 
     implementation(libs.media3.exoplayer)
     implementation(libs.media3.exoplayer.hls)
+    implementation(libs.media3.exoplayer.dash)
     implementation(libs.media3.ui)
     implementation(libs.media3.common)
-    implementation(libs.media3.transformer) // miniaturas al buscar (ExperimentalFrameExtractor)
+    implementation(libs.media3.transformer)
     implementation(libs.media3.effect)
-    implementation(libs.androidx.concurrent.futures) // ThumbFrameExtractor (copia del de Media3)
+    implementation(libs.androidx.concurrent.futures)
     implementation(libs.kotlinx.coroutines.android)
 
     implementation(libs.hilt.android)
