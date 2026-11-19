@@ -27,6 +27,7 @@ dependencies {
     implementation(project(":core:domain"))
 
     implementation(libs.media3.exoplayer)
+    implementation(libs.media3.exoplayer.dash)
     implementation(libs.media3.common)
     implementation(libs.kotlinx.coroutines.android)
 
