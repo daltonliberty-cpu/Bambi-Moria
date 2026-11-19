@@ -35,14 +35,12 @@ android {
         applicationId = "com.dalton.tv"
         minSdk = 21
         targetSdk = 35
-        // Al publicar una versión nueva: subir versionCode (+1) y versionName (1.0.1, 1.1.0…).
-        versionCode = 78
-        versionName = "73 IPTV Modificación 9"
+        versionCode = 79
+        versionName = "73 IPTV Modificación 10"
         manifestPlaceholders["appLabel"] = "@string/app_name"
 
         buildConfigField("String", "RD_TOKEN", "\"$rdToken\"")
         buildConfigField("String", "SUBDL_API_KEY", "\"$subdlApiKey\"")
-        // Solo valores iniciales: en la primera ejecución se guardan cifrados y desde ahí mandan los Ajustes.
         buildConfigField("String", "TMDB_API_KEY", "\"$tmdbApiKey\"")
         buildConfigField("String", "TRAKT_CLIENT_ID", "\"$traktClientId\"")
         buildConfigField("String", "TRAKT_CLIENT_SECRET", "\"$traktClientSecret\"")
@@ -62,9 +60,6 @@ android {
         jvmTarget = "17"
     }
 
-    // Firma de la release: keystore/butaca.keystore (fuera de git; el bucle la crea copiando la clave con la que
-    // ya estaba instalada la app, para actualizar sin desinstalar). ¡Haz copia de seguridad! Sin ella no se puede
-    // actualizar "Bambi" sin desinstalarla (y perder el progreso).
     signingConfigs {
         create("release") {
             storeFile = rootProject.file(System.getenv("RELEASE_KEYSTORE_PATH") ?: (localProps.getProperty("releaseStoreFile") ?: "keystore/butaca.keystore"))
@@ -75,14 +70,11 @@ android {
     }
 
     buildTypes {
-        // "D+ (pruebas)": se instala junto a la estable, con sus propios datos. Aquí se prueban los cambios.
         debug {
             applicationIdSuffix = ".iptvmod6"
-            versionNameSuffix = "-mod9-pruebas"
-            manifestPlaceholders["appLabel"] = "D+ IPTV Mod. 9 (pruebas)"
+            versionNameSuffix = "-mod10-pruebas"
+            manifestPlaceholders["appLabel"] = "D+ IPTV Mod. 10 (pruebas)"
         }
-        // "Bambi": la de diario. Sin R8/minificar a propósito: en una app personal apenas aporta y es una
-        // fuente típica de cierres raros (reflexión de libgav1, JNI de dav1d, serialización).
         release {
             isMinifyEnabled = false
             isShrinkResources = false
@@ -113,7 +105,6 @@ dependencies {
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.androidx.core.ktx)
     implementation(libs.coil)
-    // Decoder AV1 por software (libgav1, compilado con _setup_av1.sh). Lo usa core:media por reflexión.
     implementation(files("libs/media3-decoder-av1-1.6.0.aar"))
     implementation(libs.kotlinx.coroutines.android)
 
