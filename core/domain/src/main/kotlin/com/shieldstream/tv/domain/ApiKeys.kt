@@ -96,11 +96,11 @@ enum class ApiService(
         isDebrid = true,
     ),
     TELEGRAM(
-        title = "Telegram D+",
-        keyName = tr("Token de acceso", "Access token"),
-        whereToGet = "Servidor D+ Telegram",
+        title = "D+ Streaming",
+        keyName = tr("Clave de acceso del servidor", "Server access key"),
+        whereToGet = "Servidor D+ Streaming",
         url = "https://daltontv.duckdns.org",
-        usedFor = tr("Catálogo y reproducción de vídeos de Telegram", "Telegram video catalogue and playback"),
+        usedFor = tr("Fuente de películas y series almacenadas en Telegram", "Source for movies and series stored in Telegram"),
         required = false,
     ),
     OFFCLOUD(
