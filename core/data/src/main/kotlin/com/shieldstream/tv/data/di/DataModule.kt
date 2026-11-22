@@ -74,6 +74,10 @@ abstract class DataModule {
 
     @Binds
     @Singleton
+    abstract fun bindTelegramCatalogRepository(impl: TelegramCatalogRepositoryImpl): TelegramCatalogRepository
+
+    @Binds
+    @Singleton
     abstract fun bindWatchPlatformRepository(impl: HomeExtrasSource): WatchPlatformRepository
 
     @Binds
