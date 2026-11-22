@@ -85,6 +85,19 @@ class TelegramDeviceAuth @Inject constructor(
         }
     }
 
+    /** Borra la identidad local si el propietario revoca el dispositivo en el panel. */
+    fun resetAfterRevocation() {
+        store.setSecret(DEVICE_CREDENTIAL, null)
+        store.setSecret(DEVICE_ID, null)
+        store.setSecret(SOFTWARE_PRIVATE_KEY, null)
+        store.setSecret(SOFTWARE_PUBLIC_KEY, null)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            runCatching {
+                KeyStore.getInstance("AndroidKeyStore").apply { load(null) }.deleteEntry(KEY_ALIAS)
+            }
+        }
+    }
+
     private fun post(path: String, json: JSONObject): JSONObject {
         val request = Request.Builder()
             .url(BASE_URL + path)
