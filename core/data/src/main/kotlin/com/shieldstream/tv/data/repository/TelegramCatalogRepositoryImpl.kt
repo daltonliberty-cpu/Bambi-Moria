@@ -17,13 +17,15 @@ import okhttp3.Request
 import java.io.IOException
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 @Singleton
 class TelegramCatalogRepositoryImpl @Inject constructor(
     private val store: TokenStore,
     private val http: SubtitleHttp,
 ) : TelegramCatalogRepository {
-    override suspend fun catalog(limit: Int, offset: Int): TelegramCatalogPage {
+    override suspend fun catalog(limit: Int, offset: Int): TelegramCatalogPage = withContext(Dispatchers.IO) {
         val root = requestJson("/catalog?limit=${limit.coerceIn(1, 100)}&offset=${offset.coerceAtLeast(0)}")
         val items = root["items"]?.jsonArray.orEmpty().mapNotNull { value ->
             val item = value.jsonObject
@@ -44,7 +46,7 @@ class TelegramCatalogRepositoryImpl @Inject constructor(
                 rating = null,
             )
         }
-        return TelegramCatalogPage(
+        TelegramCatalogPage(
             items = items,
             total = root["total"]?.jsonPrimitive?.intOrNull ?: 0,
             offset = root["offset"]?.jsonPrimitive?.intOrNull ?: offset,
@@ -52,11 +54,11 @@ class TelegramCatalogRepositoryImpl @Inject constructor(
         )
     }
 
-    override suspend fun resolvePlayback(itemId: String): String {
+    override suspend fun resolvePlayback(itemId: String): String = withContext(Dispatchers.IO) {
         val id = itemId.removePrefix("tg_").toLongOrNull()
             ?: throw IllegalArgumentException("Identificador de Telegram no válido")
         val root = requestJson("/play/item/$id")
-        return root["playback_url"]?.jsonPrimitive?.contentOrNull
+        root["playback_url"]?.jsonPrimitive?.contentOrNull
             ?.takeIf { it.startsWith("https://") || it.startsWith("http://") }
             ?: throw IOException("El servidor no devolvió un enlace de reproducción válido")
     }
