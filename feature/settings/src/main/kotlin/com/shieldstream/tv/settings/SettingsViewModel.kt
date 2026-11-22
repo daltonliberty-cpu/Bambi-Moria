@@ -102,7 +102,7 @@ class SettingsViewModel @Inject constructor(
         editor,
     ) { keys, status, (buffer, thumbnails, debrid), edit ->
         SettingsUiState.Ready(
-            services = ApiService.entries.map { service ->
+            services = ApiService.entries.filterNot { it == ApiService.TELEGRAM }.map { service ->
                 val key = keys[service]
                 ServiceUi(
                     service = service,
@@ -123,7 +123,7 @@ class SettingsViewModel @Inject constructor(
             _watchPlatforms.value = runCatching { watchPlatformRepository.getPlatforms("ES") }.getOrDefault(emptyList())
         }
         // Al entrar se prueban todas las claves guardadas (en paralelo) para enseñar su estado real.
-        apiKeys.keys.value.forEach { (service, key) ->
+        apiKeys.keys.value.filterKeys { it != ApiService.TELEGRAM }.forEach { (service, key) ->
             if (!key.isNullOrBlank()) {
                 viewModelScope.launch {
                     val result = apiKeys.check(service, key).toStatus()
