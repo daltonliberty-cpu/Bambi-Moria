@@ -81,7 +81,7 @@ fun TopBar(
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            TopTab.entries.filter { it != TopTab.IPTV || showIptv }.forEach { tab ->
+            TopTab.entries.filter { tab -> tab != TopTab.TELEGRAM && (tab != TopTab.IPTV || showIptv) }.forEach { tab ->
                 TopBarItem(
                     icon = if (tab == TopTab.SEARCH) AppIcons.Search else null,
                     label = if (tab == TopTab.SEARCH) null else tab.label,
