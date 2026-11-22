@@ -6,6 +6,7 @@ on:
       - "fix/dplus73-iptv-mod-12"
     paths:
       - ".github/workflows/dplus-iptv-mod12.yml"
+      - "app/build.gradle.kts"
   workflow_dispatch:
 
 permissions:
@@ -60,7 +61,7 @@ jobs:
       - name: Run unit tests
         run: ./gradlew --no-daemon :core:data:testDebugUnitTest
 
-      - name: Build signed update APK
+      - name: Build signed clean-install APK
         run: ./gradlew --no-daemon assembleRelease
 
       - name: Verify package and permanent signature
@@ -73,19 +74,19 @@ jobs:
           test -x "$APK_SIGNER"
           "$APK_SIGNER" verify --verbose --print-certs "$APK"
           AAPT="$(find "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/build-tools" -type f -name aapt | sort -V | tail -n 1)"
-          "$AAPT" dump badging "$APK" | grep -E "^package: name='com.dalton.tv.iptvmod11' versionCode='81'"
+          "$AAPT" dump badging "$APK" | grep -E "^package: name='com.dalton.tv' versionCode='82'"
 
       - name: Prepare numbered APK
         shell: bash
         run: |
           set -euo pipefail
           mkdir -p release-apk
-          cp app/build/outputs/apk/release/app-release.apk "release-apk/D+-v73-IPTV-Modificacion-12-actualizacion.apk"
+          cp app/build/outputs/apk/release/app-release.apk "release-apk/D+-v73-IPTV-Modificacion-12-instalacion-limpia.apk"
 
       - name: Upload signed update APK
         uses: actions/upload-artifact@v4
         with:
-          name: D+-v73-IPTV-Modificacion-12-actualizacion
+          name: D+-v73-IPTV-Modificacion-12-instalacion-limpia
           path: release-apk/D+-v73-IPTV-Modificacion-12-actualizacion.apk
           if-no-files-found: error
           retention-days: 30
