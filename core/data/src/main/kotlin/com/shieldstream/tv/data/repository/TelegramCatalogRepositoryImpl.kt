@@ -1,5 +1,6 @@
 package com.shieldstream.tv.data.repository
 
+import android.net.Uri
 import com.shieldstream.tv.data.security.TokenStore
 import com.shieldstream.tv.data.subtitles.SubtitleHttp
 import com.shieldstream.tv.domain.TelegramCatalogPage
@@ -25,8 +26,9 @@ class TelegramCatalogRepositoryImpl @Inject constructor(
     private val store: TokenStore,
     private val http: SubtitleHttp,
 ) : TelegramCatalogRepository {
-    override suspend fun catalog(limit: Int, offset: Int): TelegramCatalogPage = withContext(Dispatchers.IO) {
-        val root = requestJson("/catalog?limit=${limit.coerceIn(1, 100)}&offset=${offset.coerceAtLeast(0)}")
+    override suspend fun catalog(limit: Int, offset: Int, query: String?): TelegramCatalogPage = withContext(Dispatchers.IO) {
+        val search = query?.trim()?.takeIf { it.isNotEmpty() }?.let { "&q=${Uri.encode(it)}" }.orEmpty()
+        val root = requestJson("/catalog?limit=${limit.coerceIn(1, 200)}&offset=${offset.coerceAtLeast(0)}$search")
         val items = root["items"]?.jsonArray.orEmpty().mapNotNull { value ->
             val item = value.jsonObject
             val id = item["id"]?.jsonPrimitive?.longOrNull ?: return@mapNotNull null
@@ -70,7 +72,7 @@ class TelegramCatalogRepositoryImpl @Inject constructor(
     private fun requestJson(path: String): kotlinx.serialization.json.JsonObject {
         val token = store.getSecret(TokenStore.TELEGRAM_API_TOKEN)
             ?.takeIf { it.isNotBlank() }
-            ?: throw IllegalStateException("Configura el token de Telegram en Ajustes")
+            ?: throw IllegalStateException("Configura la clave de acceso de D+ Streaming en Ajustes")
         val request = Request.Builder()
             .url(BASE_URL + path)
             .header("Authorization", "Bearer $token")
@@ -82,8 +84,8 @@ class TelegramCatalogRepositoryImpl @Inject constructor(
             val body = response.body?.string().orEmpty()
             if (!response.isSuccessful) {
                 val message = when (response.code) {
-                    401, 403 -> "Token de Telegram no válido o sin permiso"
-                    else -> "El catálogo Telegram respondió con HTTP ${response.code}"
+                    401, 403 -> "Clave de acceso de D+ Streaming no válida o sin permiso"
+                    else -> "El servidor D+ Streaming respondió con HTTP ${response.code}"
                 }
                 throw IOException(message)
             }
