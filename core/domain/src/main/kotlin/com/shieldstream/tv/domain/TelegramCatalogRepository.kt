@@ -10,6 +10,6 @@ data class TelegramCatalogPage(
 )
 
 interface TelegramCatalogRepository {
-    suspend fun catalog(limit: Int = 48, offset: Int = 0): TelegramCatalogPage
+    suspend fun catalog(limit: Int = 48, offset: Int = 0, query: String? = null): TelegramCatalogPage
     suspend fun resolvePlayback(itemId: String): String
 }
