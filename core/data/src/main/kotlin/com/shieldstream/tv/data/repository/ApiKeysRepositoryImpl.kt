@@ -69,6 +69,7 @@ class ApiKeysRepositoryImpl @Inject constructor(
                     }
                 }
                 ApiService.SUBDL -> checkSubDl(key)
+                ApiService.TELEGRAM -> checkTelegram(key)
                 ApiService.AIOSTREAMS -> checkAioStreams(key)
                 ApiService.TORBOX, ApiService.PREMIUMIZE, ApiService.ALLDEBRID,
                 ApiService.DEBRID_LINK, ApiService.OFFCLOUD -> checkViaTorrentio(service, key)
@@ -117,6 +118,24 @@ class ApiKeysRepositoryImpl @Inject constructor(
             if (bases.size == 1) tr("Conectado · $total fuentes de prueba", "Connected · $total test sources")
             else tr("${bases.size - failed} de ${bases.size} addons · $total fuentes de prueba", "${bases.size - failed} of ${bases.size} addons · $total test sources"),
         )
+    }
+
+    private fun checkTelegram(key: String): KeyCheck {
+        val request = Request.Builder()
+            .url("https://daltontv.duckdns.org/catalog?limit=1&offset=0")
+            .header("Authorization", "Bearer $key")
+            .header("Accept", "application/json")
+            .header("User-Agent", "Dplus-Android")
+            .build()
+        http.client.newCall(request).execute().use { response ->
+            if (response.code == 401 || response.code == 403) return KeyCheck.Invalid(tr("Token no válido", "Invalid token"))
+            if (!response.isSuccessful) return KeyCheck.Invalid(tr("El servidor respondió con error ${response.code}", "Server returned error ${response.code}"))
+            val body = response.body?.string().orEmpty()
+            val json = runCatching { Json.parseToJsonElement(body).jsonObject }.getOrNull()
+                ?: return KeyCheck.Invalid(tr("Respuesta del catálogo no válida", "Invalid catalogue response"))
+            val total = json["total"]?.jsonPrimitive?.contentOrNull ?: "?"
+            return KeyCheck.Valid(tr("Conectado · $total elementos", "Connected · $total items"))
+        }
     }
 
     private fun checkSubDl(key: String): KeyCheck {
