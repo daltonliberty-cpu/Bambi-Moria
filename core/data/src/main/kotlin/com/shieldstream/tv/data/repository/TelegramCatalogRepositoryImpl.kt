@@ -1,0 +1,90 @@
+package com.shieldstream.tv.data.repository
+
+import com.shieldstream.tv.data.security.TokenStore
+import com.shieldstream.tv.data.subtitles.SubtitleHttp
+import com.shieldstream.tv.domain.TelegramCatalogPage
+import com.shieldstream.tv.domain.TelegramCatalogRepository
+import com.shieldstream.tv.model.CatalogItem
+import com.shieldstream.tv.model.MediaType
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.longOrNull
+import kotlinx.serialization.json.contentOrNull
+import okhttp3.Request
+import java.io.IOException
+import javax.inject.Inject
+import javax.inject.Singleton
+
+@Singleton
+class TelegramCatalogRepositoryImpl @Inject constructor(
+    private val store: TokenStore,
+    private val http: SubtitleHttp,
+) : TelegramCatalogRepository {
+    override suspend fun catalog(limit: Int, offset: Int): TelegramCatalogPage {
+        val root = requestJson("/catalog?limit=${limit.coerceIn(1, 100)}&offset=${offset.coerceAtLeast(0)}")
+        val items = root["items"]?.jsonArray.orEmpty().mapNotNull { value ->
+            val item = value.jsonObject
+            val id = item["id"]?.jsonPrimitive?.longOrNull ?: return@mapNotNull null
+            val displayName = item["display_name"]?.jsonPrimitive?.contentOrNull.orEmpty()
+            val title = displayName.ifBlank { item["normalized_title"]?.jsonPrimitive?.contentOrNull ?: "Vídeo $id" }
+            val year = item["year"]?.jsonPrimitive?.intOrNull
+            CatalogItem(
+                id = "tg_$id",
+                imdbId = null,
+                type = MediaType.MOVIE,
+                title = title,
+                overview = "",
+                posterUrl = null,
+                backdropUrl = null,
+                year = year,
+                rating = null,
+            )
+        }
+        return TelegramCatalogPage(
+            items = items,
+            total = root["total"]?.jsonPrimitive?.intOrNull ?: 0,
+            offset = root["offset"]?.jsonPrimitive?.intOrNull ?: offset,
+            limit = root["limit"]?.jsonPrimitive?.intOrNull ?: limit,
+        )
+    }
+
+    override suspend fun resolvePlayback(itemId: String): String {
+        val id = itemId.removePrefix("tg_").toLongOrNull()
+            ?: throw IllegalArgumentException("Identificador de Telegram no válido")
+        val root = requestJson("/play/item/$id")
+        return root["playback_url"]?.jsonPrimitive?.contentOrNull
+            ?.takeIf { it.startsWith("https://") || it.startsWith("http://") }
+            ?: throw IOException("El servidor no devolvió un enlace de reproducción válido")
+    }
+
+    private fun requestJson(path: String): kotlinx.serialization.json.JsonObject {
+        val token = store.getSecret(TokenStore.TELEGRAM_API_TOKEN)
+            ?.takeIf { it.isNotBlank() }
+            ?: throw IllegalStateException("Configura el token de Telegram en Ajustes")
+        val request = Request.Builder()
+            .url(BASE_URL + path)
+            .header("Authorization", "Bearer $token")
+            .header("Accept", "application/json")
+            .header("User-Agent", "Dplus-Android")
+            .get()
+            .build()
+        http.client.newCall(request).execute().use { response ->
+            val body = response.body?.string().orEmpty()
+            if (!response.isSuccessful) {
+                val message = when (response.code) {
+                    401, 403 -> "Token de Telegram no válido o sin permiso"
+                    else -> "El catálogo Telegram respondió con HTTP ${response.code}"
+                }
+                throw IOException(message)
+            }
+            return Json.parseToJsonElement(body).jsonObject
+        }
+    }
+
+    private companion object {
+        const val BASE_URL = "https://daltontv.duckdns.org"
+    }
+}
