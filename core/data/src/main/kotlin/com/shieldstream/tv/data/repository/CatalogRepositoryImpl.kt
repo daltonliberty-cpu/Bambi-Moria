@@ -17,6 +17,7 @@ import android.util.Log
 import com.shieldstream.tv.domain.CatalogRepository
 import com.shieldstream.tv.domain.DebridService
 import com.shieldstream.tv.domain.SettingsRepository
+import com.shieldstream.tv.domain.TelegramCatalogRepository
 import kotlinx.coroutines.flow.first
 import com.shieldstream.tv.model.CatalogDetails
 import com.shieldstream.tv.model.CatalogItem
@@ -68,6 +69,7 @@ class CatalogRepositoryImpl @Inject constructor(
     private val settings: SettingsRepository,
     private val profiles: com.shieldstream.tv.domain.ProfileRepository,
     private val moria: MoriaDatabaseReader,
+    private val telegram: TelegramCatalogRepository,
 ) : CatalogRepository {
 
     /** Perfil infantil activo: Inicio, portada y búsqueda solo con contenido para niños. */
@@ -250,6 +252,7 @@ class CatalogRepositoryImpl @Inject constructor(
     }
 
     override suspend fun getDetails(item: CatalogItem): CatalogDetails {
+        if (item.id.startsWith("tg_")) return CatalogDetails(item)
         val id = item.id.toIntOrNull() ?: return CatalogDetails(item)
         return if (item.type == MediaType.TV) {
             val d = tmdb.tvDetails(id, key)
@@ -340,6 +343,25 @@ class CatalogRepositoryImpl @Inject constructor(
     }
 
     override fun getStreams(item: CatalogItem, episode: Episode?): Flow<StreamResults> = channelFlow {
+        if (item.id.startsWith("tg_")) {
+            val url = telegram.resolvePlayback(item.id)
+            val source = StreamSource(
+                id = "TELEGRAM:${item.id}",
+                title = "Telegram · ${item.title}",
+                infoHash = item.id,
+                fileIdx = null,
+                magnet = "",
+                quality = Quality.fromName(item.title),
+                hdrType = HdrType.SDR,
+                sizeBytes = 0L,
+                seeders = null,
+                isCached = true,
+                directUrl = url,
+                provider = "Telegram",
+            )
+            send(StreamResults(listOf(source)))
+            return@channelFlow
+        }
         // MORIA se consulta por TMDB ID y no necesita IMDb. Se buscan primero sus enlaces para que
         // una ficha sin IMDb (o una caída de la consulta externa) no impida mostrar las fuentes MORIA.
         val moriaSources = if (!moria.isAvailable() || store.getSecret(TokenStore.keyNameFor(ApiService.ALLDEBRID)).isNullOrBlank()) {
