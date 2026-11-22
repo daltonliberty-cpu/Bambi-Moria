@@ -11,6 +11,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: dplus-iptv-mod12
+  cancel-in-progress: true
+
 jobs:
   build:
     name: Test and build D+ IPTV Mod. 12 signed update
