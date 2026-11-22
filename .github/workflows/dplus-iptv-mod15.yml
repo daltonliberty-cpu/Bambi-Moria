@@ -1,0 +1,93 @@
+name: Build D+ IPTV Modificación 15 · Telegram como fuente
+
+on:
+  push:
+    branches:
+      - "fix/dplus73-iptv-mod-15"
+    paths:
+      - ".github/workflows/dplus-iptv-mod15.yml"
+      - "**/*.kt"
+      - "app/build.gradle.kts"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dplus-iptv-mod15
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Test and build D+ IPTV Mod. 15 signed APK
+    runs-on: ubuntu-latest
+    env:
+      MORIA_AES_MATERIAL_B64: ${{ secrets.MORIA_AES_MATERIAL_B64 }}
+      RELEASE_KEYSTORE_BASE64: ${{ secrets.FERDINAND_KEYSTORE_BASE64 }}
+      RELEASE_KEYSTORE_PASSWORD: ${{ secrets.FERDINAND_STORE_PASSWORD }}
+      RELEASE_KEY_PASSWORD: ${{ secrets.FERDINAND_KEY_PASSWORD }}
+      RELEASE_KEYSTORE_PATH: app/ferdinand-release.jks
+
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Validate and install permanent signing key
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$RELEASE_KEYSTORE_BASE64"
+          test -n "$RELEASE_KEYSTORE_PASSWORD"
+          test -n "$RELEASE_KEY_PASSWORD"
+          mkdir -p app
+          printf '%s' "$RELEASE_KEYSTORE_BASE64" | base64 --decode > "$RELEASE_KEYSTORE_PATH"
+          test -s "$RELEASE_KEYSTORE_PATH"
+          keytool -list -keystore "$RELEASE_KEYSTORE_PATH" -storepass "$RELEASE_KEYSTORE_PASSWORD"
+          RELEASE_KEY_ALIAS="$(keytool -list -v -keystore "$RELEASE_KEYSTORE_PATH" -storepass "$RELEASE_KEYSTORE_PASSWORD" | sed -n "s/^Alias name: //p" | head -n 1)"
+          test -n "$RELEASE_KEY_ALIAS"
+          echo "RELEASE_KEY_ALIAS=$RELEASE_KEY_ALIAS" >> "$GITHUB_ENV"
+
+      - name: Make Gradle wrapper executable
+        run: chmod +x ./gradlew
+
+      - name: Run unit tests
+        run: ./gradlew --no-daemon :core:data:testDebugUnitTest
+
+      - name: Build signed clean-install APK
+        run: ./gradlew --no-daemon assembleRelease
+
+      - name: Verify package and permanent signature
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="app/build/outputs/apk/release/app-release.apk"
+          test -s "$APK"
+          APK_SIGNER="$(find "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
+          test -x "$APK_SIGNER"
+          "$APK_SIGNER" verify --verbose --print-certs "$APK"
+          AAPT="$(find "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/build-tools" -type f -name aapt | sort -V | tail -n 1)"
+          "$AAPT" dump badging "$APK" | grep -E "^package: name='com.dalton.tv' versionCode='84'"
+
+      - name: Prepare numbered APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p release-apk
+          cp app/build/outputs/apk/release/app-release.apk "release-apk/D+-v73-IPTV-Modificacion-15-instalacion-limpia.apk"
+
+      - name: Upload signed APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: D+-v73-IPTV-Modificacion-15-instalacion-limpia
+          path: release-apk/D+-v73-IPTV-Modificacion-15-instalacion-limpia.apk
+          if-no-files-found: error
+          retention-days: 30
