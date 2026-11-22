@@ -35,10 +35,13 @@ jobs:
       - name: Build update APK
         run: ./gradlew --no-daemon assembleDebug
 
+      - name: Rename test APK
+        run: mv app/build/outputs/apk/debug/app-debug.apk app/build/outputs/apk/debug/D+-v73-IPTV-Modificacion-11-pruebas.apk
+
       - name: Upload test APK
         uses: actions/upload-artifact@v4
         with:
-          name: D+-v73-IPTV-Modificacion-11
-          path: app/build/outputs/apk/debug/app-debug.apk
+          name: D+-v73-IPTV-Modificacion-11-pruebas
+          path: app/build/outputs/apk/debug/D+-v73-IPTV-Modificacion-11-pruebas.apk
           if-no-files-found: error
           retention-days: 30
