@@ -87,6 +87,6 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: D+-v73-IPTV-Modificacion-12-instalacion-limpia
-          path: release-apk/D+-v73-IPTV-Modificacion-12-actualizacion.apk
+          path: release-apk/D+-v73-IPTV-Modificacion-12-instalacion-limpia.apk
           if-no-files-found: error
           retention-days: 30
