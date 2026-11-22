@@ -31,7 +31,11 @@ class TelegramCatalogRepositoryImpl @Inject constructor(
             val item = value.jsonObject
             val id = item["id"]?.jsonPrimitive?.longOrNull ?: return@mapNotNull null
             val displayName = item["display_name"]?.jsonPrimitive?.contentOrNull.orEmpty()
-            val title = displayName.ifBlank { item["normalized_title"]?.jsonPrimitive?.contentOrNull ?: "Vídeo $id" }
+            val normalizedTitle = item["normalized_title"]?.jsonPrimitive?.contentOrNull.orEmpty()
+            val season = item["season_number"]?.jsonPrimitive?.intOrNull
+            val episode = item["episode_number"]?.jsonPrimitive?.intOrNull
+            val baseTitle = normalizedTitle.ifBlank { displayName.ifBlank { "Vídeo $id" } }
+            val title = if (season != null && episode != null) "$baseTitle · T$season:E$episode" else baseTitle
             val year = item["year"]?.jsonPrimitive?.intOrNull
             val sourceCount = item["source_count"]?.jsonPrimitive?.intOrNull ?: 0
             CatalogItem(
