@@ -82,7 +82,11 @@ class TelegramCatalogRepositoryImpl @Inject constructor(
             val body = response.body?.string().orEmpty()
             if (!response.isSuccessful) {
                 val message = when (response.code) {
-                    401, 403 -> "Clave de acceso de D+ Streaming no válida o sin permiso"
+                    401 -> {
+                        deviceAuth.resetAfterRevocation()
+                        "El acceso de este dispositivo ha sido revocado. Pulsa Reintentar y autorízalo de nuevo en el panel D+."
+                    }
+                    403 -> "El dispositivo no tiene permiso para acceder al catálogo D+"
                     else -> "El servidor D+ Streaming respondió con HTTP ${response.code}"
                 }
                 throw IOException(message)
