@@ -67,6 +67,7 @@ class TokenStore @Inject constructor(
         const val RD_TOKEN = "rd_token"
         const val TMDB_KEY = "tmdb_key"
         const val SUBDL_KEY = "subdl_key"
+        const val TELEGRAM_API_TOKEN = "telegram_api_token"
 
         /** Nombre con el que se guarda la clave de cada servicio. */
         fun keyNameFor(service: ApiService): String = when (service) {
@@ -79,6 +80,7 @@ class TokenStore @Inject constructor(
             ApiService.ALLDEBRID -> "alldebrid_key"
             ApiService.DEBRID_LINK -> "debridlink_key"
             ApiService.OFFCLOUD -> "offcloud_key"
+            ApiService.TELEGRAM -> TELEGRAM_API_TOKEN
         }
         private const val PREFS_NAME = "secure_prefs"
         private const val NONE = "\u0000"
