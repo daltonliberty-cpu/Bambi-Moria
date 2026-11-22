@@ -57,7 +57,7 @@ fun TelegramScreen(
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Text(state.error.orEmpty(), color = Color.White)
-                Text("Revisa Ajustes → Telegram D+ y guarda el token de acceso.", color = Color.LightGray)
+                Text("Si el dispositivo está pendiente, autorízalo en el panel D+ y pulsa Reintentar.", color = Color.LightGray)
                 TvButton(text = "Reintentar", onClick = viewModel::retry)
             }
         } else {
