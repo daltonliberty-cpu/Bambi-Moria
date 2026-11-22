@@ -4,6 +4,8 @@ on:
   push:
     branches:
       - "fix/dplus73-iptv-mod-12"
+    paths:
+      - ".github/workflows/dplus-iptv-mod12.yml"
   workflow_dispatch:
 
 permissions:
