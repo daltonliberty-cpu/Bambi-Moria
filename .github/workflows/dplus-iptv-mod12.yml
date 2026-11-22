@@ -1,4 +1,4 @@
-name: Build D+ IPTV Modificación 12 (actualización firmada)
+name: Build D+ IPTV Modificación 12 · Telegram (actualización firmada)
 
 on:
   push:
@@ -17,7 +17,7 @@ concurrency:
 
 jobs:
   build:
-    name: Test and build D+ IPTV Mod. 12 signed update
+    name: Test and build D+ IPTV Mod. 12 Telegram signed update
     runs-on: ubuntu-latest
     env:
       MORIA_AES_MATERIAL_B64: ${{ secrets.MORIA_AES_MATERIAL_B64 }}
