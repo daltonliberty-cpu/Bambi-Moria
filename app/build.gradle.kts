@@ -66,7 +66,7 @@ android {
     buildTypes {
         debug {
             applicationIdSuffix = ".iptvmod11"
-            versionNameSuffix = "-mod11-pruebas"
+            versionNameSuffix = "-mod12-pruebas"
             manifestPlaceholders["appLabel"] = "D+ IPTV Mod. 12 (pruebas)"
         }
         release {
