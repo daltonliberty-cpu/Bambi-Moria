@@ -1,6 +1,7 @@
 package com.shieldstream.tv.data.di
 
 import com.shieldstream.tv.data.repository.ApiKeysRepositoryImpl
+import com.shieldstream.tv.data.repository.TelegramCatalogRepositoryImpl
 import com.shieldstream.tv.data.moria.MoriaDatabaseManagerImpl
 import com.shieldstream.tv.domain.MoriaDatabaseManager
 import com.shieldstream.tv.data.repository.TorrentioLinkResolverImpl
@@ -9,6 +10,7 @@ import com.shieldstream.tv.domain.AllDebridLinkResolver
 import com.shieldstream.tv.domain.TorrentioLinkResolver
 import com.shieldstream.tv.data.repository.CatalogRepositoryImpl
 import com.shieldstream.tv.domain.ApiKeysRepository
+import com.shieldstream.tv.domain.TelegramCatalogRepository
 import com.shieldstream.tv.data.repository.RealDebridRepositoryImpl
 import com.shieldstream.tv.data.repository.SettingsRepositoryImpl
 import com.shieldstream.tv.data.repository.WatchProgressRepositoryImpl
