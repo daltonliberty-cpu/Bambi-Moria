@@ -12,19 +12,13 @@ val localProps = Properties().apply {
     val f = rootProject.file("local.properties")
     if (f.exists()) f.inputStream().use { load(it) }
 }
-// seedKeys=false en local.properties → la app se compila SIN tus claves (APK para otra persona, o para probar la
-// guía de configuración como en una instalación nueva). Por defecto (sin la línea) se incluyen como valores iniciales.
 val seedKeys: Boolean = localProps.getProperty("seedKeys")?.trim()?.lowercase() != "false"
 fun seed(name: String): String = if (seedKeys) localProps.getProperty(name) ?: "" else ""
 val rdToken: String = seed("rdToken")
-// API key gratuita de https://subdl.com (opcional): activa SubDL en "Subtítulos externos".
 val subdlApiKey: String = seed("subdlApiKey")
 val tmdbApiKey: String = seed("tmdbApiKey")
-// App "Bambi" registrada en Trakt (app.trakt.tv/settings/apps). No es una clave personal: identifica a la app, así
-// que va también en los APK sin claves (seedKeys=false). Desde oct-2026 Trakt solo da Client ID; el secreto es opcional.
 val traktClientId: String = localProps.getProperty("traktClientId")?.trim() ?: ""
 val traktClientSecret: String = localProps.getProperty("traktClientSecret")?.trim() ?: ""
-// La misma Redirect URI que se puso al crear la app en developer.trakt.tv (las apps "Production" exigen https).
 val traktRedirectUri: String = localProps.getProperty("traktRedirectUri")?.trim() ?: "urn:ietf:wg:oauth:2.0:oob"
 
 android {
@@ -35,8 +29,8 @@ android {
         applicationId = "com.dalton.tv"
         minSdk = 21
         targetSdk = 35
-        versionCode = 79
-        versionName = "73 IPTV Modificación 10"
+        versionCode = 80
+        versionName = "73 IPTV Modificación 11"
         manifestPlaceholders["appLabel"] = "@string/app_name"
 
         buildConfigField("String", "RD_TOKEN", "\"$rdToken\"")
@@ -71,9 +65,9 @@ android {
 
     buildTypes {
         debug {
-            applicationIdSuffix = ".iptvmod6"
-            versionNameSuffix = "-mod10-pruebas"
-            manifestPlaceholders["appLabel"] = "D+ IPTV Mod. 10 (pruebas)"
+            applicationIdSuffix = ".iptvmod11"
+            versionNameSuffix = "-mod11-pruebas"
+            manifestPlaceholders["appLabel"] = "D+ IPTV Mod. 11 (pruebas)"
         }
         release {
             isMinifyEnabled = false
