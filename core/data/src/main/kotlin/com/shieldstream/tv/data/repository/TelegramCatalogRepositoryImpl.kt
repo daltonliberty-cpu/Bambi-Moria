@@ -31,12 +31,13 @@ class TelegramCatalogRepositoryImpl @Inject constructor(
             val displayName = item["display_name"]?.jsonPrimitive?.contentOrNull.orEmpty()
             val title = displayName.ifBlank { item["normalized_title"]?.jsonPrimitive?.contentOrNull ?: "Vídeo $id" }
             val year = item["year"]?.jsonPrimitive?.intOrNull
+            val sourceCount = item["source_count"]?.jsonPrimitive?.intOrNull ?: 0
             CatalogItem(
                 id = "tg_$id",
                 imdbId = null,
                 type = MediaType.MOVIE,
                 title = title,
-                overview = "",
+                overview = if (sourceCount > 0) "$sourceCount enlaces disponibles en Telegram" else "",
                 posterUrl = null,
                 backdropUrl = null,
                 year = year,
