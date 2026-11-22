@@ -1,7 +1,7 @@
 package com.shieldstream.tv.data.repository
 
 import android.net.Uri
-import com.shieldstream.tv.data.security.TokenStore
+import com.shieldstream.tv.data.security.TelegramDeviceAuth
 import com.shieldstream.tv.data.subtitles.SubtitleHttp
 import com.shieldstream.tv.domain.TelegramCatalogPage
 import com.shieldstream.tv.domain.TelegramCatalogRepository
@@ -23,7 +23,7 @@ import kotlinx.coroutines.withContext
 
 @Singleton
 class TelegramCatalogRepositoryImpl @Inject constructor(
-    private val store: TokenStore,
+    private val deviceAuth: TelegramDeviceAuth,
     private val http: SubtitleHttp,
 ) : TelegramCatalogRepository {
     override suspend fun catalog(limit: Int, offset: Int, query: String?): TelegramCatalogPage = withContext(Dispatchers.IO) {
@@ -69,10 +69,8 @@ class TelegramCatalogRepositoryImpl @Inject constructor(
             ?: throw IOException("El servidor no devolvió un enlace de reproducción válido")
     }
 
-    private fun requestJson(path: String): kotlinx.serialization.json.JsonObject {
-        val token = store.getSecret(TokenStore.TELEGRAM_API_TOKEN)
-            ?.takeIf { it.isNotBlank() }
-            ?: throw IllegalStateException("Configura la clave de acceso de D+ Streaming en Ajustes")
+    private suspend fun requestJson(path: String): kotlinx.serialization.json.JsonObject {
+        val token = deviceAuth.credential()
         val request = Request.Builder()
             .url(BASE_URL + path)
             .header("Authorization", "Bearer $token")
