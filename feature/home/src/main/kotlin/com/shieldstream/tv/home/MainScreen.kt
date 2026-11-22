@@ -95,7 +95,7 @@ fun MainScreen(
                 onBack = { category = null },
             )
             // Buscar y Mi lista: menú arriba fijo y la pantalla debajo. Atrás (fuera del menú) → menú.
-            tab == TopTab.SEARCH || tab == TopTab.MY_LIST || tab == TopTab.IPTV || tab == TopTab.TELEGRAM -> {
+            tab == TopTab.SEARCH || tab == TopTab.MY_LIST || tab == TopTab.IPTV -> {
                 var topBarFocused by remember { mutableStateOf(false) }
                 Column(Modifier.fillMaxSize().onBackKey(enabled = !topBarFocused) { focusTopBar() }) {
                     topBar(Modifier.onFocusChanged { topBarFocused = it.hasFocus })
@@ -104,8 +104,6 @@ fun MainScreen(
                             SearchScreen(onItemClick = onOpenItem)
                         } else if (tab == TopTab.IPTV) {
                             IptvScreen(onOpenChannel = onOpenIptvChannel)
-                        } else if (tab == TopTab.TELEGRAM) {
-                            TelegramScreen(onItemClick = onOpenItem)
                         } else {
                             saveable.SaveableStateProvider("tab_${tab.name}") { MyListScreen(onItemClick = onOpenItem) }
                         }
