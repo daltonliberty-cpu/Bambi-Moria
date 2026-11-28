@@ -2,6 +2,7 @@ package com.shieldstream.tv.network.di
 
 import com.shieldstream.tv.model.Lang
 import com.shieldstream.tv.network.api.PelisApi
+import com.shieldstream.tv.network.api.PelisApi
 import com.shieldstream.tv.network.api.RealDebridApi
 import com.shieldstream.tv.network.api.TmdbApi
 import com.shieldstream.tv.network.api.TorrentioApi
@@ -27,6 +28,7 @@ object ApiConfig {
     const val REAL_DEBRID_BASE_URL = "https://api.real-debrid.com/"
     const val TORRENTIO_BASE_URL = "https://torrentio.strem.fun/"
     const val TMDB_BASE_URL = "https://api.themoviedb.org/"
+    const val PELIS_BASE_URL = "https://pelis-addon.com/"
     const val PELIS_BASE_URL = "https://pelis-addon.com/"
 }
 
@@ -63,6 +65,11 @@ object NetworkModule {
     @Singleton
     fun provideTorrentioApi(client: OkHttpClient, json: Json): TorrentioApi =
         buildRetrofit(ApiConfig.TORRENTIO_BASE_URL, client, json).create(TorrentioApi::class.java)
+
+    @Provides
+    @Singleton
+    fun providePelisApi(client: OkHttpClient, json: Json): PelisApi =
+        buildRetrofit(ApiConfig.PELIS_BASE_URL, client, json).create(PelisApi::class.java)
 
     @Provides
     @Singleton
