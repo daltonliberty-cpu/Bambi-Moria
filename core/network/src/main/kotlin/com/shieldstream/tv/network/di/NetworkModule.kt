@@ -71,6 +71,11 @@ object NetworkModule {
 
     @Provides
     @Singleton
+    fun providePelisApi(client: OkHttpClient, json: Json): PelisApi =
+        buildRetrofit(ApiConfig.PELIS_BASE_URL, client, json).create(PelisApi::class.java)
+
+    @Provides
+    @Singleton
     fun provideTmdbApi(client: OkHttpClient, json: Json): TmdbApi {
         // Todo TMDB en el idioma de la app (títulos, sinopsis, géneros, episodios). Se lee en cada petición,
         // pero solo cambia al reiniciar la app (ver Lang).
