@@ -87,7 +87,7 @@ jobs:
       - name: Upload signed APK
         uses: actions/upload-artifact@v4
         with:
-          name: D+-v73-IPTV-Modificacion-16-instalacion-limpia
-          path: release-apk/D+-v73-IPTV-Modificacion-16-instalacion-limpia.apk
+          name: D+-v73-IPTV-Modificacion-16-build86-catalogo-pruebas
+          path: release-apk/D+-v73-IPTV-Modificacion-16-build86-catalogo-pruebas.apk
           if-no-files-found: error
           retention-days: 30
