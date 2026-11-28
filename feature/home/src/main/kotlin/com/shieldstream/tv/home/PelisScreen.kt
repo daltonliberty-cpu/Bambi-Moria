@@ -1,4 +1,5 @@
 package com.shieldstream.tv.home
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -46,16 +47,13 @@ class PelisViewModel @Inject constructor(private val repository: PelisCatalogRep
         if (_state.value.loading && (_state.value.latest.isNotEmpty() || _state.value.discovery.isNotEmpty())) return
         _state.value = _state.value.copy(loading = true, error = null)
         viewModelScope.launch {
-            runCatching {
-                val latest = repository.latest()
-                val available = repository.availableForDiscovery()
-                latest to available
-            }.onSuccess { (latest, available) ->
-                originalDiscovery = available
-                _state.value = PelisUiState(latest, available.shuffled(), loading = false)
-            }.onFailure { error ->
-                _state.value = _state.value.copy(loading = false, error = error.message ?: "No se pudo cargar PeLis")
-            }
+            runCatching { repository.loadCatalogs() }
+                .onSuccess { catalogs ->
+                    originalDiscovery = catalogs.available
+                    _state.value = PelisUiState(catalogs.latest, catalogs.available.shuffled(), loading = false)
+                }.onFailure { error ->
+                    _state.value = _state.value.copy(loading = false, error = error.message ?: "No se pudo cargar PeLis")
+                }
         }
     }
     fun shuffle() {
