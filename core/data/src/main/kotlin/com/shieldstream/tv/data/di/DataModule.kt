@@ -2,6 +2,7 @@ package com.shieldstream.tv.data.di
 
 import com.shieldstream.tv.data.repository.ApiKeysRepositoryImpl
 import com.shieldstream.tv.data.repository.TelegramCatalogRepositoryImpl
+import com.shieldstream.tv.data.repository.PelisCatalogRepositoryImpl
 import com.shieldstream.tv.data.moria.MoriaDatabaseManagerImpl
 import com.shieldstream.tv.domain.MoriaDatabaseManager
 import com.shieldstream.tv.data.repository.TorrentioLinkResolverImpl
@@ -12,6 +13,7 @@ import com.shieldstream.tv.data.repository.CatalogRepositoryImpl
 import com.shieldstream.tv.data.repository.PelisCatalogRepositoryImpl
 import com.shieldstream.tv.domain.ApiKeysRepository
 import com.shieldstream.tv.domain.TelegramCatalogRepository
+import com.shieldstream.tv.domain.PelisCatalogRepository
 import com.shieldstream.tv.domain.PelisCatalogRepository
 import com.shieldstream.tv.data.repository.RealDebridRepositoryImpl
 import com.shieldstream.tv.data.repository.SettingsRepositoryImpl
@@ -61,6 +63,10 @@ abstract class DataModule {
     abstract fun bindCatalogRepository(impl: CatalogRepositoryImpl): CatalogRepository
     @Binds @Singleton
     abstract fun bindTelegramCatalogRepository(impl: TelegramCatalogRepositoryImpl): TelegramCatalogRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindPelisCatalogRepository(impl: PelisCatalogRepositoryImpl): PelisCatalogRepository
     @Binds @Singleton
     abstract fun bindPelisCatalogRepository(impl: PelisCatalogRepositoryImpl): PelisCatalogRepository
     @Binds @Singleton
