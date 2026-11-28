@@ -2,7 +2,6 @@ package com.shieldstream.tv.network.di
 
 import com.shieldstream.tv.model.Lang
 import com.shieldstream.tv.network.api.PelisApi
-import com.shieldstream.tv.network.api.PelisApi
 import com.shieldstream.tv.network.api.RealDebridApi
 import com.shieldstream.tv.network.api.TmdbApi
 import com.shieldstream.tv.network.api.TorrentioApi
@@ -29,12 +28,14 @@ object ApiConfig {
     const val TORRENTIO_BASE_URL = "https://torrentio.strem.fun/"
     const val TMDB_BASE_URL = "https://api.themoviedb.org/"
     const val PELIS_BASE_URL = "https://pelis-addon.com/"
-    const val PELIS_BASE_URL = "https://pelis-addon.com/"
+    // La clave de TMDB ya no va en el código: se guarda cifrada en el dispositivo y se cambia en Ajustes
+    // (la primera vez se rellena con tmdbApiKey de local.properties, que no se sube a git).
 }
 
 @Module
 @InstallIn(SingletonComponent::class)
 object NetworkModule {
+
     @Provides
     @Singleton
     fun provideJson(): Json = Json {
@@ -45,12 +46,14 @@ object NetworkModule {
     @Provides
     @Singleton
     fun provideOkHttpClient(@ApplicationContext context: Context): OkHttpClient = OkHttpClient.Builder()
+        // Conexión corta: con una IP bloqueada (ver CloudflareFallbackDns) se pasa enseguida a la siguiente.
         .connectTimeout(5, TimeUnit.SECONDS)
         .dns(com.shieldstream.tv.network.CloudflareFallbackDns)
         .eventListener(com.shieldstream.tv.network.CloudflareFallbackDns.failureListener)
         .readTimeout(30, TimeUnit.SECONDS)
         .writeTimeout(30, TimeUnit.SECONDS)
         .apply {
+            // Registro de peticiones solo en "Bambi (pruebas)": en la release no se imprimen URLs con claves.
             val debuggable = context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
             if (debuggable) addInterceptor(HttpLoggingInterceptor().apply { level = HttpLoggingInterceptor.Level.BASIC })
         }
@@ -68,17 +71,9 @@ object NetworkModule {
 
     @Provides
     @Singleton
-    fun providePelisApi(client: OkHttpClient, json: Json): PelisApi =
-        buildRetrofit(ApiConfig.PELIS_BASE_URL, client, json).create(PelisApi::class.java)
-
-    @Provides
-    @Singleton
-    fun providePelisApi(client: OkHttpClient, json: Json): PelisApi =
-        buildRetrofit(ApiConfig.PELIS_BASE_URL, client, json).create(PelisApi::class.java)
-
-    @Provides
-    @Singleton
     fun provideTmdbApi(client: OkHttpClient, json: Json): TmdbApi {
+        // Todo TMDB en el idioma de la app (títulos, sinopsis, géneros, episodios). Se lee en cada petición,
+        // pero solo cambia al reiniciar la app (ver Lang).
         val tmdbClient = client.newBuilder()
             .addInterceptor { chain ->
                 val request = chain.request()
@@ -93,6 +88,7 @@ object NetworkModule {
     @Singleton
     @Named("iptvPrivate")
     fun providePrivateIptvClient(client: OkHttpClient): OkHttpClient = client.newBuilder().apply {
+        // Las URL de Xtream/M3U pueden llevar credenciales: nunca las escribimos en el log HTTP.
         interceptors().removeAll { it is HttpLoggingInterceptor }
     }.build()
 
