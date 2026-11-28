@@ -37,18 +37,23 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
+/** Pestañas del menú superior. */
 enum class TopTab(val label: String) {
     SEARCH(tr("Buscar", "Search")),
     HOME(tr("Inicio", "Home")),
     TV(tr("Series", "TV Shows")),
     MOVIES(tr("Películas", "Movies")),
     PELIS("PeLis"),
-    PELIS("PeLis"),
     IPTV("IPTV"),
     TELEGRAM("Telegram"),
+    /** Todo lo guardado con el botón «Mi lista» de las fichas (la fila del Inicio solo enseña lo último). */
     MY_LIST(tr("Mi lista", "My list")),
 }
 
+/**
+ * Menú superior estilo Netflix: 🔍 · Inicio · Series · Películas · Mi lista centrados y ⚙ Ajustes a la derecha.
+ * Para que ▲ desde la portada caiga en la pestaña activa, la pantalla usa focusProperties { up = selectedRequester }.
+ */
 @Composable
 fun TopBar(
     selected: TopTab,
@@ -56,15 +61,24 @@ fun TopBar(
     onSettings: () -> Unit,
     selectedRequester: FocusRequester,
     modifier: Modifier = Modifier,
+    /** Perfil activo (inicial y color): avatar junto a Ajustes para cambiar de perfil, como en Netflix. */
     profileInitial: String? = null,
     profileAvatar: Int = 0,
     onProfile: () -> Unit = {},
     showIptv: Boolean = false,
 ) {
-    Box(modifier.fillMaxWidth().height(64.dp)) {
-        DaltonBrand(Modifier.align(Alignment.CenterStart).padding(start = 32.dp), markSize = 58.dp)
+    Box(
+        modifier
+            .fillMaxWidth()
+            .height(64.dp),
+    ) {
+        // Marca Dalton+ en la esquina superior izquierda.
+        DaltonBrand(
+            modifier = Modifier.align(Alignment.CenterStart).padding(start = 32.dp),
+            markSize = 58.dp,
+        )
         Row(
-            Modifier.align(Alignment.Center),
+            modifier = Modifier.align(Alignment.Center),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -79,29 +93,55 @@ fun TopBar(
             }
         }
         Row(
-            Modifier.align(Alignment.CenterEnd).padding(end = 32.dp),
+            modifier = Modifier.align(Alignment.CenterEnd).padding(end = 32.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            if (profileInitial != null) ProfileButton(profileInitial, profileAvatar, onProfile)
-            TopBarItem(icon = AppIcons.Settings, label = null, selected = false, onClick = onSettings)
+            if (profileInitial != null) {
+                ProfileButton(initial = profileInitial, avatar = profileAvatar, onClick = onProfile)
+            }
+            TopBarItem(
+                icon = AppIcons.Settings,
+                label = null,
+                selected = false,
+                onClick = onSettings,
+            )
         }
     }
 }
 
+/** Avatar pequeño del perfil activo: OK → "¿Quién está viendo?" para cambiar de perfil. */
 @Composable
 private fun ProfileButton(initial: String, avatar: Int, onClick: () -> Unit) {
     var focused by remember { mutableStateOf(false) }
     val scale by animateFloatAsState(if (focused) 1.12f else 1f, label = "profileScale")
     Box(
-        Modifier.graphicsLayer { scaleX = scale; scaleY = scale }
-            .border(2.dp, if (focused) Color(0xFFF5B942) else Color.Transparent, RoundedCornerShape(8.dp))
-            .padding(3.dp).onFocusChanged { focused = it.isFocused }.tvClickable(onClick = onClick),
-    ) { ProfileAvatar(initial = initial, avatar = avatar, size = 32.dp) }
+        Modifier
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
+            .border(
+                width = 2.dp,
+                color = if (focused) Color(0xFFF5B942) else Color.Transparent,
+                shape = RoundedCornerShape(8.dp),
+            )
+            .padding(3.dp)
+            .onFocusChanged { focused = it.isFocused }
+            .tvClickable(onClick = onClick),
+    ) {
+        ProfileAvatar(initial = initial, avatar = avatar, size = 32.dp)
+    }
 }
 
 @Composable
-private fun TopBarItem(icon: ImageVector?, label: String?, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+private fun TopBarItem(
+    icon: ImageVector?,
+    label: String?,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     var focused by remember { mutableStateOf(false) }
     val scale by animateFloatAsState(if (focused) 1.06f else 1f, label = "topBarScale")
     val background = when {
@@ -115,14 +155,29 @@ private fun TopBarItem(icon: ImageVector?, label: String?, selected: Boolean, on
         else -> Color.White.copy(alpha = 0.75f)
     }
     Box(
-        modifier.graphicsLayer { scaleX = scale; scaleY = scale }
+        modifier = modifier
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
+            // Fondo dibujado ya redondeado (sin clip): en la Shield el clip de una capa escalada
+            // se perdía y la pastilla enfocada salía cuadrada.
             .background(background, RoundedCornerShape(50))
             .onFocusChanged { focused = it.isFocused }
             .tvClickable(onClick = onClick)
             .padding(horizontal = if (label != null) 18.dp else 10.dp, vertical = 7.dp),
         contentAlignment = Alignment.Center,
     ) {
-        if (icon != null) Icon(icon, contentDescription = label, tint = foreground, modifier = Modifier.size(22.dp))
-        else if (label != null) Text(label, color = foreground, style = MaterialTheme.typography.titleMedium.copy(fontWeight = if (selected || focused) FontWeight.Bold else FontWeight.Medium))
+        if (icon != null) {
+            Icon(icon, contentDescription = label, tint = foreground, modifier = Modifier.size(22.dp))
+        } else if (label != null) {
+            Text(
+                text = label,
+                color = foreground,
+                style = MaterialTheme.typography.titleMedium.copy(
+                    fontWeight = if (selected || focused) FontWeight.Bold else FontWeight.Medium,
+                ),
+            )
+        }
     }
 }
