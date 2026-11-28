@@ -43,6 +43,7 @@ enum class TopTab(val label: String) {
     TV(tr("Series", "TV Shows")),
     MOVIES(tr("Películas", "Movies")),
     PELIS("PeLis"),
+    PELIS("PeLis"),
     IPTV("IPTV"),
     TELEGRAM("Telegram"),
     MY_LIST(tr("Mi lista", "My list")),
