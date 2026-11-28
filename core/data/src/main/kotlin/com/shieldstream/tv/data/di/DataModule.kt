@@ -9,8 +9,10 @@ import com.shieldstream.tv.data.repository.AllDebridLinkResolverImpl
 import com.shieldstream.tv.domain.AllDebridLinkResolver
 import com.shieldstream.tv.domain.TorrentioLinkResolver
 import com.shieldstream.tv.data.repository.CatalogRepositoryImpl
+import com.shieldstream.tv.data.repository.PelisCatalogRepositoryImpl
 import com.shieldstream.tv.domain.ApiKeysRepository
 import com.shieldstream.tv.domain.TelegramCatalogRepository
+import com.shieldstream.tv.domain.PelisCatalogRepository
 import com.shieldstream.tv.data.repository.RealDebridRepositoryImpl
 import com.shieldstream.tv.data.repository.SettingsRepositoryImpl
 import com.shieldstream.tv.data.repository.WatchProgressRepositoryImpl
@@ -43,72 +45,40 @@ import javax.inject.Singleton
 @Module
 @InstallIn(SingletonComponent::class)
 abstract class DataModule {
-
-    @Binds
-    @Singleton
+    @Binds @Singleton
     abstract fun bindMoriaDatabaseManager(impl: MoriaDatabaseManagerImpl): MoriaDatabaseManager
-
-    @Binds
-    @Singleton
+    @Binds @Singleton
     abstract fun bindAllDebridLinkResolver(impl: AllDebridLinkResolverImpl): AllDebridLinkResolver
-
-    @Binds
-    @Singleton
+    @Binds @Singleton
     abstract fun bindTorrentioLinkResolver(impl: TorrentioLinkResolverImpl): TorrentioLinkResolver
-
-    @Binds
-    @Singleton
+    @Binds @Singleton
     abstract fun bindApiKeysRepository(impl: ApiKeysRepositoryImpl): ApiKeysRepository
-
-    @Binds
-    @Singleton
+    @Binds @Singleton
     abstract fun bindSettingsRepository(impl: SettingsRepositoryImpl): SettingsRepository
-
-    @Binds
-    @Singleton
+    @Binds @Singleton
     abstract fun bindRealDebridRepository(impl: RealDebridRepositoryImpl): RealDebridRepository
-
-    @Binds
-    @Singleton
+    @Binds @Singleton
     abstract fun bindCatalogRepository(impl: CatalogRepositoryImpl): CatalogRepository
-
-    @Binds
-    @Singleton
+    @Binds @Singleton
     abstract fun bindTelegramCatalogRepository(impl: TelegramCatalogRepositoryImpl): TelegramCatalogRepository
-
-    @Binds
-    @Singleton
+    @Binds @Singleton
+    abstract fun bindPelisCatalogRepository(impl: PelisCatalogRepositoryImpl): PelisCatalogRepository
+    @Binds @Singleton
     abstract fun bindWatchPlatformRepository(impl: HomeExtrasSource): WatchPlatformRepository
-
-    @Binds
-    @Singleton
+    @Binds @Singleton
     abstract fun bindIptvRepository(impl: XtreamIptvRepositoryImpl): IptvRepository
-
-    @Binds
-    @Singleton
+    @Binds @Singleton
     abstract fun bindWatchProgressRepository(impl: WatchProgressRepositoryImpl): WatchProgressRepository
-
-    @Binds
-    @Singleton
+    @Binds @Singleton
     abstract fun bindSubtitleRepository(impl: SubtitleRepositoryImpl): SubtitleRepository
-
-    @Binds
-    @Singleton
+    @Binds @Singleton
     abstract fun bindProfileRepository(impl: ProfileRepositoryImpl): ProfileRepository
-
-    @Binds
-    @Singleton
+    @Binds @Singleton
     abstract fun bindTraktRepository(impl: TraktRepositoryImpl): TraktRepository
-
-    @Binds
-    @Singleton
+    @Binds @Singleton
     abstract fun bindUpdateRepository(impl: UpdateRepositoryImpl): UpdateRepository
-
-    @Binds
-    @Singleton
+    @Binds @Singleton
     abstract fun bindSkipSegmentsRepository(impl: IntroDbRepository): SkipSegmentsRepository
-
-    @Binds
-    @Singleton
+    @Binds @Singleton
     abstract fun bindMyListRepository(impl: MyListRepositoryImpl): MyListRepository
 }
