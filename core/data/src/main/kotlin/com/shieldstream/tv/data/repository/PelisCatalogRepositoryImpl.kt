@@ -15,8 +15,8 @@ import javax.inject.Singleton
 class PelisCatalogRepositoryImpl @Inject constructor(private val api: PelisApi) : PelisCatalogRepository {
     override suspend fun loadCatalogs(): PelisCatalogSnapshot = coroutineScope {
         val catalogs = listOf(
-            Catalog("movie", "added-movies", latest = true),
-            Catalog("series", "added-series", latest = true),
+            Catalog("movie", "added-movies"),
+            Catalog("series", "added-series"),
             Catalog("movie", "new-movies"),
             Catalog("series", "new-series"),
         )
@@ -45,6 +45,6 @@ class PelisCatalogRepositoryImpl @Inject constructor(private val api: PelisApi) 
             )
         }
 
-    private data class Catalog(val type: String, val id: String, val latest: Boolean = false)
+    private data class Catalog(val type: String, val id: String)
     private companion object { const val CONFIG_ID = "ORUxr79P0NDgzbIyp3pveJgC" }
 }
