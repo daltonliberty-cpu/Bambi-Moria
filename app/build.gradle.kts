@@ -24,6 +24,7 @@ val traktRedirectUri: String = localProps.getProperty("traktRedirectUri")?.trim(
 android {
     namespace = "com.shieldstream.tv"
     compileSdk = 35
+
     defaultConfig {
         applicationId = "com.dalton.tv"
         minSdk = 21
@@ -31,6 +32,7 @@ android {
         versionCode = 85
         versionName = "73 IPTV Modificación 16"
         manifestPlaceholders["appLabel"] = "@string/app_name"
+
         buildConfigField("String", "RD_TOKEN", "\"$rdToken\"")
         buildConfigField("String", "SUBDL_API_KEY", "\"$subdlApiKey\"")
         buildConfigField("String", "TMDB_API_KEY", "\"$tmdbApiKey\"")
@@ -38,12 +40,20 @@ android {
         buildConfigField("String", "TRAKT_CLIENT_SECRET", "\"$traktClientSecret\"")
         buildConfigField("String", "TRAKT_REDIRECT_URI", "\"$traktRedirectUri\"")
     }
-    buildFeatures { compose = true; buildConfig = true }
+
+    buildFeatures {
+        compose = true
+        buildConfig = true
+    }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
-    kotlinOptions { jvmTarget = "17" }
+    kotlinOptions {
+        jvmTarget = "17"
+    }
+
     signingConfigs {
         create("release") {
             storeFile = rootProject.file(System.getenv("RELEASE_KEYSTORE_PATH") ?: (localProps.getProperty("releaseStoreFile") ?: "keystore/butaca.keystore"))
@@ -52,6 +62,7 @@ android {
             keyPassword = System.getenv("RELEASE_KEY_PASSWORD") ?: (localProps.getProperty("releaseKeyPassword") ?: "android")
         }
     }
+
     buildTypes {
         debug {
             applicationIdSuffix = ".iptvmod16"
@@ -78,6 +89,7 @@ dependencies {
     implementation(project(":feature:details"))
     implementation(project(":feature:player"))
     implementation(project(":feature:settings"))
+
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.compose.ui)
     implementation(libs.androidx.compose.foundation)
@@ -90,6 +102,7 @@ dependencies {
     implementation(libs.coil)
     implementation(files("libs/media3-decoder-av1-1.6.0.aar"))
     implementation(libs.kotlinx.coroutines.android)
+
     implementation(libs.hilt.android)
     ksp(libs.hilt.compiler)
 }
