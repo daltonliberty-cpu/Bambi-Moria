@@ -30,10 +30,16 @@ class PelisCatalogRepositoryImpl @Inject constructor(private val api: PelisApi) 
 
     private suspend fun fetch(catalog: Catalog): List<CatalogItem> =
         api.catalog(CONFIG_ID, catalog.type, catalog.id).metas.mapNotNull { meta ->
-            val tmdbId = meta.id.removePrefix("tmdb:").toLongOrNull() ?: return@mapNotNull null
+            val posterQuery = meta.poster.orEmpty().substringAfter('?', "")
+                .split('&').mapNotNull { part ->
+                    part.split('=', limit = 2).takeIf { it.size == 2 }?.let { it[0] to it[1] }
+                }.toMap()
+            val tmdbId = meta.id.removePrefix("tmdb:").toLongOrNull()
+                ?: posterQuery["tmdb_id"]?.toLongOrNull()
+                ?: return@mapNotNull null
             CatalogItem(
                 id = tmdbId.toString(),
-                imdbId = meta.id.takeIf { it.startsWith("tt") },
+                imdbId = meta.id.takeIf { it.startsWith("tt") } ?: posterQuery["imdb_id"],
                 type = if (catalog.type == "series") MediaType.TV else MediaType.MOVIE,
                 title = meta.name,
                 overview = meta.description.orEmpty(),
