@@ -36,6 +36,7 @@ class AllDebridMagnetResolverImpl @Inject constructor(
         uploaded.optJSONObject("error")?.let { throw IOException(it.optString("message", "AllDebrid rechazó el magnet")) }
         val id = uploaded.optLong("id", 0L)
         if (id <= 0L) throw IOException("AllDebrid no devolvió el identificador del torrent")
+        var keep = false
         try {
             var ready = uploaded.optBoolean("ready", false)
             repeat(20) {
@@ -56,10 +57,12 @@ class AllDebridMagnetResolverImpl @Inject constructor(
             val videos = flatten(tree).filter { file -> file.url.isNotBlank() && VIDEO_EXTENSIONS.any { file.name.endsWith(it, true) } }
             if (videos.isEmpty()) throw IOException("El torrent no contiene archivos de vídeo compatibles")
             val selected = choose(videos, source)
-            linkResolver.resolve(selected.url)
+            val finalUrl = linkResolver.resolve(selected.url)
+            keep = true
+            finalUrl
         } finally {
-            // El enlace desbloqueado ya es independiente: liberar el magnet evita ocupar slots de la cuenta.
-            runCatching { post("/v4/magnet/delete", key, listOf("id" to id.toString())) }
+            // Conservar los magnets listos para reutilizar la caché; limpiar solo intentos fallidos/no disponibles.
+            if (!keep) runCatching { post("/v4/magnet/delete", key, listOf("id" to id.toString())) }
         }
     }
 
