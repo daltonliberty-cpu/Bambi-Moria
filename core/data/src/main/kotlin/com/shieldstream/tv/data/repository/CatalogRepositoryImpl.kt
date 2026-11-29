@@ -34,6 +34,7 @@ import com.shieldstream.tv.model.Season
 import com.shieldstream.tv.model.StreamSource
 import com.shieldstream.tv.network.api.TmdbApi
 import com.shieldstream.tv.network.api.TorrentioApi
+import com.shieldstream.tv.network.api.PelisApi
 import com.shieldstream.tv.data.security.TokenStore
 import com.shieldstream.tv.data.moria.MoriaDatabaseReader
 import com.shieldstream.tv.data.moria.MoriaCatalogEntry
@@ -70,6 +71,7 @@ class CatalogRepositoryImpl @Inject constructor(
     private val profiles: com.shieldstream.tv.domain.ProfileRepository,
     private val moria: MoriaDatabaseReader,
     private val telegram: TelegramCatalogRepository,
+    private val pelisApi: PelisApi,
 ) : CatalogRepository {
 
     /** Perfil infantil activo: Inicio, portada y búsqueda solo con contenido para niños. */
@@ -343,6 +345,24 @@ class CatalogRepositoryImpl @Inject constructor(
     }
 
     override fun getStreams(item: CatalogItem, episode: Episode?): Flow<StreamResults> = channelFlow {
+        // PeLis devuelve enlaces /play/ del addon. Se validan en ResolveStreamUseCase antes de reproducir.
+        val pelisSources = if (kids || item.id.toLongOrNull() == null) emptyList() else runCatching {
+            val type = if (item.type == MediaType.TV) "series" else "movie"
+            pelisApi.streams("ORUxr79P0NDgzbIyp3pveJgC", type, "tmdb%3A${item.id}").streams.mapNotNull { stream ->
+                val url = stream.url?.takeIf { it.startsWith("https://pelis-addon.com/") } ?: return@mapNotNull null
+                val label = listOf(stream.name, stream.description).filter { it.isNotBlank() }.joinToString("\\n")
+                StreamSource(
+                    id = "PELIS:${url.hashCode()}", title = label.ifBlank { item.title },
+                    infoHash = "pelis:${url.hashCode()}", fileIdx = null, magnet = "",
+                    quality = Quality.fromName(label), hdrType = HdrType.fromName(label),
+                    sizeBytes = stream.behaviorHints?.videoSize ?: 0L, seeders = null,
+                    isCached = stream.name.contains("⚡"), fileName = stream.behaviorHints?.filename,
+                    pelisPlayUrl = url, debrid = "AllDebrid", provider = "PeLis",
+                    season = episode?.season, episode = episode?.number,
+                )
+            }
+        }.onFailure { Log.w("Catalog", "PeLis no devolvió fuentes para «${item.title}»: ${it.message}") }.getOrDefault(emptyList())
+
         // MORIA se consulta por TMDB ID y no necesita IMDb. Se buscan primero sus enlaces para que
         // una ficha sin IMDb (o una caída de la consulta externa) no impida mostrar las fuentes MORIA.
         val moriaSources = if (!moria.isAvailable() || store.getSecret(TokenStore.keyNameFor(ApiService.ALLDEBRID)).isNullOrBlank()) {
@@ -419,7 +439,7 @@ class CatalogRepositoryImpl @Inject constructor(
         val lock = Mutex()
         // Secciones: Torrentio, AIOStreams, Moria y "The Pirate Bay".
         fun snapshot(): StreamResults {
-            val sources = telegramSources + moriaSources + providers.flatMap { p ->
+            val sources = pelisSources + telegramSources + moriaSources + providers.flatMap { p ->
                 done[p]?.getOrNull().orEmpty().map { it.copy(id = "${p.name}:${it.id}", provider = p.section) }
             }.distinctBy { it.provider + ":" + if (it.resolveUrl == null) it.infoHash.lowercase() else it.id }
             val sections = providers.groupBy { it.section }
