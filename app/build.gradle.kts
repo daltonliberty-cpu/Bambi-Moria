@@ -70,7 +70,8 @@ android {
             manifestPlaceholders["appLabel"] = "D+ IPTV Mod. 17 (pruebas)"
         }
         release {
-            manifestPlaceholders["appLabel"] = "D+ IPTV Mod. 17"
+            manifestPlaceholders["appLabel"] = "D+ IPTV Mod. 17 (pruebas)"
+            versionNameSuffix = "-mod17-pruebas"
             isMinifyEnabled = false
             isShrinkResources = false
             signingConfig = signingConfigs.getByName("release")
