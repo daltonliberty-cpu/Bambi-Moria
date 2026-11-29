@@ -346,11 +346,11 @@ class CatalogRepositoryImpl @Inject constructor(
 
     override fun getStreams(item: CatalogItem, episode: Episode?): Flow<StreamResults> = channelFlow {
         // PeLis devuelve enlaces /play/ del addon. Se validan en ResolveStreamUseCase antes de reproducir.
-        val pelisSources = if (kids || item.id.toLongOrNull() == null) emptyList() else runCatching { withTimeout(PROVIDER_TIMEOUT_MS) {
+        val pelisSources = if (kids || item.id.toLongOrNull() == null) emptyList() else runCatching { withTimeout(10_000) {
             val type = if (item.type == MediaType.TV) "series" else "movie"
             pelisApi.streams("ORUxr79P0NDgzbIyp3pveJgC", type, "tmdb%3A${item.id}").streams.mapNotNull { stream ->
                 val url = stream.url?.takeIf { it.startsWith("https://pelis-addon.com/") } ?: return@mapNotNull null
-                val label = listOf(stream.name, stream.description).filter { it.isNotBlank() }.joinToString("\\n")
+                val label = listOf(stream.name, stream.description).filter { it.isNotBlank() }.joinToString("\n")
                 StreamSource(
                     id = "PELIS:${url.hashCode()}", title = label.ifBlank { item.title },
                     infoHash = "pelis:${url.hashCode()}", fileIdx = null, magnet = "",

@@ -160,7 +160,7 @@ class DetailsViewModel @Inject constructor(
     }
 
     /** Fuentes: las que Real-Debrid ya bloqueó (451) se marcan para no volver a elegirlas. */
-    fun isBlocked(source: StreamSource): Boolean = source.resolveUrl == null && source.debridLinkUrl == null && realDebridRepository.isBlocked(source.infoHash)
+    fun isBlocked(source: StreamSource): Boolean = source.sourceProvider !in setOf("PEERFLIX", "THEPIRATEBAY") && source.pelisPlayUrl == null && source.resolveUrl == null && source.debridLinkUrl == null && realDebridRepository.isBlocked(source.infoHash)
 
     /** Botón "Solo en español" del panel de Fuentes: filtra al momento y queda guardado para la próxima vez. */
     fun toggleSpanishOnly() {

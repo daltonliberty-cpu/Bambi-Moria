@@ -64,7 +64,7 @@ enum class SourceProvider(val title: String, val baseUrl: String?, val torrentio
     /**
      * Addon de Stremio en español: DonTorrent, MejorTorrent, Wolfmax4k… (castellano de verdad) y algo en inglés.
      * Ahora responde en addon.peerflix.mov (26-oct-2026; el 24-oct no). Sin clave: da infoHash y se resuelve con
-     * Real-Debrid en la Shield, como Torrentio. Con otros debrids no (su configuración no es la de Torrentio).
+     * AllDebrid mediante su API de magnets; no pasa por Real-Debrid.
      */
     PEERFLIX("Peerflix", "https://addon.peerflix.mov", false),
     // KnightCrawler (ElfHosted) y ThePirateBay+ se probaron en la Shield (24-oct-2026) y no responden como addon
