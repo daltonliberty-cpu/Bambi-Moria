@@ -1,5 +1,6 @@
 package com.shieldstream.tv.network.api
 import com.shieldstream.tv.network.dto.PelisCatalogResponse
+import com.shieldstream.tv.network.dto.PelisStreamsResponse
 import retrofit2.http.GET
 import retrofit2.http.Path
 interface PelisApi {
