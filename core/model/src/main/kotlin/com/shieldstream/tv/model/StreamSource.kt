@@ -31,6 +31,8 @@ data class StreamSource(
     val debrid: String? = null,
     /** Buscador que la encontró (sección en "Fuentes"). */
     val provider: String = "",
+    /** Identificador interno exacto del buscador, sin perder el agrupamiento visual por sección. */
+    val sourceProvider: String? = null,
     /** Serie: temporada y episodio buscados (para elegir el archivo dentro de un pack de temporada). */
     val season: Int? = null,
     val episode: Int? = null,

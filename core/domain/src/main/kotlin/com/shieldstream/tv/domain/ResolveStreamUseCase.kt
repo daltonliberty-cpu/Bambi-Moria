@@ -45,7 +45,7 @@ class ResolveStreamUseCase(
         }
 
         // Peerflix y The Pirate Bay son torrents puros: no deben caer nunca en el flujo de Real-Debrid.
-        if (source.provider.contains("Peerflix", ignoreCase = true) || source.provider.contains("The Pirate Bay", ignoreCase = true)) {
+        if (source.sourceProvider == "PEERFLIX" || source.sourceProvider == "THEPIRATEBAY") {
             emit(ResolveState.Progress(tr("Comprobando torrent con AllDebrid…", "Checking torrent with AllDebrid…")))
             emit(ResolveState.Ready(allDebridMagnets.resolve(source)))
             return@flow

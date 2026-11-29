@@ -440,7 +440,7 @@ class CatalogRepositoryImpl @Inject constructor(
         // Secciones: Torrentio, AIOStreams, Moria y "The Pirate Bay".
         fun snapshot(): StreamResults {
             val sources = pelisSources + telegramSources + moriaSources + providers.flatMap { p ->
-                done[p]?.getOrNull().orEmpty().map { it.copy(id = "${p.name}:${it.id}", provider = p.section) }
+                done[p]?.getOrNull().orEmpty().map { it.copy(id = "${p.name}:${it.id}", provider = p.section, sourceProvider = p.name) }
             }.distinctBy { it.provider + ":" + if (it.resolveUrl == null) it.infoHash.lowercase() else it.id }
             val sections = providers.groupBy { it.section }
             val withSources = sources.map { it.provider }.toSet()
