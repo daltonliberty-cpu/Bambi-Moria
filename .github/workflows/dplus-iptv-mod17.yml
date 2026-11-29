@@ -75,19 +75,19 @@ jobs:
           test -x "$APK_SIGNER"
           "$APK_SIGNER" verify --verbose --print-certs "$APK"
           AAPT="$(find "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/build-tools" -type f -name aapt | sort -V | tail -n 1)"
-          "$AAPT" dump badging "$APK" | grep -E "^package: name='com.dalton.tv' versionCode='87'"
+          "$AAPT" dump badging "$APK" | grep -E "^package: name='com.dalton.tv' versionCode='88'"
 
       - name: Prepare numbered APK
         shell: bash
         run: |
           set -euo pipefail
           mkdir -p release-apk
-          cp app/build/outputs/apk/release/app-release.apk "release-apk/D+-v73-IPTV-Modificacion-17-build87-completa-pruebas.apk"
+          cp app/build/outputs/apk/release/app-release.apk "release-apk/D+-v73-IPTV-Modificacion-17-build88-completa-pruebas.apk"
 
       - name: Upload signed APK
         uses: actions/upload-artifact@v4
         with:
-          name: D+-v73-IPTV-Modificacion-17-build87-completa-pruebas
-          path: release-apk/D+-v73-IPTV-Modificacion-17-build87-completa-pruebas.apk
+          name: D+-v73-IPTV-Modificacion-17-build88-completa-pruebas
+          path: release-apk/D+-v73-IPTV-Modificacion-17-build88-completa-pruebas.apk
           if-no-files-found: error
           retention-days: 30

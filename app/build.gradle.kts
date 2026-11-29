@@ -29,7 +29,7 @@ android {
         applicationId = "com.dalton.tv"
         minSdk = 21
         targetSdk = 35
-        versionCode = 87
+        versionCode = 88
         versionName = "73 IPTV Modificación 17"
         manifestPlaceholders["appLabel"] = "@string/app_name"
 
