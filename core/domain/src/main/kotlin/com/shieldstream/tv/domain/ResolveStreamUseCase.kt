@@ -30,10 +30,18 @@ class ResolveStreamUseCase(
     private val realDebrid: RealDebridRepository,
     private val torrentio: TorrentioLinkResolver,
     private val allDebrid: AllDebridLinkResolver,
+    private val allDebridMagnets: AllDebridMagnetResolver,
 ) {
     operator fun invoke(source: StreamSource): Flow<ResolveState> = flow {
         source.directUrl?.let {
             emit(ResolveState.Ready(it))
+            return@flow
+        }
+
+        // Peerflix y The Pirate Bay son torrents puros: no deben caer nunca en el flujo de Real-Debrid.
+        if (source.provider.contains("Peerflix", ignoreCase = true) || source.provider.contains("The Pirate Bay", ignoreCase = true)) {
+            emit(ResolveState.Progress(tr("Comprobando torrent con AllDebrid…", "Checking torrent with AllDebrid…")))
+            emit(ResolveState.Ready(allDebridMagnets.resolve(source)))
             return@flow
         }
 
