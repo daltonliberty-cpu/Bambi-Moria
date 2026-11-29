@@ -346,7 +346,7 @@ class CatalogRepositoryImpl @Inject constructor(
 
     override fun getStreams(item: CatalogItem, episode: Episode?): Flow<StreamResults> = channelFlow {
         // PeLis devuelve enlaces /play/ del addon. Se validan en ResolveStreamUseCase antes de reproducir.
-        val pelisSources = if (kids || item.id.toLongOrNull() == null) emptyList() else runCatching {
+        val pelisSources = if (kids || item.id.toLongOrNull() == null) emptyList() else runCatching { withTimeout(PROVIDER_TIMEOUT_MS) {
             val type = if (item.type == MediaType.TV) "series" else "movie"
             pelisApi.streams("ORUxr79P0NDgzbIyp3pveJgC", type, "tmdb%3A${item.id}").streams.mapNotNull { stream ->
                 val url = stream.url?.takeIf { it.startsWith("https://pelis-addon.com/") } ?: return@mapNotNull null
@@ -361,7 +361,7 @@ class CatalogRepositoryImpl @Inject constructor(
                     season = episode?.season, episode = episode?.number,
                 )
             }
-        }.onFailure { Log.w("Catalog", "PeLis no devolvió fuentes para «${item.title}»: ${it.message}") }.getOrDefault(emptyList())
+        } }.onFailure { Log.w("Catalog", "PeLis no devolvió fuentes para «${item.title}»: ${it.message}") }.getOrDefault(emptyList())
 
         // MORIA se consulta por TMDB ID y no necesita IMDb. Se buscan primero sus enlaces para que
         // una ficha sin IMDb (o una caída de la consulta externa) no impida mostrar las fuentes MORIA.
