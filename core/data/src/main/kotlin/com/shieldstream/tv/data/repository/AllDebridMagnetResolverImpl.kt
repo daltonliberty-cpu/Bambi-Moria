@@ -63,6 +63,19 @@ class AllDebridMagnetResolverImpl @Inject constructor(
         }
     }
 
+    override suspend fun resolvePelis(url: String): String = withContext(Dispatchers.IO) {
+        require(url.startsWith("https://pelis-addon.com/")) { "URL de PeLis no segura" }
+        val request = Request.Builder().url(url).header("Range", "bytes=0-0").get().build()
+        http.client.newCall(request).execute().use { response ->
+            if (response.code != 200 && response.code != 206) throw IOException("PeLis no pudo preparar la reproducción (HTTP ${response.code})")
+            val type = response.header("Content-Type").orEmpty().substringBefore(';').trim().lowercase()
+            val playable = type.startsWith("video/") || type == "application/octet-stream" ||
+                type == "application/x-matroska" || type == "application/vnd.apple.mpegurl" || type == "application/dash+xml"
+            if (!playable) throw IOException("PeLis no devolvió un flujo de vídeo válido (Content-Type: ${type.ifBlank { "desconocido" }})")
+            response.request.url.toString()
+        }
+    }
+
     private fun choose(files: List<VideoFile>, source: StreamSource): VideoFile {
         source.fileName?.let { wanted -> files.firstOrNull { it.name.substringAfterLast('/').equals(wanted.substringAfterLast('/'), true) }?.let { return it } }
         if (source.season != null && source.episode != null) {

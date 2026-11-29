@@ -100,4 +100,5 @@ interface AllDebridLinkResolver {
 /** Resuelve torrents de Peerflix y The Pirate Bay mediante la API propia de AllDebrid. */
 interface AllDebridMagnetResolver {
     suspend fun resolve(source: com.shieldstream.tv.model.StreamSource): String
+    suspend fun resolvePelis(url: String): String
 }

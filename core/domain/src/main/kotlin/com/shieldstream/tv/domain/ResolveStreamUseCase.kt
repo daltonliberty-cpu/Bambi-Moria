@@ -38,6 +38,12 @@ class ResolveStreamUseCase(
             return@flow
         }
 
+        source.pelisPlayUrl?.let { url ->
+            emit(ResolveState.Progress(tr("Validando enlace de PeLis…", "Validating PeLis link…")))
+            emit(ResolveState.Ready(allDebridMagnets.resolvePelis(url)))
+            return@flow
+        }
+
         // Peerflix y The Pirate Bay son torrents puros: no deben caer nunca en el flujo de Real-Debrid.
         if (source.provider.contains("Peerflix", ignoreCase = true) || source.provider.contains("The Pirate Bay", ignoreCase = true)) {
             emit(ResolveState.Progress(tr("Comprobando torrent con AllDebrid…", "Checking torrent with AllDebrid…")))
