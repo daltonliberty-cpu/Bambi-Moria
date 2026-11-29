@@ -25,6 +25,8 @@ data class StreamSource(
     val resolveUrl: String? = null,
     /** Enlace original de un hoster de Moria, pendiente de desbloquear con AllDebrid. */
     val debridLinkUrl: String? = null,
+    /** URL opaca de PeLis; se valida antes de abrirla en el reproductor. */
+    val pelisPlayUrl: String? = null,
     /** Nombre del servicio debrid si no es Real-Debrid ("TorBox"…), para los textos. */
     val debrid: String? = null,
     /** Buscador que la encontró (sección en "Fuentes"). */

@@ -6,3 +6,7 @@ import kotlinx.serialization.Serializable
     val poster: String? = null, val background: String? = null, val description: String? = null,
     val releaseInfo: String? = null, val imdbRating: String? = null, val genres: List<String> = emptyList(),
 )
+
+@Serializable data class PelisStreamsResponse(val streams: List<PelisStreamDto> = emptyList())
+@Serializable data class PelisStreamDto(val name: String = "", val title: String? = null, val description: String? = null, val url: String? = null, val behaviorHints: PelisBehaviorHintsDto? = null)
+@Serializable data class PelisBehaviorHintsDto(val filename: String? = null, val videoSize: Long? = null, val notWebReady: Boolean? = null)
