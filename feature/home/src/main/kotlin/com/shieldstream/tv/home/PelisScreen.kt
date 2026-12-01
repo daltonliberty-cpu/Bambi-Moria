@@ -22,7 +22,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.shieldstream.tv.domain.PelisCatalogRepository
 import com.shieldstream.tv.model.CatalogItem
-import com.shieldstream.tv.model.MediaType
 import com.shieldstream.tv.ui.component.CatalogCard
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -32,30 +31,35 @@ import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 data class PelisUiState(
-    val latest: List<CatalogItem> = emptyList(),
-    val movies: List<CatalogItem> = emptyList(),
-    val series: List<CatalogItem> = emptyList(),
+    val addedMovies: List<CatalogItem> = emptyList(),
+    val addedSeries: List<CatalogItem> = emptyList(),
+    val newMovies: List<CatalogItem> = emptyList(),
+    val newSeries: List<CatalogItem> = emptyList(),
     val discovery: List<CatalogItem> = emptyList(),
     val loading: Boolean = true,
     val error: String? = null,
 )
+
 @HiltViewModel
 class PelisViewModel @Inject constructor(private val repository: PelisCatalogRepository) : ViewModel() {
     private val _state = MutableStateFlow(PelisUiState())
     val state: StateFlow<PelisUiState> = _state.asStateFlow()
     private var originalDiscovery: List<CatalogItem> = emptyList()
+
     init { load() }
+
     fun load() {
-        if (_state.value.loading && (_state.value.latest.isNotEmpty() || _state.value.discovery.isNotEmpty())) return
+        if (_state.value.loading && (_state.value.addedMovies.isNotEmpty() || _state.value.discovery.isNotEmpty())) return
         _state.value = _state.value.copy(loading = true, error = null)
         viewModelScope.launch {
             runCatching { repository.loadCatalogs() }
                 .onSuccess { catalogs ->
                     originalDiscovery = catalogs.available
                     _state.value = PelisUiState(
-                        latest = catalogs.latest,
-                        movies = catalogs.available.filter { it.type == MediaType.MOVIE }.shuffled(),
-                        series = catalogs.available.filter { it.type == MediaType.TV }.shuffled(),
+                        addedMovies = catalogs.addedMovies,
+                        addedSeries = catalogs.addedSeries,
+                        newMovies = catalogs.newMovies,
+                        newSeries = catalogs.newSeries,
                         discovery = catalogs.available.shuffled(),
                         loading = false,
                     )
@@ -64,10 +68,12 @@ class PelisViewModel @Inject constructor(private val repository: PelisCatalogRep
                 }
         }
     }
+
     fun shuffle() {
         if (originalDiscovery.isNotEmpty()) _state.value = _state.value.copy(discovery = originalDiscovery.shuffled())
     }
 }
+
 @Composable
 fun PelisScreen(onItemClick: (CatalogItem) -> Unit, viewModel: PelisViewModel = hiltViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -76,24 +82,25 @@ fun PelisScreen(onItemClick: (CatalogItem) -> Unit, viewModel: PelisViewModel = 
             Text("PeLis", color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold)
             Text("   ·   ${state.discovery.size} títulos recibidos", color = Color.LightGray, fontSize = 14.sp)
         }
-        if (state.loading && state.latest.isEmpty() && state.discovery.isEmpty()) {
+        if (state.loading && state.discovery.isEmpty()) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Color.White) }
-        } else if (state.error != null && state.latest.isEmpty() && state.discovery.isEmpty()) {
+        } else if (state.error != null && state.discovery.isEmpty()) {
             Column(Modifier.fillMaxSize().padding(48.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(state.error.orEmpty(), color = Color.White)
                 Button(onClick = viewModel::load) { Text("Reintentar") }
             }
         } else {
             LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 48.dp), verticalArrangement = Arrangement.spacedBy(24.dp)) {
-                item { CatalogSection("Últimos añadidos", state.latest, onItemClick) }
-                item { CatalogSection("Películas", state.movies, onItemClick) }
-                item { CatalogSection("Series", state.series, onItemClick) }
+                item { CatalogSection("Películas añadidas", state.addedMovies, onItemClick) }
+                item { CatalogSection("Series añadidas", state.addedSeries, onItemClick) }
+                item { CatalogSection("Películas nuevas", state.newMovies, onItemClick) }
+                item { CatalogSection("Series nuevas", state.newSeries, onItemClick) }
                 item {
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Row(Modifier.fillMaxWidth().padding(horizontal = 48.dp), verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
                                 Text("Todo el contenido de PeLis", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-                                Text("Películas y series juntas", color = Color.LightGray, fontSize = 13.sp)
+                                Text("Los cuatro catálogos juntos: películas y series", color = Color.LightGray, fontSize = 13.sp)
                             }
                             Button(onClick = viewModel::shuffle, enabled = state.discovery.isNotEmpty()) { Text("Mezclar") }
                         }
@@ -105,6 +112,7 @@ fun PelisScreen(onItemClick: (CatalogItem) -> Unit, viewModel: PelisViewModel = 
         }
     }
 }
+
 @Composable
 private fun CatalogSection(title: String, items: List<CatalogItem>, onItemClick: (CatalogItem) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -112,6 +120,7 @@ private fun CatalogSection(title: String, items: List<CatalogItem>, onItemClick:
         CatalogRow(items, onItemClick)
     }
 }
+
 @Composable
 private fun CatalogRow(items: List<CatalogItem>, onItemClick: (CatalogItem) -> Unit) {
     if (items.isEmpty()) {
@@ -122,7 +131,7 @@ private fun CatalogRow(items: List<CatalogItem>, onItemClick: (CatalogItem) -> U
                 Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                     CatalogCard(item = item, onClick = { onItemClick(item) })
                     Text(item.title, color = Color.White, fontSize = 12.sp, maxLines = 1)
-                    Text("${if (item.type == MediaType.TV) "Serie" else "Película"}${item.year?.let { " · $it" }.orEmpty()}", color = Color.LightGray, fontSize = 11.sp)
+                    Text("${if (item.type.name == "TV") "Serie" else "Película"}${item.year?.let { " · $it" }.orEmpty()}", color = Color.LightGray, fontSize = 11.sp)
                 }
             }
         }
