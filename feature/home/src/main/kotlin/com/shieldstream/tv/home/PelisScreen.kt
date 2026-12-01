@@ -33,6 +33,8 @@ import javax.inject.Inject
 
 data class PelisUiState(
     val latest: List<CatalogItem> = emptyList(),
+    val movies: List<CatalogItem> = emptyList(),
+    val series: List<CatalogItem> = emptyList(),
     val discovery: List<CatalogItem> = emptyList(),
     val loading: Boolean = true,
     val error: String? = null,
@@ -50,7 +52,13 @@ class PelisViewModel @Inject constructor(private val repository: PelisCatalogRep
             runCatching { repository.loadCatalogs() }
                 .onSuccess { catalogs ->
                     originalDiscovery = catalogs.available
-                    _state.value = PelisUiState(catalogs.latest, catalogs.available.shuffled(), loading = false)
+                    _state.value = PelisUiState(
+                        latest = catalogs.latest,
+                        movies = catalogs.available.filter { it.type == MediaType.MOVIE }.shuffled(),
+                        series = catalogs.available.filter { it.type == MediaType.TV }.shuffled(),
+                        discovery = catalogs.available.shuffled(),
+                        loading = false,
+                    )
                 }.onFailure { error ->
                     _state.value = _state.value.copy(loading = false, error = error.message ?: "No se pudo cargar PeLis")
                 }
@@ -78,12 +86,14 @@ fun PelisScreen(onItemClick: (CatalogItem) -> Unit, viewModel: PelisViewModel = 
         } else {
             LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 48.dp), verticalArrangement = Arrangement.spacedBy(24.dp)) {
                 item { CatalogSection("Últimos añadidos", state.latest, onItemClick) }
+                item { CatalogSection("Películas", state.movies, onItemClick) }
+                item { CatalogSection("Series", state.series, onItemClick) }
                 item {
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Row(Modifier.fillMaxWidth().padding(horizontal = 48.dp), verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
-                                Text("Todo lo disponible", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-                                Text("Películas y series mezcladas al azar", color = Color.LightGray, fontSize = 13.sp)
+                                Text("Todo el contenido de PeLis", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                                Text("Películas y series juntas", color = Color.LightGray, fontSize = 13.sp)
                             }
                             Button(onClick = viewModel::shuffle, enabled = state.discovery.isNotEmpty()) { Text("Mezclar") }
                         }
