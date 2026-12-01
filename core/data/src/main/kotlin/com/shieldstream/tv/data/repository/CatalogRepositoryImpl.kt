@@ -534,7 +534,10 @@ class CatalogRepositoryImpl @Inject constructor(
      * que no sabrían qué archivo elegir).
      */
     private suspend fun scraperStreams(p: SourceProvider, item: CatalogItem, streamId: String): List<StreamSource> {
-        if (settings.debridService.first().viaTorrentio) return emptyList()
+        // Peerflix y The Pirate Bay entregan magnets que D+ resuelve directamente con AllDebrid.
+        // Solo se desactivan para servicios distintos de Real-Debrid y AllDebrid.
+        val selectedDebrid = settings.debridService.first()
+        if (selectedDebrid.viaTorrentio && selectedDebrid != DebridService.ALLDEBRID) return emptyList()
         val parts = streamId.split(':')
         val season = parts.getOrNull(1)?.toIntOrNull()
         val episode = parts.getOrNull(2)?.toIntOrNull()
