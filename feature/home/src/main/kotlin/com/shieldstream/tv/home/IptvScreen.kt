@@ -397,9 +397,7 @@ internal fun IptvScreen(
     }
 }
 
-private enum class IptvSetupMode { TAKY_SERVER, XTREAM, PLAYLIST }
-
-private const val TAKY_SERVER_URL = "http://taky1.duckdns.org"
+private enum class IptvSetupMode { XTREAM, PLAYLIST }
 
 @Composable
 private fun IptvSetup(
@@ -410,7 +408,7 @@ private fun IptvSetup(
     onCancel: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    var mode by remember { mutableStateOf(IptvSetupMode.TAKY_SERVER) }
+    var mode by remember { mutableStateOf(IptvSetupMode.XTREAM) }
     var server by remember { mutableStateOf("") }
     var username by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
@@ -430,19 +428,10 @@ private fun IptvSetup(
         Text("Configurar IPTV", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
         Text("Elige el tipo de acceso que te ha dado tu proveedor.", color = IptvDim, fontSize = 14.sp)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            IptvModeButton("Mi servidor", mode == IptvSetupMode.TAKY_SERVER) { mode = IptvSetupMode.TAKY_SERVER }
             IptvModeButton("Xtream Codes", mode == IptvSetupMode.XTREAM) { mode = IptvSetupMode.XTREAM }
             IptvModeButton("Lista M3U", mode == IptvSetupMode.PLAYLIST) { mode = IptvSetupMode.PLAYLIST }
         }
         when (mode) {
-            IptvSetupMode.TAKY_SERVER -> {
-                Text("Servidor incorporado", color = IptvDim, fontSize = 14.sp)
-                Text(TAKY_SERVER_URL, color = Color(0xFFFFC76A), fontSize = 17.sp, fontWeight = FontWeight.Bold)
-                Text("Introduce solo tu usuario y contraseña.", color = IptvDim, fontSize = 14.sp)
-                Text("HTTP no cifra las credenciales; continúa solo si confías en tu red.", color = Color(0xFFFFC76A), fontSize = 12.sp)
-                OutlinedTextField(username, { username = it }, label = { Text("Usuario") }, singleLine = true, modifier = Modifier.fillMaxWidth().focusRequester(first))
-                OutlinedTextField(password, { password = it }, label = { Text("Contraseña") }, singleLine = true, visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth())
-            }
             IptvSetupMode.XTREAM -> {
                 Text("Introduce el servidor, usuario y contraseña de tu proveedor.", color = IptvDim, fontSize = 14.sp)
                 OutlinedTextField(server, { server = it }, label = { Text("Servidor (http:// o https://)") }, singleLine = true, modifier = Modifier.fillMaxWidth().focusRequester(first), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri))
@@ -468,7 +457,6 @@ private fun IptvSetup(
                 enabled = !loading,
                 onClick = {
                     when (mode) {
-                        IptvSetupMode.TAKY_SERVER -> onConnect(TAKY_SERVER_URL, username, password)
                         IptvSetupMode.XTREAM -> onConnect(server, username, password)
                         IptvSetupMode.PLAYLIST -> onConnectPlaylist(playlistUrl)
                     }
@@ -480,7 +468,7 @@ private fun IptvSetup(
     LaunchedEffect(mode) {
         runCatching {
             when (mode) {
-                IptvSetupMode.TAKY_SERVER, IptvSetupMode.XTREAM -> first.requestFocus()
+                IptvSetupMode.XTREAM -> first.requestFocus()
                 IptvSetupMode.PLAYLIST -> playlist.requestFocus()
             }
         }
