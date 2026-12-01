@@ -93,14 +93,6 @@ jobs:
           test -x "$APK_SIGNER"
           "$APK_SIGNER" verify --verbose --print-certs "release-apk/D+-v73-IPTV-Release-19.apk"
 
-      - name: Upload release APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: D+-v73-IPTV-Release-19
-          path: release-apk/D+-v73-IPTV-Release-19.apk
-          if-no-files-found: error
-          retention-days: 30
-
       - name: Publish numbered GitHub Release
         if: github.ref == 'refs/heads/release/dplus73-iptv-mod19'
         uses: softprops/action-gh-release@v2
