@@ -739,8 +739,10 @@ class CatalogRepositoryImpl @Inject constructor(
         val base = checkNotNull(p.baseUrl)
         // "Castellano primero": Torrentio también pone delante las releases en español (opción "language").
         val language = if (settings.spanishFirst.first()) "language=spanish" else null
-        if (!debrid.viaTorrentio) {
-            // Real-Debrid: el buscador sin clave (solo infoHash); la resolución es local con la API de RD.
+        val useDirectAllDebrid = debrid == DebridService.ALLDEBRID &&
+            (p == SourceProvider.PEERFLIX || p == SourceProvider.THEPIRATEBAY)
+        if (!debrid.viaTorrentio || useDirectAllDebrid) {
+            // Real-Debrid y Peerflix/TPB con AllDebrid: buscar sin clave y resolver el magnet en el dispositivo.
             val streams = when {
                 p != SourceProvider.TORRENTIO -> torrentio.streamsAt("$base/stream/$type/$streamId.json")
                 language != null -> torrentio.streamsWithConfig(language, type, streamId)
