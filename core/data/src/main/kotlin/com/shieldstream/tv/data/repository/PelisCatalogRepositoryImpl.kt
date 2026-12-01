@@ -14,18 +14,22 @@ import javax.inject.Singleton
 @Singleton
 class PelisCatalogRepositoryImpl @Inject constructor(private val api: PelisApi) : PelisCatalogRepository {
     override suspend fun loadCatalogs(): PelisCatalogSnapshot = coroutineScope {
-        val catalogs = listOf(
-            Catalog("movie", "added-movies"),
-            Catalog("series", "added-series"),
-            Catalog("movie", "new-movies"),
-            Catalog("series", "new-series"),
-        )
+        val newMovies = Catalog("movie", "new-movies")
+        val newSeries = Catalog("series", "new-series")
+        val addedMovies = Catalog("movie", "added-movies")
+        val addedSeries = Catalog("series", "added-series")
+        val catalogs = listOf(newMovies, newSeries, addedMovies, addedSeries)
         val results = catalogs.map { catalog -> async { runCatching { fetchAll(catalog) } } }.map { it.await() }
         val successful = results.filter { it.isSuccess }
         val all = successful.flatMap { it.getOrDefault(emptyList()) }.distinctBy { it.key }
         if (all.isEmpty() && successful.isEmpty()) throw IOException("No se pudieron consultar los catálogos de PeLis")
-        val latest = results.take(2).flatMap { it.getOrDefault(emptyList()) }.distinctBy { it.key }
-        PelisCatalogSnapshot(latest = latest, available = all)
+        PelisCatalogSnapshot(
+            newMovies = results[0].getOrDefault(emptyList()),
+            newSeries = results[1].getOrDefault(emptyList()),
+            addedMovies = results[2].getOrDefault(emptyList()),
+            addedSeries = results[3].getOrDefault(emptyList()),
+            available = all,
+        )
     }
 
     /**
@@ -36,33 +40,33 @@ class PelisCatalogRepositoryImpl @Inject constructor(private val api: PelisApi) 
         val collected = linkedMapOf<String, CatalogItem>()
         var skip = 0
         repeat(MAX_PAGES) {
-            val page = api.catalog(CONFIG_ID, catalog.type, catalog.id, skip).metas
-                .mapNotNull { meta ->
-                    val posterQuery = meta.poster.orEmpty().substringAfter('?', "")
-                        .split('&').mapNotNull { part ->
-                            part.split('=', limit = 2).takeIf { it.size == 2 }?.let { it[0] to it[1] }
-                        }.toMap()
-                    val tmdbId = meta.id.removePrefix("tmdb:").toLongOrNull()
-                        ?: posterQuery["tmdb_id"]?.toLongOrNull()
-                        ?: return@mapNotNull null
-                    CatalogItem(
-                        id = tmdbId.toString(),
-                        imdbId = meta.id.takeIf { it.startsWith("tt") } ?: posterQuery["imdb_id"],
-                        type = if (catalog.type == "series") MediaType.TV else MediaType.MOVIE,
-                        title = meta.name,
-                        overview = meta.description.orEmpty(),
-                        posterUrl = meta.poster,
-                        backdropUrl = meta.background,
-                        year = meta.releaseInfo?.take(4)?.toIntOrNull(),
-                        rating = meta.imdbRating?.toFloatOrNull(),
-                        genres = meta.genres,
-                    )
-                }
-            if (page.isEmpty()) return collected.values.toList()
+            val rawPage = api.catalog(CONFIG_ID, catalog.type, catalog.id, skip).metas
+            val page = rawPage.mapNotNull { meta ->
+                val posterQuery = meta.poster.orEmpty().substringAfter('?', "")
+                    .split('&').mapNotNull { part ->
+                        part.split('=', limit = 2).takeIf { it.size == 2 }?.let { it[0] to it[1] }
+                    }.toMap()
+                val tmdbId = meta.id.removePrefix("tmdb:").toLongOrNull()
+                    ?: posterQuery["tmdb_id"]?.toLongOrNull()
+                    ?: return@mapNotNull null
+                CatalogItem(
+                    id = tmdbId.toString(),
+                    imdbId = meta.id.takeIf { it.startsWith("tt") } ?: posterQuery["imdb_id"],
+                    type = if (catalog.type == "series") MediaType.TV else MediaType.MOVIE,
+                    title = meta.name,
+                    overview = meta.description.orEmpty(),
+                    posterUrl = meta.poster,
+                    backdropUrl = meta.background,
+                    year = meta.releaseInfo?.take(4)?.toIntOrNull(),
+                    rating = meta.imdbRating?.toFloatOrNull(),
+                    genres = meta.genres,
+                )
+            }
+            if (rawPage.isEmpty()) return collected.values.toList()
             val previousSize = collected.size
             page.forEach { collected.putIfAbsent(it.key, it) }
             if (collected.size == previousSize) return collected.values.toList()
-            skip += page.size
+            skip += rawPage.size
         }
         return collected.values.toList()
     }
