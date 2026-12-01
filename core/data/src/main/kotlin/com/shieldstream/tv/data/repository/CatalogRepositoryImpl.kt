@@ -17,7 +17,6 @@ import android.util.Log
 import com.shieldstream.tv.domain.CatalogRepository
 import com.shieldstream.tv.domain.DebridService
 import com.shieldstream.tv.domain.SettingsRepository
-import com.shieldstream.tv.domain.TelegramCatalogRepository
 import kotlinx.coroutines.flow.first
 import com.shieldstream.tv.model.CatalogDetails
 import com.shieldstream.tv.model.CatalogItem
@@ -70,7 +69,6 @@ class CatalogRepositoryImpl @Inject constructor(
     private val settings: SettingsRepository,
     private val profiles: com.shieldstream.tv.domain.ProfileRepository,
     private val moria: MoriaDatabaseReader,
-    private val telegram: TelegramCatalogRepository,
     private val pelisApi: PelisApi,
 ) : CatalogRepository {
 
@@ -378,50 +376,10 @@ class CatalogRepositoryImpl @Inject constructor(
             }.onFailure { Log.w("Catalog", "Moria no pudo leer los enlaces: ${it.message}") }.getOrDefault(emptyList())
         }
 
-        // Telegram se consulta por título dentro de la misma ficha. El servidor filtra por q y
-        // devuelve enlaces firmados de reproducción; no se crea una pestaña ni un catálogo paralelo.
-        val telegramSources = if (kids) emptyList() else runCatching {
-            val page = telegram.catalog(limit = 200, offset = 0, query = item.title)
-            fun normalized(value: String) = value.lowercase().filter { it.isLetterOrDigit() }
-            val episodePattern = Regex("""\s·\sT(\d+):E(\d+)$""")
-            page.items.filter { candidate ->
-                val match = episodePattern.find(candidate.title)
-                val baseTitle = candidate.title.replace(episodePattern, "")
-                val sameTitle = normalized(baseTitle) == normalized(item.title)
-                val sameYear = item.year == null || candidate.year == null || item.year == candidate.year
-                val sameTypeAndEpisode = when (item.type) {
-                    MediaType.MOVIE -> match == null
-                    MediaType.TV -> match != null && episode != null &&
-                        match.groupValues[1].toIntOrNull() == episode.season &&
-                        match.groupValues[2].toIntOrNull() == episode.number
-                }
-                sameTitle && sameYear && sameTypeAndEpisode
-            }.mapNotNull { candidate ->
-                runCatching {
-                    val url = telegram.resolvePlayback(candidate.id)
-                    StreamSource(
-                        id = "TELEGRAM:${candidate.id}",
-                        title = "Telegram · ${candidate.title}",
-                        infoHash = candidate.id,
-                        fileIdx = null,
-                        magnet = "",
-                        quality = Quality.fromName(candidate.title),
-                        hdrType = HdrType.SDR,
-                        sizeBytes = 0L,
-                        seeders = null,
-                        isCached = true,
-                        directUrl = url,
-                        provider = "Telegram",
-                    )
-                }.onFailure { Log.w("Catalog", "No se pudo preparar enlace Telegram: ${it.message}") }.getOrNull()
-            }
-        }.onFailure { Log.w("Catalog", "D+ Streaming no respondió para «${item.title}»: ${it.message}") }
-            .getOrDefault(emptyList())
-
         // Los demás buscadores sí necesitan IMDb; Telegram y MORIA pueden funcionar sin él.
         val imdbId = item.imdbId ?: resolveImdb(item)
-        if (imdbId == null && moriaSources.isEmpty() && telegramSources.isEmpty()) {
-            error(tr("No se encontró el id de IMDb ni hay enlaces MORIA o Telegram para «${item.title}»", "No IMDb id or MORIA or Telegram links found for “${item.title}”"))
+        if (imdbId == null && moriaSources.isEmpty()) {
+            error(tr("No se encontró el id de IMDb ni hay enlaces MORIA para «${item.title}»", "No IMDb id or MORIA links found for “${item.title}”"))
         }
         val streamRequest = imdbId?.let {
             if (item.type == MediaType.TV) {
@@ -439,7 +397,7 @@ class CatalogRepositoryImpl @Inject constructor(
         val lock = Mutex()
         // Secciones: Torrentio, AIOStreams, Moria y "The Pirate Bay".
         fun snapshot(): StreamResults {
-            val sources = pelisSources + telegramSources + moriaSources + providers.flatMap { p ->
+            val sources = pelisSources + moriaSources + providers.flatMap { p ->
                 done[p]?.getOrNull().orEmpty().map { it.copy(id = "${p.name}:${it.id}", provider = p.section, sourceProvider = p.name) }
             }.distinctBy { it.provider + ":" + if (it.resolveUrl == null) it.infoHash.lowercase() else it.id }
             val sections = providers.groupBy { it.section }
