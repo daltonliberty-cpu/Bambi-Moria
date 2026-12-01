@@ -39,8 +39,15 @@ class PelisCatalogRepositoryImpl @Inject constructor(private val api: PelisApi) 
     private suspend fun fetchAll(catalog: Catalog): List<CatalogItem> {
         val collected = linkedMapOf<String, CatalogItem>()
         var skip = 0
+        var previousPageSignature: String? = null
         repeat(MAX_PAGES) {
             val rawPage = api.catalog(CONFIG_ID, catalog.type, catalog.id, skip).metas
+            if (rawPage.isEmpty()) return collected.values.toList()
+            // No cortar solo porque una página no aporte IDs nuevos: puede haber metadatos
+            // que aún no podamos mapear a TMDB, o páginas parcialmente solapadas.
+            val pageSignature = rawPage.joinToString("\u001f") { it.id }
+            if (pageSignature == previousPageSignature) return collected.values.toList()
+            previousPageSignature = pageSignature
             val page = rawPage.mapNotNull { meta ->
                 val posterQuery = meta.poster.orEmpty().substringAfter('?', "")
                     .split('&').mapNotNull { part ->
@@ -62,10 +69,7 @@ class PelisCatalogRepositoryImpl @Inject constructor(private val api: PelisApi) 
                     genres = meta.genres,
                 )
             }
-            if (rawPage.isEmpty()) return collected.values.toList()
-            val previousSize = collected.size
             page.forEach { collected.putIfAbsent(it.key, it) }
-            if (collected.size == previousSize) return collected.values.toList()
             skip += rawPage.size
         }
         return collected.values.toList()
