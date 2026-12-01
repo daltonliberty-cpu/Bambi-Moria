@@ -5,6 +5,8 @@ import kotlinx.coroutines.flow.StateFlow
 /** Versión instalada y de dónde salen las actualizaciones (lo da el módulo app desde BuildConfig). */
 data class AppVersion(
     val name: String,
+    /** Código numérico instalado; es el valor fiable para comparar actualizaciones. */
+    val versionCode: Int,
     /** "Bambi (pruebas)": no se auto-actualiza (es otra app, con otro paquete). */
     val isDebug: Boolean,
     /** Repositorio de GitHub con las releases, "usuario/repo". */
