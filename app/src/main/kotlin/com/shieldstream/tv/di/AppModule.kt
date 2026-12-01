@@ -23,7 +23,7 @@ object AppModule {
     @Provides
     @Singleton
     fun provideAppVersion(): AppVersion =
-        AppVersion(name = BuildConfig.VERSION_NAME, isDebug = BuildConfig.DEBUG, updateRepo = "daltonliberty-cpu/Bambi-Moria")
+        AppVersion(name = BuildConfig.VERSION_NAME, versionCode = BuildConfig.VERSION_CODE, isDebug = BuildConfig.DEBUG, updateRepo = "daltonliberty-cpu/Bambi-Moria")
 
     @Provides
     @Singleton
