@@ -97,7 +97,7 @@ class UpdateRepositoryImpl @Inject constructor(
             runCatching { fetchLatest() }
                 .onSuccess { latest ->
                     prefs.edit().putLong(KEY_LAST_CHECK, now).apply()
-                    _state.value = if (latest != null && isNewer(latest.version, version.name)) {
+                    _state.value = if (latest != null && isNewer(latest.version, version.versionCode)) {
                         if (manual) _promptDismissed.value = false
                         UpdateState.Available(version.name, latest)
                     } else {
@@ -283,17 +283,8 @@ class UpdateRepositoryImpl @Inject constructor(
         private const val AUTO_CHECK_INTERVAL_MS = 6 * 3_600_000L
         const val APK_NAME = "Bambi.apk"
 
-        /** "1.0.10" > "1.0.9"; ignora sufijos ("-pruebas"). */
-        fun isNewer(candidate: String, current: String): Boolean {
-            fun parts(v: String) = v.substringBefore('-').split('.').map { it.toIntOrNull() ?: 0 }
-            val a = parts(candidate)
-            val b = parts(current)
-            for (i in 0 until maxOf(a.size, b.size)) {
-                val x = a.getOrElse(i) { 0 }
-                val y = b.getOrElse(i) { 0 }
-                if (x != y) return x > y
-            }
-            return false
-        }
+        /** Las releases D+ usan etiquetas v90, v91... y se comparan con versionCode. */
+        fun isNewer(candidate: String, currentVersionCode: Int): Boolean =
+            candidate.removePrefix("v").toIntOrNull()?.let { it > currentVersionCode } ?: false
     }
 }
