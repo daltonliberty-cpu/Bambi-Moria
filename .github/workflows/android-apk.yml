@@ -13,7 +13,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   release:
@@ -100,3 +100,20 @@ jobs:
           path: release-apk/D+-v73-IPTV-Release-19.apk
           if-no-files-found: error
           retention-days: 30
+
+      - name: Publish numbered GitHub Release
+        if: github.ref == 'refs/heads/release/dplus73-iptv-mod19'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v90
+          name: D+ 73 IPTV Release 19
+          body: |
+            D+ 73 IPTV Release 19.
+
+            Incluye los cuatro catálogos originales de PeLis y el catálogo completo separado en películas y series.
+            Conserva Moria. Telegram queda desactivado temporalmente.
+            IPTV permite Xtream Codes y listas M3U/M3U8 sin servidor privado preconfigurado.
+            Actualización firmada con la misma identidad de D+.
+          files: release-apk/D+-v73-IPTV-Release-19.apk
+          fail_on_unmatched_files: true
+          make_latest: true
