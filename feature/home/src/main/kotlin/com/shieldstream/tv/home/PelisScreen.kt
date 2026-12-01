@@ -95,18 +95,8 @@ fun PelisScreen(onItemClick: (CatalogItem) -> Unit, viewModel: PelisViewModel = 
                 item { CatalogSection("Series añadidas", state.addedSeries, onItemClick) }
                 item { CatalogSection("Películas nuevas", state.newMovies, onItemClick) }
                 item { CatalogSection("Series nuevas", state.newSeries, onItemClick) }
-                item {
-                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Row(Modifier.fillMaxWidth().padding(horizontal = 48.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Column(Modifier.weight(1f)) {
-                                Text("Todo el contenido de PeLis", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-                                Text("Los cuatro catálogos juntos: películas y series", color = Color.LightGray, fontSize = 13.sp)
-                            }
-                            Button(onClick = viewModel::shuffle, enabled = state.discovery.isNotEmpty()) { Text("Mezclar") }
-                        }
-                        CatalogRow(state.discovery, onItemClick)
-                    }
-                }
+                item { CatalogSection("Todas las películas", state.discovery.filter { it.type.name != "TV" }, onItemClick) }
+                item { CatalogSection("Todas las series", state.discovery.filter { it.type.name == "TV" }, onItemClick) }
                 if (state.error != null) item { Text(state.error.orEmpty(), color = Color.LightGray, modifier = Modifier.padding(horizontal = 48.dp)) }
             }
         }
