@@ -27,4 +27,4 @@ jobs:
       - name: Compile app and dependent modules
         run: |
           chmod +x ./gradlew
-          ./gradlew --no-daemon :app:compileDebugKotlin :core:data:testDebugUnitTest
+          ./gradlew --no-daemon :engine:acestream-study:compileDebugKotlin :feature:home:compileDebugKotlin :app:compileDebugKotlin :core:data:testDebugUnitTest
