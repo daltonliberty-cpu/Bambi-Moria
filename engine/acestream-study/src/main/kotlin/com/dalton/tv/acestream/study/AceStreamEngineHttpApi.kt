@@ -102,8 +102,9 @@ class AceStreamEngineHttpApi(
                 val reason = params?.optString("reason").orEmpty()
                 val option = params?.optString("option").orEmpty()
                 if (reason == "missing_option" || option.isNotBlank()) {
+                    stop(session)
                     SessionEvent.PremiumRequired(option.ifBlank { "unknown" },
-                        "Ace Stream requiere una opción de pago para continuar.")
+                        "Ace Stream requiere una opción de pago para continuar. La reproducción se ha detenido.")
                 } else if (name == "download_stopped") {
                     SessionEvent.Stopped(reason.ifBlank { "La emisión se ha detenido." })
                 } else {
@@ -138,7 +139,7 @@ class AceStreamEngineHttpApi(
 
     private fun isLoopbackHttpUrl(value: String): Boolean {
         val parsed = value.toHttpUrlOrNull() ?: return false
-        return parsed.isHttp && isLoopbackHost(parsed.host)
+        return parsed.scheme == "http" && isLoopbackHost(parsed.host)
     }
 
     private fun isLoopbackHost(host: String): Boolean =
