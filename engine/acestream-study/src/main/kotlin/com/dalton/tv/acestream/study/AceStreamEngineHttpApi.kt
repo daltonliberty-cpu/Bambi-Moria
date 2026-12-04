@@ -3,9 +3,9 @@ package com.dalton.tv.acestream.study
 import android.net.Uri
 import okhttp3.HttpUrl
 import okhttp3.OkHttpClient
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.Request
 import org.json.JSONObject
-import java.io.IOException
 import java.util.concurrent.TimeUnit
 
 /**
@@ -114,7 +114,7 @@ class AceStreamEngineHttpApi(
 
     private fun isLoopbackHttpUrl(value: String): Boolean {
         val parsed = value.toHttpUrlOrNull() ?: return false
-        return parsed.isHttps || (parsed.isHttp && isLoopbackHost(parsed.host))
+        return parsed.isHttp && isLoopbackHost(parsed.host)
     }
 
     private fun isLoopbackHost(host: String): Boolean =
