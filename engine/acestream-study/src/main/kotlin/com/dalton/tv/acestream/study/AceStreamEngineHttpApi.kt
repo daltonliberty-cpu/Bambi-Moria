@@ -96,7 +96,22 @@ class AceStreamEngineHttpApi(
                 val body = response.body?.string().orEmpty()
                 if (!response.isSuccessful) return SessionEvent.Failed("Ace Stream HTTP ${response.code}")
                 val json = JSONObject(body)
-                val data = json.optJSONObject("response") ?: return SessionEvent.Running
+                val apiError = json.optString("error").takeIf { it.isNotBlank() && it != "null" }.orEmpty()
+                val rawData = json.opt("response")
+                if (rawData == null || rawData == JSONObject.NULL) {
+                    return if (apiError.contains("download stopped", ignoreCase = true)) {
+                        SessionEvent.Stopped("Ace Stream ha detenido la emisión.")
+                    } else if (apiError.isNotBlank()) {
+                        SessionEvent.Failed(apiError)
+                    } else {
+                        SessionEvent.Running
+                    }
+                }
+                val data = when (rawData) {
+                    is JSONObject -> rawData
+                    is String -> runCatching { JSONObject(rawData) }.getOrNull()
+                    else -> null
+                } ?: return SessionEvent.Running
                 val name = data.optString("name")
                 val params = data.optJSONObject("params")
                 val reason = params?.optString("reason").orEmpty()
@@ -104,9 +119,11 @@ class AceStreamEngineHttpApi(
                 if (reason == "missing_option" || option.isNotBlank()) {
                     stop(session)
                     SessionEvent.PremiumRequired(option.ifBlank { "unknown" },
-                        "Ace Stream requiere una opción de pago para continuar. La reproducción se ha detenido.")
+                        "Ace Stream requiere una opción de pago (${option.ifBlank { "sin especificar" }}). La reproducción se ha detenido.")
                 } else if (name == "download_stopped") {
                     SessionEvent.Stopped(reason.ifBlank { "La emisión se ha detenido." })
+                } else if (name == "segmenter_failed") {
+                    SessionEvent.Failed("Ace Stream no ha podido preparar la emisión HLS.")
                 } else {
                     SessionEvent.Running
                 }
