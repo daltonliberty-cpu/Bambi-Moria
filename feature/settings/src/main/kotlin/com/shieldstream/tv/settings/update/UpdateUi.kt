@@ -193,7 +193,7 @@ fun UpdateCard(viewModel: UpdateViewModel = hiltViewModel()) {
     var focused by remember { mutableStateOf(false) }
     val (title, subtitle) = when (val s = state) {
         UpdateState.Unsupported -> tr("Actualizaciones", "Updates") to
-            tr("La app de pruebas no se actualiza sola: se instala desde el ordenador.", "The testing app doesn't self-update: it's installed from the computer.")
+            tr("Esta versión no consulta las actualizaciones de Bambi. Su canal propio de actualizaciones aún no está configurado.", "This version does not check Bambi updates. Its own update channel is not configured yet.")
         UpdateState.Idle -> tr("Buscar actualizaciones", "Check for updates") to
             tr("Dalton+ mira sola si hay versión nueva al abrirse. OK para mirar ahora.", "Dalton+ checks for new versions when it opens. OK to check now.")
         UpdateState.Checking -> tr("Buscando actualizaciones…", "Checking for updates…") to ""
