@@ -209,10 +209,15 @@ private fun normalizeDropboxUrl(value: String): String {
     val uri = Uri.parse(value)
     require(uri.scheme == "https" && uri.host != null) { "el enlace debe ser HTTPS" }
     if (uri.host?.endsWith("dropbox.com", ignoreCase = true) == true) {
-        val builder = uri.buildUpon()
-        val existing = uri.getQueryParameter("dl")
-        if (existing == null) builder.appendQueryParameter("dl", "1")
-        else if (existing != "1") builder.setQueryParameter("dl", "1")
+        val builder = uri.buildUpon().clearQuery()
+        uri.queryParameterNames.forEach { name ->
+            if (!name.equals("dl", ignoreCase = true)) {
+                uri.getQueryParameters(name).forEach { value ->
+                    builder.appendQueryParameter(name, value)
+                }
+            }
+        }
+        builder.appendQueryParameter("dl", "1")
         return builder.build().toString()
     }
     return value
