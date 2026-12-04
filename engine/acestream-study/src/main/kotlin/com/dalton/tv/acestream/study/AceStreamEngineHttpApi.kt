@@ -64,7 +64,7 @@ class AceStreamEngineHttpApi(
             if (error != null) {
                 val extra = json.optJSONObject("extra_data")
                 val option = extra?.optString("option").orEmpty()
-                if (extra?.optString("reason") == "missing_option" || option.isNotBlank()) {
+                if (extra?.optString("reason") == "missing_option" || option.isNotBlank() || isPaidOptionError(error)) {
                     return StartResult.PremiumRequired(option.ifBlank { "unknown" }, error)
                 }
                 return StartResult.Rejected(error)
@@ -135,6 +135,15 @@ class AceStreamEngineHttpApi(
             ?: uri.host
             ?: uri.lastPathSegment
         return candidate?.takeIf { it.matches(Regex("(?i)[a-f0-9]{32,64}")) }
+    }
+
+    private fun isPaidOptionError(message: String): Boolean {
+        val normalized = message.lowercase()
+        return normalized.contains("premium") ||
+            normalized.contains("standard plan") ||
+            normalized.contains("proxy server") ||
+            normalized.contains("paid option") ||
+            normalized.contains("activate standard")
     }
 
     private fun isLoopbackHttpUrl(value: String): Boolean {
