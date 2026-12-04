@@ -65,6 +65,7 @@ internal fun LiveTvScreen() {
         }
         loading = true
         error = null
+        prefs.edit().putString("playlist_url", raw).apply()
         try {
             val parsed = withContext(Dispatchers.IO) {
                 val normalized = normalizeDropboxUrl(raw)
@@ -78,7 +79,6 @@ internal fun LiveTvScreen() {
                 }
             }
             entries = parsed
-            prefs.edit().putString("playlist_url", raw).apply()
             if (parsed.isEmpty()) error = "La lista se ha descargado, pero no contiene canales reconocibles."
         } catch (e: Exception) {
             error = "No se pudo cargar la lista: ${e.message ?: "comprueba el enlace y que sea público"}"
