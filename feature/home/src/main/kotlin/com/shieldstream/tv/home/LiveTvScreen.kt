@@ -3,16 +3,14 @@ package com.shieldstream.tv.home
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
-import android.os.Build
-import android.text.Html
 import android.widget.Toast
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.weight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
@@ -37,58 +35,70 @@ import okhttp3.Request
 import java.util.concurrent.TimeUnit
 
 private const val CHANNELS_SOURCE =
-    "https://raw.githubusercontent.com/antuanct78/Canales-Acestream-Elcano.top/main/index.html"
+    "https://www.dropbox.com/scl/fi/sfnt4lfezamq74uoz6wg6/canales.m3u?rlkey=3oaglfmlyvkaf5jpohxgsfl7k&st=o2am02jk&dl=1"
 
 private data class LiveChannel(
     val name: String,
     val contentId: String,
 )
 
-private val channelRowRegex =
-    Regex("<tr\\b[^>]*>(.*?)</tr>", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL))
-private val tableCellRegex =
-    Regex("<td\\b[^>]*>(.*?)</td>", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL))
-private val acestreamRegex = Regex("acestream://([a-fA-F0-9]{20,})", RegexOption.IGNORE_CASE)
-private val htmlTagRegex = Regex("<[^>]+>")
+private val acestreamRegex = Regex("^acestream://([a-fA-F0-9]{20,})$", RegexOption.IGNORE_CASE)
+private val tvgNameRegex = Regex("""tvg-name="([^"]+)"""", RegexOption.IGNORE_CASE)
 
-private suspend fun fetchTestChannels(): List<LiveChannel> = withContext(Dispatchers.IO) {
+private fun parseM3uChannels(m3u: String): List<LiveChannel> {
+    val channels = mutableListOf<LiveChannel>()
+    var pendingName: String? = null
+
+    for (rawLine in m3u.removePrefix("\uFEFF").lineSequence()) {
+        val line = rawLine.trim()
+        if (line.isEmpty()) continue
+
+        if (line.startsWith("#EXTINF", ignoreCase = true)) {
+            val displayName = line.substringAfter(',', "").trim()
+            val tvgName = tvgNameRegex.find(line)?.groupValues?.getOrNull(1)?.trim()
+            pendingName = displayName.ifBlank { tvgName.orEmpty() }
+                .ifBlank { "Canal " + (channels.size + 1) }
+            continue
+        }
+
+        if (line.startsWith("#")) continue
+
+        val contentId = acestreamRegex.matchEntire(line)?.groupValues?.getOrNull(1)
+        if (contentId != null && pendingName != null) {
+            channels += LiveChannel(pendingName!!, contentId)
+        }
+        pendingName = null
+    }
+
+    return channels.distinctBy { it.contentId }
+}
+
+private suspend fun fetchDropboxChannels(): List<LiveChannel> = withContext(Dispatchers.IO) {
     val client = OkHttpClient.Builder()
-        .callTimeout(20, TimeUnit.SECONDS)
+        .callTimeout(30, TimeUnit.SECONDS)
         .build()
     val request = Request.Builder()
         .url(CHANNELS_SOURCE)
-        .header("User-Agent", "DPlusLiveTV/1.0")
+        .header("User-Agent", "DPlusLiveTV/1.1")
         .build()
 
     client.newCall(request).execute().use { response ->
         if (!response.isSuccessful) {
-            error("La página respondió con HTTP ${response.code}")
+            error("Dropbox respondió con HTTP " + response.code)
         }
-        val html = response.body?.string().orEmpty()
-        if (html.isBlank()) error("La página no contiene datos")
+        val m3u = response.body?.string().orEmpty()
+        if (m3u.isBlank()) error("El archivo canales.m3u está vacío o no se pudo descargar.")
 
-        channelRowRegex.findAll(html).mapNotNull { row ->
-            val cells = tableCellRegex.findAll(row.groupValues[1]).map { it.groupValues[1] }.toList()
-            val firstCell = cells.firstOrNull() ?: return@mapNotNull null
-            val rawName = firstCell.replace(htmlTagRegex, " ")
-            val name = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-                Html.fromHtml(rawName, Html.FROM_HTML_MODE_LEGACY).toString()
-            } else {
-                @Suppress("DEPRECATION")
-                Html.fromHtml(rawName).toString()
-            }.replace(Regex("\\s+"), " ").trim()
-
-            val contentId = acestreamRegex.find(row.value)?.groupValues?.getOrNull(1)
-                ?: return@mapNotNull null
-            if (name.isBlank()) return@mapNotNull null
-            LiveChannel(name, contentId)
-        }.distinctBy { it.contentId }.toList()
+        val channels = parseM3uChannels(m3u)
+        if (channels.isEmpty()) {
+            error("No se encontraron entradas AceStream válidas en canales.m3u.")
+        }
+        channels
     }
 }
 
 /**
- * Pantalla de prueba: lee nombres e identificadores AceStream de una página HTML
- * y entrega la reproducción a la aplicación AceStream instalada en el dispositivo.
+ * Lee la lista M3U alojada en Dropbox y entrega la reproducción a Ace Stream Engine.
  */
 @Composable
 fun LiveTvScreen() {
@@ -102,10 +112,9 @@ fun LiveTvScreen() {
         loading = true
         errorMessage = null
         try {
-            channels = fetchTestChannels()
-            if (channels.isEmpty()) errorMessage = "No se encontraron canales AceStream en la página."
+            channels = fetchDropboxChannels()
         } catch (error: Exception) {
-            errorMessage = error.message ?: "No se pudo cargar la lista de prueba."
+            errorMessage = error.message ?: "No se pudo cargar canales.m3u desde Dropbox."
         } finally {
             loading = false
         }
@@ -123,7 +132,7 @@ fun LiveTvScreen() {
             Column {
                 Text("Live TV", style = MaterialTheme.typography.headlineLarge)
                 Text(
-                    "Lista AceStream de prueba",
+                    "Lista de canales desde Dropbox",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -140,7 +149,7 @@ fun LiveTvScreen() {
                 color = MaterialTheme.colorScheme.error,
             )
             else -> {
-                Text("${channels.size} canales encontrados", style = MaterialTheme.typography.titleMedium)
+                Text(channels.size.toString() + " canales encontrados", style = MaterialTheme.typography.titleMedium)
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -160,7 +169,7 @@ fun LiveTvScreen() {
                                 Button(onClick = {
                                     val intent = Intent(
                                         Intent.ACTION_VIEW,
-                                        Uri.parse("acestream://${channel.contentId}"),
+                                        Uri.parse("acestream://" + channel.contentId),
                                     )
                                     try {
                                         context.startActivity(intent)
