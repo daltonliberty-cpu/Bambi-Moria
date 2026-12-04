@@ -78,7 +78,7 @@ private suspend fun fetchDropboxChannels(): List<LiveChannel> = withContext(Disp
         .build()
     val request = Request.Builder()
         .url(CHANNELS_SOURCE)
-        .header("User-Agent", "DPlusLiveTV/1.1")
+        .header("User-Agent", "DPlusLiveTV/1.3")
         .build()
 
     client.newCall(request).execute().use { response ->
@@ -97,7 +97,9 @@ private suspend fun fetchDropboxChannels(): List<LiveChannel> = withContext(Disp
 }
 
 /**
- * Lee la lista M3U alojada en Dropbox y entrega la reproducción a Ace Stream Engine.
+ * Lee la lista M3U alojada en Dropbox y entrega la reproducción al reproductor interno de Ace Stream.
+ * Este intent oficial evita enviar la URL de reproducción a un reproductor externo, que puede requerir
+ * la opción Premium "Proxy Server" de Ace Stream.
  */
 @Composable
 fun LiveTvScreen() {
@@ -166,16 +168,18 @@ fun LiveTvScreen() {
                                     style = MaterialTheme.typography.titleMedium,
                                 )
                                 Button(onClick = {
-                                    val intent = Intent(
-                                        Intent.ACTION_VIEW,
-                                        Uri.parse("acestream://" + channel.contentId),
-                                    )
+                                    // Integración básica oficial (Ace Stream 3.1.43+):
+                                    // inicia contenido y fuerza el reproductor interno de Ace Stream.
+                                    val intent = Intent("org.acestream.action.start_content").apply {
+                                        data = Uri.parse("acestream:?content_id=" + channel.contentId)
+                                        putExtra("org.acestream.EXTRA_SELECTED_PLAYER", """{"type": 3}""")
+                                    }
                                     try {
                                         context.startActivity(intent)
                                     } catch (_: ActivityNotFoundException) {
                                         Toast.makeText(
                                             context,
-                                            "Instala Ace Stream Engine para reproducir este enlace.",
+                                            "No encuentro Ace Stream. Instala o actualiza Ace Stream 3.1.43 o superior.",
                                             Toast.LENGTH_LONG,
                                         ).show()
                                     }
