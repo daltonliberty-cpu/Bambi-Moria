@@ -147,11 +147,8 @@ class HomeExtrasSource @Inject constructor(
      * se guardan: toda la semana sale lo mismo (con datos frescos: nota, logo…). La semana siguiente, nuevos.
      */
     suspend fun featured(filter: HomeFilter): List<FeaturedItem> {
-        val week = weekKey()
-        val prefKey = "week_es_priority_v1_${filter.name}"
-        val picks = readPicks(prefs.getString(prefKey, null), week) ?: choosePicks(filter).also { picks ->
-            if (picks.isNotEmpty()) prefs.edit().putString(prefKey, writePicks(week, picks)).apply()
-        }
+        // Se eligen destacados de nuevo en cada arranque; el caché en memoria los mantiene durante esa sesión.
+        val picks = choosePicks(filter)
         val tmdbFeatured = coroutineScope {
             picks.map { pick -> async { runCatching { loadFeatured(pick) }.getOrNull() } }.awaitAll().filterNotNull()
         }
@@ -339,18 +336,20 @@ class HomeExtrasSource @Inject constructor(
         fun dateOf(d: TmdbSearchResultDto) = (d.release_date ?: d.first_air_date).orEmpty()
         fun unused(predicate: (TmdbSearchResultDto) -> Boolean) =
             prioritizedTrending.firstOrNull { it.media_type + it.id !in used && predicate(it) }
+        fun unusedRandom(predicate: (TmdbSearchResultDto) -> Boolean) =
+            prioritizedTrending.filter { it.media_type + it.id !in used && predicate(it) }.randomOrNull()
 
         // 1. Recién llegada: lo más visto de la semana estrenado en los últimos 60 días.
-        add(unused { dateOf(it) in recentLimit..today }, FeaturedBadge.NEW)
+        add(unusedRandom { dateOf(it) in recentLimit..today }, FeaturedBadge.NEW)
         // 2. La más popular: el número 1 de la semana.
         add(unused { true }, FeaturedBadge.POPULAR)
         // 3. Del momento: la serie / película más vista que aún no haya salido.
         when (filter) {
             HomeFilter.ALL -> {
-                add(unused { it.media_type == "tv" }, FeaturedBadge.SERIES_NOW)
-                add(unused { it.media_type == "movie" }, FeaturedBadge.MOVIE_NOW)
+                add(unusedRandom { it.media_type == "tv" }, FeaturedBadge.SERIES_NOW)
+                add(unusedRandom { it.media_type == "movie" }, FeaturedBadge.MOVIE_NOW)
             }
-            else -> add(unused { true }, FeaturedBadge.RISING)
+            else -> add(unusedRandom { true }, FeaturedBadge.RISING)
         }
         // 4. Aclamada: la mejor nota entre las tendencias con suficientes votos.
         add(
