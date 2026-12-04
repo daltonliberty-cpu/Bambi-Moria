@@ -39,7 +39,9 @@ object AceStreamStudyRuntime {
      */
     fun preparePackagedRuntime(context: Context): Boolean {
         val assetRoot = "acestream"
-        val names = runCatching { context.assets.list(assetRoot).orEmpty() }.getOrDefault(emptyList())
+        val names: Array<String> = runCatching {
+            context.assets.list(assetRoot) ?: emptyArray()
+        }.getOrDefault(emptyArray())
         if (names.isEmpty()) return false
         val destination = File(context.filesDir, assetRoot)
         return runCatching {
