@@ -1,4 +1,5 @@
 name: D+ Live TV - compile check
+# Compile-only verification; this workflow never publishes an APK.
 
 on:
   push:
