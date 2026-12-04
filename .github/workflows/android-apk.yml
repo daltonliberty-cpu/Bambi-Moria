@@ -1,4 +1,4 @@
-name: Build D+ Release 19
+name: Build D+ Release 20
 
 on:
   push:
@@ -17,7 +17,7 @@ permissions:
 
 jobs:
   release:
-    name: Test and build D+ v73 IPTV Release
+    name: Test and build D+ v73 IPTV Release 20
     runs-on: ubuntu-latest
     env:
       MORIA_AES_MATERIAL_B64: ${{ secrets.MORIA_AES_MATERIAL_B64 }}
@@ -88,24 +88,26 @@ jobs:
           APK="app/build/outputs/apk/release/app-release.apk"
           test -s "$APK"
           mkdir -p release-apk
-          cp "$APK" "release-apk/D+-v73-IPTV-Release-19.apk"
+          cp "$APK" "release-apk/D+-v73-IPTV-Release-20.apk"
           APK_SIGNER="$(find "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
           test -x "$APK_SIGNER"
-          "$APK_SIGNER" verify --verbose --print-certs "release-apk/D+-v73-IPTV-Release-19.apk"
+          "$APK_SIGNER" verify --verbose --print-certs "release-apk/D+-v73-IPTV-Release-20.apk"
 
       - name: Publish numbered GitHub Release
         if: github.ref == 'refs/heads/release/dplus73-iptv-mod19'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v90
-          name: D+ 73 IPTV Release 19
+          tag_name: v91
+          name: D+ 73 IPTV Release 20
           body: |
-            D+ 73 IPTV Release 19.
+            D+ 73 IPTV Release 20.
+
+La portada renueva sus destacados y las filas de películas y series al abrir la app.
 
             Incluye los cuatro catálogos originales de PeLis y el catálogo completo separado en películas y series.
             Conserva Moria. Telegram queda desactivado temporalmente.
             IPTV permite Xtream Codes y listas M3U/M3U8 sin servidor privado preconfigurado.
             Actualización firmada con la misma identidad de D+.
-          files: release-apk/D+-v73-IPTV-Release-19.apk
+          files: release-apk/D+-v73-IPTV-Release-20.apk
           fail_on_unmatched_files: true
           make_latest: true
