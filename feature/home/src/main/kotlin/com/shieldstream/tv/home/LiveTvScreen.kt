@@ -1,6 +1,8 @@
 package com.shieldstream.tv.home
 
 import android.net.Uri
+import android.content.ActivityNotFoundException
+import android.content.Intent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -56,6 +58,7 @@ internal fun LiveTvScreen() {
     var error by remember { mutableStateOf<String?>(null) }
     var selected by remember { mutableStateOf<LiveTvEntry?>(null) }
     var query by remember { mutableStateOf("") }
+    var playbackMessage by remember { mutableStateOf<String?>(null) }
 
     suspend fun refresh() {
         val raw = playlistUrl.trim()
@@ -155,17 +158,48 @@ internal fun LiveTvScreen() {
 
     selected?.let { entry ->
         AlertDialog(
-            onDismissRequest = { selected = null },
+            onDismissRequest = { selected = null; playbackMessage = null },
             title = { Text(entry.name) },
             text = {
                 Text(
-                    if (entry.url.startsWith("acestream://", ignoreCase = true))
-                        "Canal Ace Stream detectado. La conexión con el motor integrado y la entrega a VLC se activarán cuando esté incorporado el motor."
+                    playbackMessage ?: if (entry.url.startsWith("acestream://", ignoreCase = true))
+                        "Este canal necesita el motor Ace Stream integrado. La pantalla ya reconoce el enlace, pero el motor aún no está incorporado; no se abrirá la aplicación Ace Stream externa."
                     else
-                        "Canal cargado desde la lista M3U. La reproducción Live TV se conectará a la salida VLC de esta variante."
+                        "La emisión se abrirá con VLC externo."
                 )
             },
-            confirmButton = { TextButton(onClick = { selected = null }) { Text("Aceptar") } },
+            confirmButton = {
+                TextButton(onClick = {
+                    if (playbackMessage != null || entry.url.startsWith("acestream://", ignoreCase = true)) {
+                        selected = null
+                        playbackMessage = null
+                    } else {
+                        val uri = Uri.parse(entry.url)
+                        val intent = Intent(Intent.ACTION_VIEW).apply {
+                            setDataAndType(uri, "video/*")
+                            setPackage("org.videolan.vlc")
+                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        }
+                        try {
+                            context.startActivity(intent)
+                            selected = null
+                        } catch (_: ActivityNotFoundException) {
+                            val fallback = Intent(Intent.ACTION_VIEW).apply {
+                                setDataAndType(uri, "video/*")
+                                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                            }
+                            try {
+                                context.startActivity(Intent.createChooser(fallback, "Reproducir emisión"))
+                                selected = null
+                            } catch (_: ActivityNotFoundException) {
+                                playbackMessage = "No se ha encontrado VLC ni otro reproductor compatible."
+                            }
+                        } catch (_: SecurityException) {
+                            playbackMessage = "Android no ha permitido abrir el enlace en VLC."
+                        }
+                    }
+                }) { Text(if (playbackMessage != null || entry.url.startsWith("acestream://", ignoreCase = true)) "Entendido" else "Reproducir") }
+            },
         )
     }
 }
