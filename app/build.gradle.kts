@@ -30,8 +30,8 @@ android {
         applicationId = "com.dalton.tv.livetv"
         minSdk = 21
         targetSdk = 35
-        versionCode = 91
-        versionName = "D+ Live TV 1"
+        versionCode = 92
+        versionName = "D+ Live TV Estudio 2"
         manifestPlaceholders["appLabel"] = "D+ Live TV"
         ndk {
             abiFilters += listOf("armeabi-v7a")
