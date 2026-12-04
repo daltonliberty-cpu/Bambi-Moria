@@ -13,8 +13,7 @@ import java.util.concurrent.TimeUnit
  * Connects only to the loopback engine; it never starts the external Ace Stream app.
  */
 class AceStreamEngineHttpApi(
-    private val engineBaseUrl: HttpUrl = HttpUrl.Builder()
-        .scheme("http").host("127.0.0.1").port(6878).build(),
+    private val engineBaseUrl: HttpUrl = localEngineUrl(6878),
     private val client: OkHttpClient = OkHttpClient.Builder()
         .connectTimeout(5, TimeUnit.SECONDS)
         .readTimeout(45, TimeUnit.SECONDS)
@@ -72,7 +71,7 @@ class AceStreamEngineHttpApi(
             if (data == null) return StartResult.Rejected("El motor no devolvió una sesión de reproducción.")
             val playback = data.optString("playback_url").takeIf(String::isNotBlank)
                 ?: return StartResult.Rejected("El motor no devolvió la dirección HLS.")
-            if (!isLoopbackHttpUrl(playback)) {
+            if (!isEngineHttpUrl(playback)) {
                 return StartResult.Rejected("El motor devolvió una dirección de reproducción no local; bloqueada por seguridad.")
             }
             return StartResult.Started(
@@ -90,7 +89,7 @@ class AceStreamEngineHttpApi(
     fun readSessionEvent(session: PlaybackSession): SessionEvent {
         val event = session.eventUrl?.toHttpUrlOrNull()
             ?: return SessionEvent.Failed("La sesión no ofrece una dirección de eventos válida.")
-        if (!isLoopbackHost(event.host)) return SessionEvent.Failed("La dirección de eventos no pertenece al motor local.")
+        if (!isEngineUrl(event)) return SessionEvent.Failed("La dirección de eventos no pertenece al motor local iniciado por D+.")
         return runCatching {
             client.newCall(Request.Builder().url(event).get().build()).execute().use { response ->
                 val body = response.body?.string().orEmpty()
@@ -133,7 +132,7 @@ class AceStreamEngineHttpApi(
 
     fun stop(session: PlaybackSession): Boolean {
         val command = session.commandUrl?.toHttpUrlOrNull() ?: return false
-        if (!isLoopbackHost(command.host)) return false
+        if (!isEngineUrl(command)) return false
         val url = command.newBuilder().addQueryParameter("method", "stop").build()
         return runCatching {
             client.newCall(Request.Builder().url(url).get().build()).execute().use { response ->
@@ -163,11 +162,36 @@ class AceStreamEngineHttpApi(
             normalized.contains("activate standard")
     }
 
-    private fun isLoopbackHttpUrl(value: String): Boolean {
+    private fun isEngineHttpUrl(value: String): Boolean {
         val parsed = value.toHttpUrlOrNull() ?: return false
-        return parsed.scheme == "http" && isLoopbackHost(parsed.host)
+        return isEngineUrl(parsed)
     }
+
+    private fun isEngineUrl(url: HttpUrl): Boolean =
+        url.scheme == "http" &&
+            isLoopbackHost(url.host) &&
+            url.host == engineBaseUrl.host &&
+            url.port == engineBaseUrl.port
 
     private fun isLoopbackHost(host: String): Boolean =
         host == "127.0.0.1" || host == "localhost" || host == "::1"
+
+    companion object {
+        /**
+         * Creates an API client for the HTTP port reported by the embedded Ace Stream service.
+         * The official Android service can expose a runtime-selected port; callers must not
+         * assume that the default 6878 port is always the active engine.
+         */
+        fun forPort(httpApiPort: Int, client: OkHttpClient = OkHttpClient.Builder()
+            .connectTimeout(5, TimeUnit.SECONDS)
+            .readTimeout(45, TimeUnit.SECONDS)
+            .callTimeout(50, TimeUnit.SECONDS)
+            .build()): AceStreamEngineHttpApi {
+            require(httpApiPort in 1..65535) { "Puerto HTTP de Ace Stream no válido." }
+            return AceStreamEngineHttpApi(localEngineUrl(httpApiPort), client)
+        }
+
+        private fun localEngineUrl(port: Int): HttpUrl =
+            HttpUrl.Builder().scheme("http").host("127.0.0.1").port(port).build()
+    }
 }
