@@ -110,4 +110,5 @@ jobs:
             Actualización firmada con la misma identidad de D+.
           files: release-apk/D+-v73-IPTV-Release-20.apk
           fail_on_unmatched_files: true
+          overwrite_files: true
           make_latest: true
