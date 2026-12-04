@@ -35,6 +35,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.shape.RoundedCornerShape
 import com.shieldstream.tv.ui.component.tvClickable
+import com.dalton.tv.acestream.study.AceStreamStudyRuntime
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -163,7 +164,7 @@ internal fun LiveTvScreen() {
             text = {
                 Text(
                     playbackMessage ?: if (entry.url.startsWith("acestream://", ignoreCase = true))
-                        "Este canal necesita el motor Ace Stream integrado. La pantalla ya reconoce el enlace, pero el motor aún no está incorporado; no se abrirá la aplicación Ace Stream externa."
+                        AceStreamStudyRuntime.statusMessage(AceStreamStudyRuntime.inspect(context)) + " No se abrirá la aplicación Ace Stream externa."
                     else
                         "La emisión se abrirá con VLC externo."
                 )
