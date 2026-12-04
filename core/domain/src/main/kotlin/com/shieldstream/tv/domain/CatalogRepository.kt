@@ -19,7 +19,7 @@ interface CatalogRepository {
 
     /**
      * Portada grande del Inicio: hasta 5 destacados ("Recién llegada", "La más popular"…). Se eligen el
-     * primer día que se abre la app en la semana y se mantienen toda la semana.
+     * cada vez que se inicia la app y se mantienen durante esa sesión.
      */
     suspend fun getFeatured(filter: HomeFilter): List<FeaturedItem>
 
