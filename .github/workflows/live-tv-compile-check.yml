@@ -1,5 +1,5 @@
-name: D+ Live TV - compile check
-# Compile-only verification; this workflow never publishes an APK.
+name: D+ Live TV - estudio ARMv7
+# Builds a personal study APK. It does NOT include Ace Stream private engine payload.
 
 on:
   push:
@@ -24,7 +24,14 @@ jobs:
           java-version: "17"
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
-      - name: Compile app and dependent modules
+      - name: Compile and assemble study APK (ARMv7)
         run: |
           chmod +x ./gradlew
-          ./gradlew --no-daemon :engine:acestream-study:compileDebugKotlin :feature:home:compileDebugKotlin :app:compileDebugKotlin :core:data:testDebugUnitTest
+          ./gradlew --no-daemon :engine:acestream-study:compileDebugKotlin :feature:home:compileDebugKotlin :app:assembleDebug :core:data:testDebugUnitTest
+      - name: Upload personal study APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Dplus-Live-TV-Estudio-92-ARMv7
+          path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
