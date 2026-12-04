@@ -122,7 +122,9 @@ class CatalogRepositoryImpl @Inject constructor(
                 async {
                     runCatching {
                         val items = spec.load().filter { it.posterUrl != null }
-                        val limited = if (spec.style == RowStyle.TOP10) items.take(10) else items
+                        // Cada proceso de D+ elige una muestra y un orden distintos para las filas normales.
+                        // El Top 10 conserva su clasificación y "Seguir viendo"/listas personales no pasan por aquí.
+                        val limited = if (spec.style == RowStyle.TOP10) items.take(10) else items.shuffled().take(15)
                         CatalogRow(spec.id, spec.title, limited, spec.style)
                     }.getOrNull()
                 }
