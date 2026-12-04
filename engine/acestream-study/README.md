@@ -31,3 +31,11 @@ The intended flow is:
 4. D+ hands that resolved URL to VLC.
 
 The external Ace Stream application is not a fallback for this integration.
+
+## Verified service lifecycle constraints
+
+The public Android Core source does not expose a drop-in `startEmbeddedEngine()` helper. Its service expects the host app to register an `IBaseApplicationFactory`; that factory must initialize `AceStreamEngineBaseApplication`, which in turn initializes the SDK, app paths, notification channels, device identity, and storage state.
+
+The official `ServiceClient` helper is designed to discover and bind to separately installed Ace Stream packages. It is therefore not suitable for the no-external-app requirement. An embedded integration must instead include the compatible Core, SDK, engine-client/AIDL sources and their manifest/resources, initialize the factory, then bind to the Core service in the D+ package and call its AIDL start method. The ready callback supplies the HTTP API port and access token. The API client now accepts the runtime HTTP port through `AceStreamEngineHttpApi.forPort(port)`; it must not assume port 6878.
+
+This is still not implemented in the app: the Core's legacy Android build, dependent modules, manifest merge, and private ARMv7 Python/native runtime payload remain to be integrated and compiled. The callback/token hand-off and real playback must be tested on the Fire TV Cube before any APK is produced.
