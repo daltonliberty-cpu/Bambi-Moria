@@ -188,7 +188,7 @@ private fun parseM3u(lines: List<String>): List<LiveTvEntry> {
     var name: String? = null
     var group: String? = null
     var logo: String? = null
-    val attribute = Regex("""([A-Za-z0-9_-]+)="([^"]*)"""")
+    val attribute = Regex("([A-Za-z0-9_-]+)=\\\"([^\\\"]*)\\\"")
     for (lineValue in lines) {
         val line = lineValue.trim().removePrefix("\uFEFF")
         if (line.isBlank() || line == "#EXTM3U") continue
