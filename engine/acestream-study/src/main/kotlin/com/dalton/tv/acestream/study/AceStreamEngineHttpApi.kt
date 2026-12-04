@@ -10,17 +10,11 @@ import java.util.concurrent.TimeUnit
 
 /**
  * Study implementation of the official Ace Stream Engine HTTP API.
- *
- * It talks only to a loopback engine endpoint. Starting the embedded engine service
- * is a separate lifecycle step and is intentionally not replaced with an external-app
- * intent. Paid-option errors are returned to the caller unchanged.
+ * Connects only to the loopback engine; it never starts the external Ace Stream app.
  */
 class AceStreamEngineHttpApi(
     private val engineBaseUrl: HttpUrl = HttpUrl.Builder()
-        .scheme("http")
-        .host("127.0.0.1")
-        .port(6878)
-        .build(),
+        .scheme("http").host("127.0.0.1").port(6878).build(),
     private val client: OkHttpClient = OkHttpClient.Builder()
         .connectTimeout(5, TimeUnit.SECONDS)
         .readTimeout(45, TimeUnit.SECONDS)
@@ -37,43 +31,49 @@ class AceStreamEngineHttpApi(
     sealed interface StartResult {
         data class Started(val session: PlaybackSession) : StartResult
         data class Rejected(val reason: String) : StartResult
+        data class PremiumRequired(val option: String, val message: String) : StartResult
     }
 
-    /**
-     * Requests an HLS session from the local engine using the documented HTTP API.
-     * Accepts acestream://<content-id> and acestream:?content_id=<content-id>.
-     */
+    sealed interface SessionEvent {
+        data object Running : SessionEvent
+        data class PremiumRequired(val option: String, val message: String) : SessionEvent
+        data class Stopped(val reason: String) : SessionEvent
+        data class Failed(val reason: String) : SessionEvent
+    }
+
     fun startHls(contentUri: String): StartResult {
         val contentId = extractContentId(contentUri)
             ?: return StartResult.Rejected("El enlace Ace Stream no contiene un identificador válido.")
-
         val url = engineBaseUrl.newBuilder()
             .addPathSegments("ace/manifest.m3u8")
-            .addQueryParameter("id", contentId)
+            .addQueryParameter("content_id", contentId)
             .addQueryParameter("format", "json")
             .addQueryParameter("use_api_events", "1")
             .addQueryParameter("use_stop_notifications", "1")
             .build()
 
-        val request = Request.Builder().url(url).get().build()
-        val response = client.newCall(request).execute()
+        val response = client.newCall(Request.Builder().url(url).get().build()).execute()
         response.use {
             val body = it.body?.string().orEmpty()
-            if (!it.isSuccessful) {
-                return StartResult.Rejected("Ace Stream HTTP ${it.code}: ${body.take(300)}")
-            }
+            if (!it.isSuccessful) return StartResult.Rejected("Ace Stream HTTP ${it.code}: ${body.take(300)}")
             val json = runCatching { JSONObject(body) }.getOrElse {
                 return StartResult.Rejected("Respuesta del motor no válida.")
             }
             val error = json.optString("error").takeIf { value -> value.isNotBlank() && value != "null" }
             val data = json.optJSONObject("response")
-            if (error != null) return StartResult.Rejected(error)
+            if (error != null) {
+                val extra = json.optJSONObject("extra_data")
+                val option = extra?.optString("option").orEmpty()
+                if (extra?.optString("reason") == "missing_option" || option.isNotBlank()) {
+                    return StartResult.PremiumRequired(option.ifBlank { "unknown" }, error)
+                }
+                return StartResult.Rejected(error)
+            }
             if (data == null) return StartResult.Rejected("El motor no devolvió una sesión de reproducción.")
-
             val playback = data.optString("playback_url").takeIf(String::isNotBlank)
                 ?: return StartResult.Rejected("El motor no devolvió la dirección HLS.")
             if (!isLoopbackHttpUrl(playback)) {
-                return StartResult.Rejected("El motor devolvió una dirección de reproducción no local; se ha bloqueado por seguridad.")
+                return StartResult.Rejected("El motor devolvió una dirección de reproducción no local; bloqueada por seguridad.")
             }
             return StartResult.Started(
                 PlaybackSession(
@@ -86,15 +86,39 @@ class AceStreamEngineHttpApi(
         }
     }
 
-    /** Stops only the session created by this client. */
-    fun stop(session: PlaybackSession): Boolean {
-        val command = session.commandUrl ?: return false
-        val parsed = command.toHttpUrlOrNull() ?: return false
-        if (!isLoopbackHost(parsed.host)) return false
-        val url = parsed.newBuilder().addQueryParameter("method", "stop").build()
-        val request = Request.Builder().url(url).get().build()
+    /** Reads one engine event and reports a paid-option requirement explicitly. */
+    fun readSessionEvent(session: PlaybackSession): SessionEvent {
+        val event = session.eventUrl?.toHttpUrlOrNull()
+            ?: return SessionEvent.Failed("La sesión no ofrece una dirección de eventos válida.")
+        if (!isLoopbackHost(event.host)) return SessionEvent.Failed("La dirección de eventos no pertenece al motor local.")
         return runCatching {
-            client.newCall(request).execute().use { response ->
+            client.newCall(Request.Builder().url(event).get().build()).execute().use { response ->
+                val body = response.body?.string().orEmpty()
+                if (!response.isSuccessful) return SessionEvent.Failed("Ace Stream HTTP ${response.code}")
+                val json = JSONObject(body)
+                val data = json.optJSONObject("response") ?: return SessionEvent.Running
+                val name = data.optString("name")
+                val params = data.optJSONObject("params")
+                val reason = params?.optString("reason").orEmpty()
+                val option = params?.optString("option").orEmpty()
+                if (reason == "missing_option" || option.isNotBlank()) {
+                    SessionEvent.PremiumRequired(option.ifBlank { "unknown" },
+                        "Ace Stream requiere una opción de pago para continuar.")
+                } else if (name == "download_stopped") {
+                    SessionEvent.Stopped(reason.ifBlank { "La emisión se ha detenido." })
+                } else {
+                    SessionEvent.Running
+                }
+            }
+        }.getOrElse { SessionEvent.Failed(it.message ?: "No se pudo consultar el evento del motor.") }
+    }
+
+    fun stop(session: PlaybackSession): Boolean {
+        val command = session.commandUrl?.toHttpUrlOrNull() ?: return false
+        if (!isLoopbackHost(command.host)) return false
+        val url = command.newBuilder().addQueryParameter("method", "stop").build()
+        return runCatching {
+            client.newCall(Request.Builder().url(url).get().build()).execute().use { response ->
                 response.isSuccessful && response.body?.string()?.let { body ->
                     runCatching { JSONObject(body).optString("response") == "ok" }.getOrDefault(false)
                 } == true
