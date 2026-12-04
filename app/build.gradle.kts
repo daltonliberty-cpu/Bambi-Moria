@@ -26,12 +26,16 @@ android {
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "com.dalton.tv"
+        // Separate Live TV app; do not replace the main D+ installation.
+        applicationId = "com.dalton.tv.livetv"
         minSdk = 21
         targetSdk = 35
-        versionCode = 90
-        versionName = "73 IPTV Release 19"
-        manifestPlaceholders["appLabel"] = "@string/app_name"
+        versionCode = 91
+        versionName = "D+ Live TV 1"
+        manifestPlaceholders["appLabel"] = "D+ Live TV"
+        ndk {
+            abiFilters += listOf("armeabi-v7a")
+        }
 
         buildConfigField("String", "RD_TOKEN", "\"$rdToken\"")
         buildConfigField("String", "SUBDL_API_KEY", "\"$subdlApiKey\"")
@@ -65,12 +69,12 @@ android {
 
     buildTypes {
         debug {
-            applicationIdSuffix = ".iptvmod19"
-            versionNameSuffix = "-mod19-pruebas"
-            manifestPlaceholders["appLabel"] = "D+ IPTV Mod. 19 (pruebas)"
+            applicationIdSuffix = ".debug"
+            versionNameSuffix = "-pruebas"
+            manifestPlaceholders["appLabel"] = "D+ Live TV (pruebas)"
         }
         release {
-            manifestPlaceholders["appLabel"] = "D+ 73 IPTV Release 19"
+            manifestPlaceholders["appLabel"] = "D+ Live TV"
             versionNameSuffix = ""
             isMinifyEnabled = false
             isShrinkResources = false
