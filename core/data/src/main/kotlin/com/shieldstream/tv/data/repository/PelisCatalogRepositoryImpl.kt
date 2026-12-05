@@ -5,14 +5,22 @@ import com.shieldstream.tv.domain.PelisCatalogSnapshot
 import com.shieldstream.tv.model.CatalogItem
 import com.shieldstream.tv.model.MediaType
 import com.shieldstream.tv.network.api.PelisApi
+import com.shieldstream.tv.network.api.TmdbApi
+import com.shieldstream.tv.data.security.TokenStore
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import java.io.IOException
 import javax.inject.Inject
 import javax.inject.Singleton
+import java.util.concurrent.ConcurrentHashMap
 
 @Singleton
-class PelisCatalogRepositoryImpl @Inject constructor(private val api: PelisApi) : PelisCatalogRepository {
+class PelisCatalogRepositoryImpl @Inject constructor(
+    private val api: PelisApi,
+    private val tmdb: TmdbApi,
+    private val store: TokenStore,
+) : PelisCatalogRepository {
+    private val imdbToTmdb = ConcurrentHashMap<String, Long>()
     override suspend fun loadCatalogs(): PelisCatalogSnapshot = coroutineScope {
         val newMovies = Catalog("movie", "new-movies")
         val newSeries = Catalog("series", "new-series")
@@ -55,6 +63,7 @@ class PelisCatalogRepositoryImpl @Inject constructor(private val api: PelisApi) 
                     }.toMap()
                 val tmdbId = meta.id.removePrefix("tmdb:").toLongOrNull()
                     ?: posterQuery["tmdb_id"]?.toLongOrNull()
+                    ?: resolveTmdbId(meta.id.takeIf { it.startsWith("tt") } ?: posterQuery["imdb_id"])
                     ?: return@mapNotNull null
                 CatalogItem(
                     id = tmdbId.toString(),
@@ -73,6 +82,21 @@ class PelisCatalogRepositoryImpl @Inject constructor(private val api: PelisApi) 
             skip += rawPage.size
         }
         return collected.values.toList()
+    }
+
+    /**
+     * PeLis mezcla IDs TMDB e IMDb. Los IMDb-only se convierten con TMDB /find
+     * y se guardan en memoria para no repetir consultas durante la paginación.
+     */
+    private suspend fun resolveTmdbId(imdbId: String?): Long? {
+        val id = imdbId?.takeIf { it.matches(Regex("tt\\d+")) } ?: return null
+        imdbToTmdb[id]?.let { return it }
+        val apiKey = store.tmdbKey?.takeIf { it.isNotBlank() } ?: return null
+        val found = runCatching { tmdb.findByImdb(id, apiKey) }.getOrNull() ?: return null
+        val matches = if (found.movie_results.isNotEmpty()) found.movie_results else found.tv_results
+        val match = matches.firstOrNull { it.id > 0 }?.id?.toLong() ?: return null
+        imdbToTmdb[id] = match
+        return match
     }
 
     private data class Catalog(val type: String, val id: String)
