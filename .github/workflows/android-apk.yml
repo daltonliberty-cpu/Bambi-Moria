@@ -10,6 +10,7 @@ on:
       - "fix/iptv-reproductor-v72.2"
       - "release/dplus73-iptv"
       - "release/dplus73-iptv-mod19"
+      - "fix/dplus-release20-recuperacion"
   workflow_dispatch:
 
 permissions:
@@ -88,19 +89,19 @@ jobs:
           APK="app/build/outputs/apk/release/app-release.apk"
           test -s "$APK"
           mkdir -p release-apk
-          cp "$APK" "release-apk/D+-v73-IPTV-Release-20.apk"
+          cp "$APK" "release-apk/D+-v73-IPTV-Release-21.apk"
           APK_SIGNER="$(find "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
           test -x "$APK_SIGNER"
           "$APK_SIGNER" verify --verbose --print-certs "release-apk/D+-v73-IPTV-Release-20.apk"
 
       - name: Publish numbered GitHub Release
-        if: github.ref == 'refs/heads/release/dplus73-iptv-mod19'
+        if: github.ref == 'refs/heads/fix/dplus-release20-recuperacion'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v91
-          name: D+ 73 IPTV Release 20
+          tag_name: v92
+          name: D+ 73 IPTV Release 21
           body: |
-            D+ 73 IPTV Release 20.
+            D+ 73 IPTV Release 21.
 
             La portada renueva sus destacados y las filas de películas y series al abrir la app.
 
