@@ -91,7 +91,8 @@ class UpdateRepositoryImpl @Inject constructor(
         if (version.isDebug) return
         if (job?.isActive == true) return
         val now = System.currentTimeMillis()
-        if (!manual && now - prefs.getLong(KEY_LAST_CHECK, 0) < AUTO_CHECK_INTERVAL_MS) return
+        // Se comprueba al volver a abrir la app: una actualización publicada hace unos minutos
+        // también debe aparecer tras reiniciar, no esperar seis horas.
         job = scope.launch {
             if (manual) _state.value = UpdateState.Checking
             runCatching { fetchLatest() }
@@ -280,7 +281,7 @@ class UpdateRepositoryImpl @Inject constructor(
     companion object {
         private const val TAG = "Update"
         private const val KEY_LAST_CHECK = "last_check"
-        private const val AUTO_CHECK_INTERVAL_MS = 6 * 3_600_000L
+        private const val AUTO_CHECK_INTERVAL_MS = 0L
         const val APK_NAME = "Bambi.apk"
 
         /** Las releases D+ usan etiquetas v90, v91... y se comparan con versionCode. */
