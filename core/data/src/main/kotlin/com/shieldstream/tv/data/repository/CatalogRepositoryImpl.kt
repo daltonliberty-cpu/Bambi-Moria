@@ -348,7 +348,14 @@ class CatalogRepositoryImpl @Inject constructor(
         // PeLis devuelve enlaces /play/ del addon. Se validan en ResolveStreamUseCase antes de reproducir.
         val pelisSources = if (kids || item.id.toLongOrNull() == null) emptyList() else runCatching { withTimeout(10_000) {
             val type = if (item.type == MediaType.TV) "series" else "movie"
-            pelisApi.streams("ORUxr79P0NDgzbIyp3pveJgC", type, "tmdb%3A${item.id}").streams.mapNotNull { stream ->
+            pelisApi.streams(
+                "ORUxr79P0NDgzbIyp3pveJgC",
+                type,
+                buildString {
+                    append("tmdb%3A${item.id}")
+                    episode?.let { append("%3A${it.season}%3A${it.number}") }
+                },
+            ).streams.mapNotNull { stream ->
                 val url = stream.url?.takeIf { it.startsWith("https://pelis-addon.com/") } ?: return@mapNotNull null
                 val label = listOfNotNull(stream.name, stream.description).filter { it.isNotBlank() }.joinToString("\n")
                 StreamSource(
