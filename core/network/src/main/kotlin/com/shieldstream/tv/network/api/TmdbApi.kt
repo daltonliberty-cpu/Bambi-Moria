@@ -2,6 +2,7 @@ package com.shieldstream.tv.network.api
 
 import com.shieldstream.tv.model.Lang
 import com.shieldstream.tv.network.dto.TmdbExternalIdsDto
+import com.shieldstream.tv.network.dto.TmdbFindResponse
 import com.shieldstream.tv.network.dto.TmdbKeywordDto
 import com.shieldstream.tv.network.dto.TmdbMovieDetailDto
 import com.shieldstream.tv.network.dto.TmdbMovieDto
@@ -153,6 +154,14 @@ interface TmdbApi {
         @Path("season") season: Int,
         @Query("api_key") key: String,
     ): TmdbSeasonDto
+
+    /** Resuelve IDs IMDb que entrega PeLis a su ID interno TMDB. */
+    @GET("3/find/{externalId}")
+    suspend fun findByImdb(
+        @Path("externalId") externalId: String,
+        @Query("api_key") key: String,
+        @Query("external_source") source: String = "imdb_id",
+    ): TmdbFindResponse
 
     @GET("3/movie/{id}/external_ids")
     suspend fun movieExternalIds(
