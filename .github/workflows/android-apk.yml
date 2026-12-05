@@ -1,4 +1,4 @@
-name: Build D+ Release 20
+name: Build D+ Release 21
 
 on:
   push:
@@ -18,7 +18,7 @@ permissions:
 
 jobs:
   release:
-    name: Test and build D+ v73 IPTV Release 20
+    name: Test and build D+ v73 IPTV Release 21
     runs-on: ubuntu-latest
     env:
       MORIA_AES_MATERIAL_B64: ${{ secrets.MORIA_AES_MATERIAL_B64 }}
@@ -92,7 +92,7 @@ jobs:
           cp "$APK" "release-apk/D+-v73-IPTV-Release-21.apk"
           APK_SIGNER="$(find "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
           test -x "$APK_SIGNER"
-          "$APK_SIGNER" verify --verbose --print-certs "release-apk/D+-v73-IPTV-Release-20.apk"
+          "$APK_SIGNER" verify --verbose --print-certs "release-apk/D+-v73-IPTV-Release-21.apk"
 
       - name: Publish numbered GitHub Release
         if: github.ref == 'refs/heads/fix/dplus-release20-recuperacion'
@@ -109,7 +109,7 @@ jobs:
             Conserva Moria. Telegram queda desactivado temporalmente.
             IPTV permite Xtream Codes y listas M3U/M3U8 sin servidor privado preconfigurado.
             Actualización firmada con la misma identidad de D+.
-          files: release-apk/D+-v73-IPTV-Release-20.apk
+          files: release-apk/D+-v73-IPTV-Release-21.apk
           fail_on_unmatched_files: true
           overwrite_files: true
           make_latest: true
