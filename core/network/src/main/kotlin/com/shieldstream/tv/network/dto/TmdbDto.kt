@@ -199,3 +199,9 @@ data class TmdbTranslationDataDto(
     val title: String? = null,
     val name: String? = null,
 )
+
+@Serializable
+data class TmdbFindResponse(
+    val movie_results: List<TmdbSearchResultDto> = emptyList(),
+    val tv_results: List<TmdbSearchResultDto> = emptyList(),
+)
