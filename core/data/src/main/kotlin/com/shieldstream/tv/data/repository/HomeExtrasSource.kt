@@ -92,7 +92,7 @@ class HomeExtrasSource @Inject constructor(
             val moviePopular = mapOf("sort_by" to "popularity.desc", "vote_count.gte" to "5")
             val tvPopular = mapOf("sort_by" to "popularity.desc", "vote_count.gte" to "3")
             val movieNew = mapOf("region" to "ES", "sort_by" to "primary_release_date.desc", "primary_release_date.gte" to since, "primary_release_date.lte" to isoDate(Date()))
-            val tvNew = mapOf("sort_by" to "first_air_date.desc", "first_air_date.gte" to since)
+            val tvNew = mapOf("sort_by" to "first_air_date.desc", "first_air_date.gte" to since, "first_air_date.lte" to isoDate(Date()))
             val (movies, shows, newMovies, newShows) = coroutineScope {
                 val wantMovies = filter != HomeFilter.TV
                 val wantTv = filter != HomeFilter.MOVIES
