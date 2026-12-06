@@ -27,7 +27,7 @@ import javax.inject.Inject
 
 sealed interface TraktUiState {
     data object Loading : TraktUiState
-    data class Content(val rows: List<CatalogRow>) : TraktUiState
+    data class Content(val rows: List<CatalogRow>, val connected: Boolean) : TraktUiState
     data class Error(val message: String) : TraktUiState
 }
 
@@ -45,7 +45,7 @@ class TraktViewModel @Inject constructor(
         viewModelScope.launch {
             _state.value = TraktUiState.Loading
             runCatching { repository.getTraktRows() }
-                .onSuccess { _state.value = TraktUiState.Content(it) }
+                .onSuccess { _state.value = TraktUiState.Content(it, repository.isActiveProfileConnected) }
                 .onFailure { _state.value = TraktUiState.Error(it.message ?: "No se pudo cargar Trakt") }
         }
     }
@@ -66,7 +66,7 @@ fun TraktScreen(
             if (current.rows.isEmpty()) {
                 Box(Modifier.fillMaxSize().background(Color(0xFF08090D)), contentAlignment = Alignment.Center) {
                     Text(
-                        "Trakt no ha devuelto títulos. Comprueba la conexión de Trakt en tu perfil.",
+                        if (current.connected) "Trakt no ha devuelto títulos ahora mismo." else "Conecta tu cuenta desde Perfil > Editar perfil > Trakt para ver tu seguimiento, listas e historial.",
                         color = Color.White.copy(alpha = 0.8f),
                         fontSize = 17.sp,
                     )
@@ -78,7 +78,7 @@ fun TraktScreen(
                     onRemoveContinue = {},
                     onExitTop = null,
                     onBack = onBack,
-                    header = "TRAKT",
+                    header = if (current.connected) "TRAKT" else "TRAKT · VINCULA TU CUENTA DESDE PERFIL",
                 )
             }
         }
