@@ -24,6 +24,9 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
@@ -160,48 +163,98 @@ class TraktRepositoryImpl @Inject constructor(
      * watchlist, historial y reproducción en curso se cargan solo para el perfil conectado.
      * Las fichas visuales se completan con TMDB para conservar los pósteres de D+.
      */
-    override suspend fun getTraktRows(): List<CatalogRow> {
+    override suspend fun getTraktRows(): List<CatalogRow> = coroutineScope {
         val tmdbKey = tokens.tmdbKey.orEmpty()
-        if (tmdbKey.isBlank()) return emptyList()
+        if (tmdbKey.isBlank()) return@coroutineScope emptyList()
         val rows = ArrayList<CatalogRow>()
+        val today = java.time.LocalDate.now().toString()
+        val since = java.time.LocalDate.now().minusMonths(6).toString()
+
+        // Novedades: películas con fecha regional ES y series disponibles en servicios españoles.
+        runCatching {
+            val movies = tmdb.discoverMovieQuery(
+                tmdbKey,
+                mapOf(
+                    "region" to "ES",
+                    "primary_release_date.gte" to since,
+                    "primary_release_date.lte" to today,
+                    "sort_by" to "primary_release_date.desc",
+                    "vote_count.gte" to "2",
+                    "include_adult" to "false",
+                ),
+            ).results.map { d ->
+                CatalogItem(
+                    id = d.id.toString(), imdbId = null, type = MediaType.MOVIE,
+                    title = d.title, overview = d.overview,
+                    posterUrl = d.poster_path?.let { "https://image.tmdb.org/t/p/w342$it" },
+                    backdropUrl = d.backdrop_path?.let { "https://image.tmdb.org/t/p/w1280$it" },
+                    year = d.release_date?.take(4)?.toIntOrNull(), rating = d.vote_average.toFloat(),
+                )
+            }.filter { it.posterUrl != null }.take(15)
+            if (movies.isNotEmpty()) rows += CatalogRow("trakt_new_movies", "Novedades en España · Películas", movies)
+        }
+        runCatching {
+            val shows = tmdb.discoverTvQuery(
+                tmdbKey,
+                mapOf(
+                    "watch_region" to "ES",
+                    "with_watch_monetization_types" to "flatrate|free|ads|rent|buy",
+                    "first_air_date.gte" to since,
+                    "first_air_date.lte" to today,
+                    "sort_by" to "first_air_date.desc",
+                    "vote_count.gte" to "2",
+                    "include_adult" to "false",
+                ),
+            ).results.map { d ->
+                CatalogItem(
+                    id = d.id.toString(), imdbId = null, type = MediaType.TV,
+                    title = d.name, overview = d.overview,
+                    posterUrl = d.poster_path?.let { "https://image.tmdb.org/t/p/w342$it" },
+                    backdropUrl = d.backdrop_path?.let { "https://image.tmdb.org/t/p/w1280$it" },
+                    year = d.first_air_date?.take(4)?.toIntOrNull(), rating = d.vote_average.toFloat(),
+                )
+            }.filter { it.posterUrl != null }.take(15)
+            if (shows.isNotEmpty()) rows += CatalogRow("trakt_new_shows", "Novedades en España · Series", shows)
+        }
+
         suspend fun load(path: String, wrapper: String, type: MediaType, token: String? = null, title: String): CatalogRow? {
             val response = runCatching { client.get(path, token) }.getOrNull() ?: return null
             if (!response.ok) return null
             val elements = response.body as? JsonArray ?: return null
-            val items = elements.take(20).mapNotNull { element ->
-                val outer = element as? JsonObject ?: return@mapNotNull null
-                val media = (outer[wrapper] as? JsonObject) ?: outer
-                val id = media.obj("ids")?.int("tmdb") ?: return@mapNotNull null
-                runCatching {
-                    if (type == MediaType.MOVIE) {
-                        val d = tmdb.movieDetails(id, tmdbKey, append = "images,release_dates")
-                        CatalogItem(
-                            id = id.toString(), imdbId = d.imdb_id, type = MediaType.MOVIE,
-                            title = d.title, overview = d.overview,
-                            posterUrl = d.poster_path?.let { "https://image.tmdb.org/t/p/w342$it" },
-                            backdropUrl = d.backdrop_path?.let { "https://image.tmdb.org/t/p/w1280$it" },
-                            year = d.release_date?.take(4)?.toIntOrNull(), rating = d.vote_average.toFloat(),
-                            genres = d.genres.map { it.name },
-                        )
-                    } else {
-                        val d = tmdb.tvDetails(id, tmdbKey, append = "images,content_ratings,external_ids")
-                        CatalogItem(
-                            id = id.toString(), imdbId = d.external_ids?.imdb_id, type = MediaType.TV,
-                            title = d.name, overview = d.overview,
-                            posterUrl = d.poster_path?.let { "https://image.tmdb.org/t/p/w342$it" },
-                            backdropUrl = d.backdrop_path?.let { "https://image.tmdb.org/t/p/w1280$it" },
-                            year = d.first_air_date?.take(4)?.toIntOrNull(), rating = d.vote_average.toFloat(),
-                            genres = d.genres.map { it.name },
-                        )
-                    }
-                }.getOrNull()?.takeIf { it.posterUrl != null }
+            val limit = if (title.startsWith("Top 10")) 10 else 8
+            val items = coroutineScope {
+                elements.take(limit).map { element -> async {
+                    val outer = element as? JsonObject ?: return@async null
+                    val media = (outer[wrapper] as? JsonObject) ?: outer
+                    val id = media.obj("ids")?.int("tmdb") ?: return@async null
+                    runCatching {
+                        if (type == MediaType.MOVIE) {
+                            val d = tmdb.movieDetails(id, tmdbKey, append = "images,release_dates")
+                            CatalogItem(
+                                id = id.toString(), imdbId = d.imdb_id, type = MediaType.MOVIE,
+                                title = d.title, overview = d.overview,
+                                posterUrl = d.poster_path?.let { "https://image.tmdb.org/t/p/w342$it" },
+                                backdropUrl = d.backdrop_path?.let { "https://image.tmdb.org/t/p/w1280$it" },
+                                year = d.release_date?.take(4)?.toIntOrNull(), rating = d.vote_average.toFloat(),
+                                genres = d.genres.map { it.name },
+                            )
+                        } else {
+                            val d = tmdb.tvDetails(id, tmdbKey, append = "images,content_ratings,external_ids")
+                            CatalogItem(
+                                id = id.toString(), imdbId = d.external_ids?.imdb_id, type = MediaType.TV,
+                                title = d.name, overview = d.overview,
+                                posterUrl = d.poster_path?.let { "https://image.tmdb.org/t/p/w342$it" },
+                                backdropUrl = d.backdrop_path?.let { "https://image.tmdb.org/t/p/w1280$it" },
+                                year = d.first_air_date?.take(4)?.toIntOrNull(), rating = d.vote_average.toFloat(),
+                                genres = d.genres.map { it.name },
+                            )
+                        }
+                    }.getOrNull()?.takeIf { it.posterUrl != null }
+                } }.awaitAll().filterNotNull()
             }.distinctBy { it.key }
             return items.takeIf { it.isNotEmpty() }?.let { CatalogRow("trakt_${title.hashCode()}", title, it) }
         }
 
-        // Tendencias y listas semanales de Trakt.
-        load("/movies/trending?extended=full", "movie", MediaType.MOVIE, title = "Novedades · Películas")?.let(rows::add)
-        load("/shows/trending?extended=full", "show", MediaType.TV, title = "Novedades · Series")?.let(rows::add)
         load("/movies/watched/weekly?extended=full", "movie", MediaType.MOVIE, title = "Top 10 películas · Trakt")?.let(rows::add)
         load("/shows/watched/weekly?extended=full", "show", MediaType.TV, title = "Top 10 series · Trakt")?.let(rows::add)
 
@@ -215,7 +268,7 @@ class TraktRepositoryImpl @Inject constructor(
             load("/sync/history/movies?page=1&limit=20&extended=full", "movie", MediaType.MOVIE, token, "Mi historial · Películas")?.let(rows::add)
             load("/sync/history/episodes?page=1&limit=20&extended=full", "show", MediaType.TV, token, "Mi historial · Series")?.let(rows::add)
         }
-        return rows
+        rows
     }
 
     override suspend fun disconnect(profileId: String) {
