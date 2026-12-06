@@ -96,7 +96,7 @@ fun MainScreen(
                 onBack = { category = null },
             )
             // Buscar y Mi lista: menú arriba fijo y la pantalla debajo. Atrás (fuera del menú) → menú.
-            tab == TopTab.SEARCH || tab == TopTab.MY_LIST || tab == TopTab.IPTV || tab == TopTab.PELIS -> {
+            tab == TopTab.SEARCH || tab == TopTab.MY_LIST || tab == TopTab.IPTV || tab == TopTab.PELIS || tab == TopTab.TRAKT -> {
                 var topBarFocused by remember { mutableStateOf(false) }
                 Column(Modifier.fillMaxSize().onBackKey(enabled = !topBarFocused) { focusTopBar() }) {
                     topBar(Modifier.onFocusChanged { topBarFocused = it.hasFocus })
@@ -107,6 +107,8 @@ fun MainScreen(
                             IptvScreen(onOpenChannel = onOpenIptvChannel)
                         } else if (tab == TopTab.PELIS) {
                             PelisScreen(onItemClick = onOpenItem)
+                        } else if (tab == TopTab.TRAKT) {
+                            TraktScreen(onItemClick = onOpenItem, onBack = focusTopBar)
                         } else {
                             saveable.SaveableStateProvider("tab_${tab.name}") { MyListScreen(onItemClick = onOpenItem) }
                         }
