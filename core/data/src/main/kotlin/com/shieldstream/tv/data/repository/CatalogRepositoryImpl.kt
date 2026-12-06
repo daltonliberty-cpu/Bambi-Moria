@@ -142,13 +142,13 @@ class CatalogRepositoryImpl @Inject constructor(
     private fun rowsFor(filter: HomeFilter): List<RowSpec> {
         val today = java.time.LocalDate.now().toString()
         val randomPage = { kotlin.random.Random.nextInt(1, 21).toString() }
-        val movie = suspend { extra: Map<String, String> ->
+        val movie: suspend (Map<String, String>) -> List<CatalogItem> = { extra ->
             tmdb.discoverMovieQuery(
                 key,
                 mapOf("region" to "ES", "include_adult" to "false") + extra,
             ).results.map { it.toCatalogItem() }
         }
-        val tv = suspend { extra: Map<String, String> ->
+        val tv: suspend (Map<String, String>) -> List<CatalogItem> = { extra ->
             tmdb.discoverTvQuery(
                 key,
                 mapOf(
