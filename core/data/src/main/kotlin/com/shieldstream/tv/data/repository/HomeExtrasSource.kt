@@ -91,7 +91,7 @@ class HomeExtrasSource @Inject constructor(
             val since = Calendar.getInstance().apply { add(Calendar.YEAR, -2) }.time.let(::isoDate)
             val moviePopular = mapOf("sort_by" to "popularity.desc", "vote_count.gte" to "5")
             val tvPopular = mapOf("sort_by" to "popularity.desc", "vote_count.gte" to "3")
-            val movieNew = mapOf("sort_by" to "primary_release_date.desc", "primary_release_date.gte" to since)
+            val movieNew = mapOf("region" to "ES", "sort_by" to "primary_release_date.desc", "primary_release_date.gte" to since, "primary_release_date.lte" to isoDate(Date()))
             val tvNew = mapOf("sort_by" to "first_air_date.desc", "first_air_date.gte" to since)
             val (movies, shows, newMovies, newShows) = coroutineScope {
                 val wantMovies = filter != HomeFilter.TV
@@ -647,13 +647,15 @@ class HomeExtrasSource @Inject constructor(
         val subT = subscriptionTv.await()
         val rentT = rentTv.await()
 
-        trending.sortedBy { item ->
+        // No enseñar destacados mundiales sin estreno/disponibilidad confirmada en España.
+        trending.filter { item ->
+            if (item.media_type == "movie") item.id in subM || item.id in rentM
+            else item.id in subT || item.id in rentT
+        }.sortedBy { item ->
             when {
                 item.media_type == "movie" && item.id in subM -> 0
                 item.media_type == "tv" && item.id in subT -> 0
-                item.media_type == "movie" && item.id in rentM -> 1
-                item.media_type == "tv" && item.id in rentT -> 1
-                else -> 2
+                else -> 1
             }
         }
     }
