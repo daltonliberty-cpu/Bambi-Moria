@@ -1,4 +1,4 @@
-name: Build D+ Release 21
+name: Build D+ Release 22
 
 on:
   push:
@@ -11,6 +11,7 @@ on:
       - "release/dplus73-iptv"
       - "release/dplus73-iptv-mod19"
       - "fix/dplus-release20-recuperacion"
+      - "release/dplus73-iptv-trakt22"
   workflow_dispatch:
 
 permissions:
@@ -18,7 +19,7 @@ permissions:
 
 jobs:
   release:
-    name: Test and build D+ v73 IPTV Release 21
+    name: Test and build D+ v73 IPTV Release 22
     runs-on: ubuntu-latest
     env:
       MORIA_AES_MATERIAL_B64: ${{ secrets.MORIA_AES_MATERIAL_B64 }}
@@ -73,6 +74,14 @@ jobs:
           print(f"Moria AES validado: {len(decoded)} bytes")
           PY
 
+      - name: Configure Trakt Client ID
+        shell: bash
+        env:
+          TRAKT_CLIENT_ID: Pzz339fNJlrRAQ_q2txXAq4TpgQYA5fGqfoBDiPHQuk
+        run: |
+          set -euo pipefail
+          printf 'traktClientId=%s\\n' "$TRAKT_CLIENT_ID" >> local.properties
+
       - name: Make Gradle wrapper executable
         run: chmod +x ./gradlew
 
@@ -89,19 +98,21 @@ jobs:
           APK="app/build/outputs/apk/release/app-release.apk"
           test -s "$APK"
           mkdir -p release-apk
-          cp "$APK" "release-apk/D+-v73-IPTV-Release-21.apk"
+          cp "$APK" "release-apk/D+-v73-IPTV-Release-22.apk"
           APK_SIGNER="$(find "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
           test -x "$APK_SIGNER"
           "$APK_SIGNER" verify --verbose --print-certs "release-apk/D+-v73-IPTV-Release-21.apk"
 
       - name: Publish numbered GitHub Release
-        if: github.ref == 'refs/heads/fix/dplus-release20-recuperacion'
+        if: github.ref == 'refs/heads/release/dplus73-iptv-trakt22'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v92
-          name: D+ 73 IPTV Release 21
+          tag_name: v93
+          name: D+ 73 IPTV Release 22
           body: |
-            D+ 73 IPTV Release 21.
+            D+ 73 IPTV Release 22.
+
+Incluye la integración de Trakt con activación mediante código para vincular la cuenta personal.
 
             La portada renueva sus destacados y las filas de películas y series al abrir la app.
 
