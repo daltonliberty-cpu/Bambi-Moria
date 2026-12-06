@@ -180,8 +180,8 @@ class CatalogRepositoryImpl @Inject constructor(
             HomeFilter.ALL -> listOf(
                 movieRow("es_new_movies", tr("Novedades de películas en España", "New movies in Spain"), recentMovies),
                 tvRow("es_new_tv", tr("Novedades de series disponibles en España", "New shows available in Spain"), recentTv),
-                movieRow("es_random_movies", tr("Películas al azar · Todos los tiempos", "Random movies · All time"), randomMovies),
                 tvRow("es_random_tv", tr("Series al azar · Todos los tiempos", "Random shows · All time"), randomTv),
+                movieRow("es_random_movies", tr("Películas al azar · Todos los tiempos", "Random movies · All time"), randomMovies),
                 movieRow("top10_movies", tr("Top 10 películas en España", "Top 10 movies in Spain"), popularMovies, RowStyle.TOP10),
                 tvRow("top10_tv", tr("Top 10 series en España", "Top 10 shows in Spain"), popularTv, RowStyle.TOP10),
                 movieRow("action", tr("Acción", "Action"), popularMovies + ("with_genres" to "28")),
