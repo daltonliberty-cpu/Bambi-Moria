@@ -217,12 +217,12 @@ class HomeExtrasSource @Inject constructor(
             newShows.await().filter { it.poster_path != null && it.backdrop_path != null }
                 .map { it.toPlatformItem() }.take(4)
                 .forEach { add(FeaturedBadge.SERIES_NOW to it) }
-            randomMovies.await().filter { it.poster_path != null && it.backdrop_path != null }
-                .map { it.toPlatformItem() }.take(4)
-                .forEach { add(FeaturedBadge.POPULAR to it) }
             randomShows.await().filter { it.poster_path != null && it.backdrop_path != null }
                 .map { it.toPlatformItem() }.take(4)
                 .forEach { add(FeaturedBadge.RISING to it) }
+            randomMovies.await().filter { it.poster_path != null && it.backdrop_path != null }
+                .map { it.toPlatformItem() }.take(4)
+                .forEach { add(FeaturedBadge.POPULAR to it) }
         }
         candidates.filter { it.second.key !in excludedKeys }
             .distinctBy { it.second.key }
