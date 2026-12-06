@@ -8,6 +8,9 @@ import com.shieldstream.tv.domain.MyListEntry
 import com.shieldstream.tv.domain.MyListRepository
 import com.shieldstream.tv.domain.ProfileRepository
 import com.shieldstream.tv.model.MediaType
+import com.shieldstream.tv.model.CatalogItem
+import com.shieldstream.tv.model.CatalogRow
+import com.shieldstream.tv.network.api.TmdbApi
 import com.shieldstream.tv.domain.ScrobbleAction
 import com.shieldstream.tv.domain.TraktAuthPoll
 import com.shieldstream.tv.domain.TraktCredentials
@@ -58,6 +61,7 @@ import javax.inject.Singleton
 class TraktRepositoryImpl @Inject constructor(
     @ApplicationContext private val context: Context,
     private val client: TraktClient,
+    private val tmdb: TmdbApi,
     private val credentials: TraktCredentials,
     private val profiles: ProfileRepository,
     private val progress: WatchProgressRepository,
@@ -149,6 +153,69 @@ class TraktRepositoryImpl @Inject constructor(
             409 -> TraktAuthPoll.Failed(tr("Ese código ya se usó. Pide uno nuevo.", "That code was already used. Get a new one."))
             else -> TraktAuthPoll.Failed("Trakt HTTP ${response.code}")
         }
+    }
+
+    /**
+     * Datos para la pestaña TRAKT. Los listados públicos funcionan sin vincular cuenta;
+     * watchlist, historial y reproducción en curso se cargan solo para el perfil conectado.
+     * Las fichas visuales se completan con TMDB para conservar los pósteres de D+.
+     */
+    override suspend fun getTraktRows(): List<CatalogRow> {
+        val tmdbKey = tokens.tmdbKey.orEmpty()
+        if (tmdbKey.isBlank()) return emptyList()
+        val rows = ArrayList<CatalogRow>()
+        suspend fun load(path: String, wrapper: String, type: MediaType, token: String? = null, title: String): CatalogRow? {
+            val response = runCatching { client.get(path, token) }.getOrNull() ?: return null
+            if (!response.ok) return null
+            val elements = response.body as? JsonArray ?: return null
+            val items = elements.take(20).mapNotNull { element ->
+                val outer = element as? JsonObject ?: return@mapNotNull null
+                val media = (outer[wrapper] as? JsonObject) ?: outer
+                val id = media.obj("ids")?.int("tmdb") ?: return@mapNotNull null
+                runCatching {
+                    if (type == MediaType.MOVIE) {
+                        val d = tmdb.movieDetails(id, tmdbKey, append = "images,release_dates")
+                        CatalogItem(
+                            id = id.toString(), imdbId = d.imdb_id, type = MediaType.MOVIE,
+                            title = d.title, overview = d.overview,
+                            posterUrl = d.poster_path?.let { "https://image.tmdb.org/t/p/w342$it" },
+                            backdropUrl = d.backdrop_path?.let { "https://image.tmdb.org/t/p/w1280$it" },
+                            year = d.release_date?.take(4)?.toIntOrNull(), rating = d.vote_average.toFloat(),
+                            genres = d.genres.map { it.name },
+                        )
+                    } else {
+                        val d = tmdb.tvDetails(id, tmdbKey, append = "images,content_ratings,external_ids")
+                        CatalogItem(
+                            id = id.toString(), imdbId = d.external_ids?.imdb_id, type = MediaType.TV,
+                            title = d.name, overview = d.overview,
+                            posterUrl = d.poster_path?.let { "https://image.tmdb.org/t/p/w342$it" },
+                            backdropUrl = d.backdrop_path?.let { "https://image.tmdb.org/t/p/w1280$it" },
+                            year = d.first_air_date?.take(4)?.toIntOrNull(), rating = d.vote_average.toFloat(),
+                            genres = d.genres.map { it.name },
+                        )
+                    }
+                }.getOrNull()?.takeIf { it.posterUrl != null }
+            }.distinctBy { it.key }
+            return items.takeIf { it.isNotEmpty() }?.let { CatalogRow("trakt_${title.hashCode()}", title, it) }
+        }
+
+        // Tendencias y listas semanales de Trakt.
+        load("/movies/trending?extended=full", "movie", MediaType.MOVIE, title = "Novedades · Películas")?.let(rows::add)
+        load("/shows/trending?extended=full", "show", MediaType.TV, title = "Novedades · Series")?.let(rows::add)
+        load("/movies/watched/weekly?extended=full", "movie", MediaType.MOVIE, title = "Top 10 películas · Trakt")?.let(rows::add)
+        load("/shows/watched/weekly?extended=full", "show", MediaType.TV, title = "Top 10 series · Trakt")?.let(rows::add)
+
+        val profileId = profiles.active.value.id
+        val token = validToken(profileId)
+        if (token != null) {
+            load("/sync/playback/movies?extended=full", "movie", MediaType.MOVIE, token, "En seguimiento · Películas")?.let(rows::add)
+            load("/sync/playback/episodes?extended=full", "show", MediaType.TV, token, "En seguimiento · Series")?.let(rows::add)
+            load("/sync/watchlist/movies?extended=full", "movie", MediaType.MOVIE, token, "Mi lista · Películas")?.let(rows::add)
+            load("/sync/watchlist/shows?extended=full", "show", MediaType.TV, token, "Mi lista · Series")?.let(rows::add)
+            load("/sync/history/movies?page=1&limit=20&extended=full", "movie", MediaType.MOVIE, token, "Mi historial · Películas")?.let(rows::add)
+            load("/sync/history/episodes?page=1&limit=20&extended=full", "show", MediaType.TV, token, "Mi historial · Series")?.let(rows::add)
+        }
+        return rows
     }
 
     override suspend fun disconnect(profileId: String) {
