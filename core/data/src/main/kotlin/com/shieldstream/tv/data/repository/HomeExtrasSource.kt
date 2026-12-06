@@ -210,17 +210,21 @@ class HomeExtrasSource @Inject constructor(
                 )).results
             }.getOrDefault(emptyList()) else emptyList()
         }
+        val newMovieDtos = newMovies.await()
+        val newShowDtos = newShows.await()
+        val randomShowDtos = randomShows.await()
+        val randomMovieDtos = randomMovies.await()
         val candidates = buildList {
-            newMovies.await().filter { it.poster_path != null && it.backdrop_path != null }
+            newMovieDtos.filter { it.poster_path != null && it.backdrop_path != null }
                 .map { it.toPlatformItem() }.take(4)
                 .forEach { add(FeaturedBadge.NEW to it) }
-            newShows.await().filter { it.poster_path != null && it.backdrop_path != null }
+            newShowDtos.filter { it.poster_path != null && it.backdrop_path != null }
                 .map { it.toPlatformItem() }.take(4)
                 .forEach { add(FeaturedBadge.SERIES_NOW to it) }
-            randomShows.await().filter { it.poster_path != null && it.backdrop_path != null }
+            randomShowDtos.filter { it.poster_path != null && it.backdrop_path != null }
                 .map { it.toPlatformItem() }.take(4)
                 .forEach { add(FeaturedBadge.RISING to it) }
-            randomMovies.await().filter { it.poster_path != null && it.backdrop_path != null }
+            randomMovieDtos.filter { it.poster_path != null && it.backdrop_path != null }
                 .map { it.toPlatformItem() }.take(4)
                 .forEach { add(FeaturedBadge.POPULAR to it) }
         }
