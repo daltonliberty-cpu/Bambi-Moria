@@ -80,7 +80,7 @@ jobs:
           TRAKT_CLIENT_ID: Pzz339fNJlrRAQ_q2txXAq4TpgQYA5fGqfoBDiPHQuk
         run: |
           set -euo pipefail
-          printf 'traktClientId=%s\\n' "$TRAKT_CLIENT_ID" >> local.properties
+          printf 'traktClientId=%s\n' "$TRAKT_CLIENT_ID" >> local.properties
 
       - name: Make Gradle wrapper executable
         run: chmod +x ./gradlew
@@ -101,7 +101,7 @@ jobs:
           cp "$APK" "release-apk/D+-v73-IPTV-Release-22.apk"
           APK_SIGNER="$(find "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
           test -x "$APK_SIGNER"
-          "$APK_SIGNER" verify --verbose --print-certs "release-apk/D+-v73-IPTV-Release-21.apk"
+          "$APK_SIGNER" verify --verbose --print-certs "release-apk/D+-v73-IPTV-Release-22.apk"
 
       - name: Publish numbered GitHub Release
         if: github.ref == 'refs/heads/release/dplus73-iptv-trakt22'
@@ -112,7 +112,7 @@ jobs:
           body: |
             D+ 73 IPTV Release 22.
 
-Incluye la integración de Trakt con activación mediante código para vincular la cuenta personal.
+            Incluye la integración de Trakt con activación mediante código para vincular la cuenta personal.
 
             La portada renueva sus destacados y las filas de películas y series al abrir la app.
 
@@ -120,7 +120,7 @@ Incluye la integración de Trakt con activación mediante código para vincular 
             Conserva Moria. Telegram queda desactivado temporalmente.
             IPTV permite Xtream Codes y listas M3U/M3U8 sin servidor privado preconfigurado.
             Actualización firmada con la misma identidad de D+.
-          files: release-apk/D+-v73-IPTV-Release-21.apk
+          files: release-apk/D+-v73-IPTV-Release-22.apk
           fail_on_unmatched_files: true
           overwrite_files: true
           make_latest: true
