@@ -114,14 +114,11 @@ jobs:
           body: |
             D+ 73 IPTV Release 23.
 
-            Incluye la integración de Trakt con activación mediante código para vincular la cuenta personal.
-
-            La portada renueva sus destacados y las filas de películas y series al abrir la app.
-
-            Incluye los cuatro catálogos originales de PeLis y el catálogo completo separado en películas y series.
-            Conserva Moria. Telegram queda desactivado temporalmente.
-            IPTV permite Xtream Codes y listas M3U/M3U8 sin servidor privado preconfigurado.
-            Actualización firmada con la misma identidad de D+.
+            Añade TRAKT como pestaña adicional sin quitar ni reordenar las pestañas existentes.
+            Amplía Inicio con novedades de películas y series y filas aleatorias de todas las épocas.
+            Limita las películas por región de estreno ES y las series por disponibilidad en servicios de España.
+            Mantiene las pestañas de plataformas limitadas al catálogo disponible en España.
+            Conserva PeLis, Moria, IPTV y la firma de actualización de D+.
           files: release-apk/D+-v73-IPTV-Release-23.apk
           fail_on_unmatched_files: true
           overwrite_files: true
