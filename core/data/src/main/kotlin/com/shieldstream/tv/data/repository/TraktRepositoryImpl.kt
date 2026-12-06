@@ -167,8 +167,8 @@ class TraktRepositoryImpl @Inject constructor(
         val tmdbKey = tokens.tmdbKey.orEmpty()
         if (tmdbKey.isBlank()) return@coroutineScope emptyList()
         val rows = ArrayList<CatalogRow>()
-        val today = java.time.LocalDate.now().toString()
-        val since = java.time.LocalDate.now().minusMonths(6).toString()
+        val today = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date())
+        val since = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Calendar.getInstance().apply { add(java.util.Calendar.MONTH, -6) }.time)
 
         // Novedades: películas con fecha regional ES y series disponibles en servicios españoles.
         runCatching {
