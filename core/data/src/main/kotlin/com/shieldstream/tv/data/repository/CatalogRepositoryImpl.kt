@@ -145,7 +145,7 @@ class CatalogRepositoryImpl @Inject constructor(
         val movie: suspend (Map<String, String>) -> List<CatalogItem> = { extra ->
             tmdb.discoverMovieQuery(
                 key,
-                mapOf("region" to "ES", "include_adult" to "false") + extra,
+                mapOf("region" to "ES", "primary_release_date.gte" to "1900-01-01", "primary_release_date.lte" to today, "include_adult" to "false") + extra,
             ).results.map { it.toCatalogItem() }
         }
         val tv: suspend (Map<String, String>) -> List<CatalogItem> = { extra ->
