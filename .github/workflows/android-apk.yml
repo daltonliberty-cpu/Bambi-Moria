@@ -1,5 +1,5 @@
 name: Build D+ Release 22
-run-name: D+ Release 22 - Trakt
+run-name: D+ Release 22 - Trakt build
 
 on:
   push:
