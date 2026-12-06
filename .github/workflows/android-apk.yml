@@ -1,5 +1,5 @@
-name: Build D+ Release 22
-run-name: D+ Release 22 - Trakt build
+name: Build D+ Release 23
+run-name: D+ Release 23 - Trakt build
 
 on:
   push:
@@ -13,6 +13,7 @@ on:
       - "release/dplus73-iptv-mod19"
       - "fix/dplus-release20-recuperacion"
       - "release/dplus73-iptv-trakt22"
+      - "release/dplus73-iptv-final23"
   workflow_dispatch:
 
 permissions:
@@ -20,7 +21,7 @@ permissions:
 
 jobs:
   release:
-    name: Test and build D+ v73 IPTV Release 22
+    name: Test and build D+ v73 IPTV Release 23
     runs-on: ubuntu-latest
     env:
       MORIA_AES_MATERIAL_B64: ${{ secrets.MORIA_AES_MATERIAL_B64 }}
@@ -99,19 +100,19 @@ jobs:
           APK="app/build/outputs/apk/release/app-release.apk"
           test -s "$APK"
           mkdir -p release-apk
-          cp "$APK" "release-apk/D+-v73-IPTV-Release-22.apk"
+          cp "$APK" "release-apk/D+-v73-IPTV-Release-23.apk"
           APK_SIGNER="$(find "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
           test -x "$APK_SIGNER"
-          "$APK_SIGNER" verify --verbose --print-certs "release-apk/D+-v73-IPTV-Release-22.apk"
+          "$APK_SIGNER" verify --verbose --print-certs "release-apk/D+-v73-IPTV-Release-23.apk"
 
       - name: Publish numbered GitHub Release
-        if: github.ref == 'refs/heads/release/dplus73-iptv-trakt22'
+        if: github.ref == 'refs/heads/release/dplus73-iptv-final23'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v93
-          name: D+ 73 IPTV Release 22
+          tag_name: v94
+          name: D+ 73 IPTV Release 23
           body: |
-            D+ 73 IPTV Release 22.
+            D+ 73 IPTV Release 23.
 
             Incluye la integración de Trakt con activación mediante código para vincular la cuenta personal.
 
@@ -121,7 +122,7 @@ jobs:
             Conserva Moria. Telegram queda desactivado temporalmente.
             IPTV permite Xtream Codes y listas M3U/M3U8 sin servidor privado preconfigurado.
             Actualización firmada con la misma identidad de D+.
-          files: release-apk/D+-v73-IPTV-Release-22.apk
+          files: release-apk/D+-v73-IPTV-Release-23.apk
           fail_on_unmatched_files: true
           overwrite_files: true
           make_latest: true
