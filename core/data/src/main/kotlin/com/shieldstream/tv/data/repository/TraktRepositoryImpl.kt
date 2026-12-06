@@ -268,6 +268,8 @@ class TraktRepositoryImpl @Inject constructor(
             load("/sync/watchlist/shows?extended=full", "show", MediaType.TV, token, "Mi lista · Series")?.let(rows::add)
             load("/sync/history/movies?page=1&limit=20&extended=full", "movie", MediaType.MOVIE, token, "Mi historial · Películas")?.let(rows::add)
             load("/sync/history/episodes?page=1&limit=20&extended=full", "show", MediaType.TV, token, "Mi historial · Series")?.let(rows::add)
+            load("/sync/ratings/movies?extended=full", "movie", MediaType.MOVIE, token, "Mis valoraciones · Películas")?.let(rows::add)
+            load("/sync/ratings/shows?extended=full", "show", MediaType.TV, token, "Mis valoraciones · Series")?.let(rows::add)
         }
         rows
     }
