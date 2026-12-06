@@ -19,6 +19,10 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: dplus-release-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   release:
     name: Test and build D+ v73 IPTV Release 23
