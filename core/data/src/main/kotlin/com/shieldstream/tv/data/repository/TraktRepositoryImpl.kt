@@ -82,6 +82,7 @@ class TraktRepositoryImpl @Inject constructor(
     @Volatile private var lastSyncAttempt = 0L
 
     override val isConfigured: Boolean get() = credentials.isConfigured
+    override val isActiveProfileConnected: Boolean get() = session(profiles.active.value.id) != null
 
     init {
         scope.launch {
