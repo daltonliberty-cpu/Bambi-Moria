@@ -50,6 +50,9 @@ enum class ScrobbleAction { START, PAUSE, STOP }
 interface TraktRepository {
     val isConfigured: Boolean
 
+    /** Catálogos públicos y personales para la pestaña TRAKT. */
+    suspend fun getTraktRows(): List<CatalogRow>
+
     suspend fun requestDeviceCode(): Result<TraktDeviceCode>
 
     /** Una consulta. Si conecta, guarda los tokens en el perfil y lanza la primera sincronización. */
