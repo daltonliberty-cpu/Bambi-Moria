@@ -628,14 +628,17 @@ class HomeExtrasSource @Inject constructor(
         return prioritizedTvResults(p).map { it.toItem() }
     }
     private suspend fun prioritizedMovieResults(params: Map<String, String>): List<TmdbMovieDto> = coroutineScope {
+        val spanishRelease = mapOf(
+            "watch_region" to "ES",
+            "region" to "ES",
+            "primary_release_date.gte" to "1900-01-01",
+            "primary_release_date.lte" to isoDate(Date()),
+        )
         val subscription = async {
             runCatching {
                 tmdb.discoverMovieQuery(
                     key,
-                    params + mapOf(
-                        "watch_region" to "ES",
-                        "with_watch_monetization_types" to "flatrate|free|ads",
-                    ),
+                    params + spanishRelease + ("with_watch_monetization_types" to "flatrate|free|ads"),
                 ).results
             }.getOrDefault(emptyList())
         }
@@ -643,16 +646,11 @@ class HomeExtrasSource @Inject constructor(
             runCatching {
                 tmdb.discoverMovieQuery(
                     key,
-                    params + mapOf(
-                        "watch_region" to "ES",
-                        "with_watch_monetization_types" to "rent|buy",
-                    ),
+                    params + spanishRelease + ("with_watch_monetization_types" to "rent|buy"),
                 ).results
             }.getOrDefault(emptyList())
         }
-        val global = async { tmdb.discoverMovieQuery(key, params).results }
-
-        (subscription.await() + rent.await() + global.await()).distinctBy { it.id }
+        (subscription.await() + rent.await()).distinctBy { it.id }
     }
 
     private suspend fun prioritizedTvResults(params: Map<String, String>): List<TmdbTvDto> = coroutineScope {
@@ -678,9 +676,7 @@ class HomeExtrasSource @Inject constructor(
                 ).results
             }.getOrDefault(emptyList())
         }
-        val global = async { tmdb.discoverTvQuery(key, params).results }
-
-        (subscription.await() + rent.await() + global.await()).distinctBy { it.id }
+        (subscription.await() + rent.await()).distinctBy { it.id }
     }
 
     private suspend fun availabilityMovieIds(monetization: String): Set<Int> =
