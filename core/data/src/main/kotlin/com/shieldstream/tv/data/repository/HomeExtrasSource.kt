@@ -198,7 +198,7 @@ class HomeExtrasSource @Inject constructor(
             if (wantMovies) runCatching {
                 tmdb.discoverMovieQuery(key, movieBase + mapOf(
                     "sort_by" to "popularity.desc",
-                    "page" to Random.nextInt(1, 21).toString(),
+                    "page" to Random.nextInt(1, 501).toString(),
                 )).results
             }.getOrDefault(emptyList()) else emptyList()
         }
@@ -206,7 +206,7 @@ class HomeExtrasSource @Inject constructor(
             if (wantTv) runCatching {
                 tmdb.discoverTvQuery(key, tvBase + mapOf(
                     "sort_by" to "popularity.desc",
-                    "page" to Random.nextInt(1, 21).toString(),
+                    "page" to Random.nextInt(1, 501).toString(),
                 )).results
             }.getOrDefault(emptyList()) else emptyList()
         }
