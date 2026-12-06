@@ -134,43 +134,87 @@ class CatalogRepositoryImpl @Inject constructor(
             .filter { it.items.isNotEmpty() }
     }
 
-    private fun rowsFor(filter: HomeFilter): List<RowSpec> = when (filter) {
-        HomeFilter.ALL -> listOf(
-            RowSpec("trending", tr("Tendencias hoy", "Trending today")) { tmdb.trendingAll(key).results.mapNotNull { it.toCatalogItemOrNull() } },
-            RowSpec("top10_movies", tr("Top 10 películas hoy", "Top 10 movies today"), RowStyle.TOP10) { tmdb.trendingMovies(key).results.map { it.toCatalogItem() } },
-            RowSpec("popular_movies", tr("Películas populares", "Popular movies")) { tmdb.popularMovies(key).results.map { it.toCatalogItem() } },
-            RowSpec("popular_tv", tr("Series populares", "Popular TV shows")) { tmdb.popularTv(key).results.map { it.toCatalogItem() } },
-            RowSpec("top10_tv", tr("Top 10 series hoy", "Top 10 TV shows today"), RowStyle.TOP10) { tmdb.trendingTv(key).results.map { it.toCatalogItem() } },
-            RowSpec("now_playing", tr("Estrenos en cines", "Now in theaters")) { tmdb.nowPlayingMovies(key).results.map { it.toCatalogItem() } },
-            RowSpec("action", tr("Acción", "Action")) { tmdb.discoverMovies(key, "28").results.map { it.toCatalogItem() } },
-            RowSpec("scifi", tr("Ciencia ficción", "Sci-fi")) { tmdb.discoverMovies(key, "878").results.map { it.toCatalogItem() } },
-            RowSpec("comedy", tr("Comedias", "Comedies")) { tmdb.discoverMovies(key, "35").results.map { it.toCatalogItem() } },
-            RowSpec("top_movies", tr("Películas aclamadas", "Acclaimed movies")) { tmdb.topRatedMovies(key).results.map { it.toCatalogItem() } },
-            RowSpec("top_tv", tr("Series aclamadas", "Acclaimed TV shows")) { tmdb.topRatedTv(key).results.map { it.toCatalogItem() } },
+    /**
+     * Inicio / Series / Películas: todo el catálogo visible se limita a estrenos de cine en ES
+     * (películas) o títulos disponibles en servicios de España (series). No se mezclan resultados
+     * mundiales sin disponibilidad española.
+     */
+    private fun rowsFor(filter: HomeFilter): List<RowSpec> {
+        val today = java.time.LocalDate.now().toString()
+        val randomPage = { kotlin.random.Random.nextInt(1, 21).toString() }
+        val movie = suspend { extra: Map<String, String> ->
+            tmdb.discoverMovieQuery(
+                key,
+                mapOf("region" to "ES", "include_adult" to "false") + extra,
+            ).results.map { it.toCatalogItem() }
+        }
+        val tv = suspend { extra: Map<String, String> ->
+            tmdb.discoverTvQuery(
+                key,
+                mapOf(
+                    "watch_region" to "ES",
+                    "with_watch_monetization_types" to "flatrate|free|ads|rent|buy",
+                    "include_adult" to "false",
+                ) + extra,
+            ).results.map { it.toCatalogItem() }
+        }
+        fun movieRow(id: String, title: String, extra: Map<String, String>, style: RowStyle = RowStyle.POSTER) =
+            RowSpec(id, title, style) { movie(extra) }
+        fun tvRow(id: String, title: String, extra: Map<String, String>, style: RowStyle = RowStyle.POSTER) =
+            RowSpec(id, title, style) { tv(extra) }
+        val recentMovies = mapOf(
+            "sort_by" to "primary_release_date.desc",
+            "primary_release_date.lte" to today,
+            "vote_count.gte" to "2",
         )
-        HomeFilter.MOVIES -> listOf(
-            RowSpec("m_top10", tr("Top 10 películas hoy", "Top 10 movies today"), RowStyle.TOP10) { tmdb.trendingMovies(key).results.map { it.toCatalogItem() } },
-            RowSpec("m_popular", tr("Populares", "Popular")) { tmdb.popularMovies(key).results.map { it.toCatalogItem() } },
-            RowSpec("m_now", tr("Estrenos en cines", "Now in theaters")) { tmdb.nowPlayingMovies(key).results.map { it.toCatalogItem() } },
-            RowSpec("m_action", tr("Acción", "Action")) { tmdb.discoverMovies(key, "28").results.map { it.toCatalogItem() } },
-            RowSpec("m_scifi", tr("Ciencia ficción", "Sci-fi")) { tmdb.discoverMovies(key, "878").results.map { it.toCatalogItem() } },
-            RowSpec("m_thriller", "Thriller") { tmdb.discoverMovies(key, "53").results.map { it.toCatalogItem() } },
-            RowSpec("m_horror", tr("Terror", "Horror")) { tmdb.discoverMovies(key, "27").results.map { it.toCatalogItem() } },
-            RowSpec("m_comedy", tr("Comedias", "Comedies")) { tmdb.discoverMovies(key, "35").results.map { it.toCatalogItem() } },
-            RowSpec("m_animation", tr("Animación", "Animation")) { tmdb.discoverMovies(key, "16").results.map { it.toCatalogItem() } },
-            RowSpec("m_top", tr("Aclamadas por la crítica", "Critically acclaimed")) { tmdb.topRatedMovies(key).results.map { it.toCatalogItem() } },
+        val recentTv = mapOf(
+            "sort_by" to "first_air_date.desc",
+            "first_air_date.lte" to today,
+            "vote_count.gte" to "2",
         )
-        HomeFilter.TV -> listOf(
-            RowSpec("t_top10", tr("Top 10 series hoy", "Top 10 TV shows today"), RowStyle.TOP10) { tmdb.trendingTv(key).results.map { it.toCatalogItem() } },
-            RowSpec("t_popular", tr("Populares", "Popular")) { tmdb.popularTv(key).results.map { it.toCatalogItem() } },
-            RowSpec("t_drama", "Dramas") { tmdb.discoverTv(key, "18").results.map { it.toCatalogItem() } },
-            RowSpec("t_crime", tr("Crimen", "Crime")) { tmdb.discoverTv(key, "80").results.map { it.toCatalogItem() } },
-            RowSpec("t_scifi", tr("Ciencia ficción y fantasía", "Sci-fi & fantasy")) { tmdb.discoverTv(key, "10765").results.map { it.toCatalogItem() } },
-            RowSpec("t_action", tr("Acción y aventura", "Action & adventure")) { tmdb.discoverTv(key, "10759").results.map { it.toCatalogItem() } },
-            RowSpec("t_comedy", tr("Comedias", "Comedies")) { tmdb.discoverTv(key, "35").results.map { it.toCatalogItem() } },
-            RowSpec("t_animation", tr("Animación", "Animation")) { tmdb.discoverTv(key, "16").results.map { it.toCatalogItem() } },
-            RowSpec("t_top", tr("Aclamadas por la crítica", "Critically acclaimed")) { tmdb.topRatedTv(key).results.map { it.toCatalogItem() } },
-        )
+        val randomMovies = mapOf("sort_by" to "popularity.desc", "page" to randomPage())
+        val randomTv = mapOf("sort_by" to "popularity.desc", "page" to randomPage())
+        val popularMovies = mapOf("sort_by" to "popularity.desc", "vote_count.gte" to "5")
+        val popularTv = mapOf("sort_by" to "popularity.desc", "vote_count.gte" to "3")
+        return when (filter) {
+            HomeFilter.ALL -> listOf(
+                movieRow("es_new_movies", tr("Novedades de películas en España", "New movies in Spain"), recentMovies),
+                tvRow("es_new_tv", tr("Novedades de series disponibles en España", "New shows available in Spain"), recentTv),
+                movieRow("es_random_movies", tr("Películas al azar · Todos los tiempos", "Random movies · All time"), randomMovies),
+                tvRow("es_random_tv", tr("Series al azar · Todos los tiempos", "Random shows · All time"), randomTv),
+                movieRow("top10_movies", tr("Top 10 películas en España", "Top 10 movies in Spain"), popularMovies, RowStyle.TOP10),
+                tvRow("top10_tv", tr("Top 10 series en España", "Top 10 shows in Spain"), popularTv, RowStyle.TOP10),
+                movieRow("action", tr("Acción", "Action"), popularMovies + ("with_genres" to "28")),
+                movieRow("scifi", tr("Ciencia ficción", "Sci-fi"), popularMovies + ("with_genres" to "878")),
+                movieRow("comedy", tr("Comedias", "Comedies"), popularMovies + ("with_genres" to "35")),
+                movieRow("top_movies", tr("Películas aclamadas", "Acclaimed movies"), mapOf("sort_by" to "vote_average.desc", "vote_count.gte" to "300")),
+                tvRow("top_series", tr("Series aclamadas", "Acclaimed shows"), mapOf("sort_by" to "vote_average.desc", "vote_count.gte" to "100")),
+            )
+            HomeFilter.MOVIES -> listOf(
+                movieRow("m_new_es", tr("Novedades en España", "New releases in Spain"), recentMovies),
+                movieRow("m_random_es", tr("Películas al azar · Todos los tiempos", "Random movies · All time"), randomMovies),
+                movieRow("m_top10", tr("Top 10 películas en España", "Top 10 movies in Spain"), popularMovies, RowStyle.TOP10),
+                movieRow("m_action", tr("Acción", "Action"), popularMovies + ("with_genres" to "28")),
+                movieRow("m_scifi", tr("Ciencia ficción", "Sci-fi"), popularMovies + ("with_genres" to "878")),
+                movieRow("m_thriller", "Thriller", popularMovies + ("with_genres" to "53")),
+                movieRow("m_horror", tr("Terror", "Horror"), popularMovies + ("with_genres" to "27")),
+                movieRow("m_comedy", tr("Comedias", "Comedies"), popularMovies + ("with_genres" to "35")),
+                movieRow("m_animation", tr("Animación", "Animation"), popularMovies + ("with_genres" to "16")),
+                movieRow("m_top", tr("Aclamadas por la crítica", "Critically acclaimed"), mapOf("sort_by" to "vote_average.desc", "vote_count.gte" to "300")),
+            )
+            HomeFilter.TV -> listOf(
+                tvRow("t_new_es", tr("Novedades disponibles en España", "New shows available in Spain"), recentTv),
+                tvRow("t_random_es", tr("Series al azar · Todos los tiempos", "Random shows · All time"), randomTv),
+                tvRow("t_top10", tr("Top 10 series en España", "Top 10 shows in Spain"), popularTv, RowStyle.TOP10),
+                tvRow("t_drama", "Dramas", popularTv + ("with_genres" to "18")),
+                tvRow("t_crime", tr("Crimen", "Crime"), popularTv + ("with_genres" to "80")),
+                tvRow("t_scifi", tr("Ciencia ficción y fantasía", "Sci-fi & fantasy"), popularTv + ("with_genres" to "10765")),
+                tvRow("t_action", tr("Acción y aventura", "Action & adventure"), popularTv + ("with_genres" to "10759")),
+                tvRow("t_comedy", tr("Comedias", "Comedies"), popularTv + ("with_genres" to "35")),
+                tvRow("t_animation", tr("Animación", "Animation"), popularTv + ("with_genres" to "16")),
+                tvRow("t_top", tr("Aclamadas por la crítica", "Critically acclaimed"), mapOf("sort_by" to "vote_average.desc", "vote_count.gte" to "100")),
+            )
+        }
     }
 
     override suspend fun trending(): List<CatalogItem> =
