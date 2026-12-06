@@ -48,6 +48,7 @@ enum class TopTab(val label: String) {
     TELEGRAM("Telegram"),
     /** Todo lo guardado con el botón «Mi lista» de las fichas (la fila del Inicio solo enseña lo último). */
     MY_LIST(tr("Mi lista", "My list")),
+    TRAKT("Trakt"),
 }
 
 /**
