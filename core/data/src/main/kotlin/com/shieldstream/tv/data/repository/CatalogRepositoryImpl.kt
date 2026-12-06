@@ -141,7 +141,7 @@ class CatalogRepositoryImpl @Inject constructor(
      */
     private fun rowsFor(filter: HomeFilter): List<RowSpec> {
         val today = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date())
-        val randomPage = { kotlin.random.Random.nextInt(1, 21).toString() }
+        val randomPage = { kotlin.random.Random.nextInt(1, 501).toString() }
         val movie: suspend (Map<String, String>) -> List<CatalogItem> = { extra ->
             tmdb.discoverMovieQuery(
                 key,
