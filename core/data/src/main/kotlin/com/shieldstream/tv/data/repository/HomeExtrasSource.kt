@@ -90,7 +90,7 @@ class HomeExtrasSource @Inject constructor(
             )
             val since = Calendar.getInstance().apply { add(Calendar.YEAR, -2) }.time.let(::isoDate)
             val moviePopular = mapOf("sort_by" to "popularity.desc", "vote_count.gte" to "5")
-            val tvPopular = mapOf("sort_by" to "popularity.desc", "vote_count.gte" to "3")
+            val tvPopular = mapOf("sort_by" to "popularity.desc", "first_air_date.lte" to isoDate(Date()), "vote_count.gte" to "3")
             val movieNew = mapOf("region" to "ES", "sort_by" to "primary_release_date.desc", "primary_release_date.gte" to since, "primary_release_date.lte" to isoDate(Date()))
             val tvNew = mapOf("sort_by" to "first_air_date.desc", "first_air_date.gte" to since, "first_air_date.lte" to isoDate(Date()))
             val (movies, shows, newMovies, newShows) = coroutineScope {
@@ -171,6 +171,7 @@ class HomeExtrasSource @Inject constructor(
         val tvBase = mapOf(
             "watch_region" to "ES",
             "with_watch_monetization_types" to "flatrate|free|ads|rent|buy",
+            "first_air_date.lte" to today,
             "include_adult" to "false",
         )
         val wantMovies = filter != HomeFilter.TV
