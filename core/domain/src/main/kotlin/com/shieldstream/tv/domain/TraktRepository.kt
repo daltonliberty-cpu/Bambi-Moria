@@ -1,5 +1,7 @@
 package com.shieldstream.tv.domain
 
+import com.shieldstream.tv.model.CatalogRow
+
 /**
  * Datos de la aplicación "Bambi" registrada en trakt.tv (no son de ningún usuario). Vienen de local.properties
  * (traktClientId y, opcional, traktClientSecret) a través de BuildConfig. Sin Client ID = Trakt no disponible.
