@@ -29,8 +29,8 @@ android {
         applicationId = "com.dalton.tv"
         minSdk = 21
         targetSdk = 35
-        versionCode = 92
-        versionName = "73 IPTV Release 21"
+        versionCode = 93
+        versionName = "73 IPTV Release 22"
         manifestPlaceholders["appLabel"] = "@string/app_name"
 
         buildConfigField("String", "RD_TOKEN", "\"$rdToken\"")
@@ -70,7 +70,7 @@ android {
             manifestPlaceholders["appLabel"] = "D+ IPTV Mod. 19 (pruebas)"
         }
         release {
-            manifestPlaceholders["appLabel"] = "D+ 73 IPTV Release 21"
+            manifestPlaceholders["appLabel"] = "D+ 73 IPTV Release 22"
             versionNameSuffix = ""
             isMinifyEnabled = false
             isShrinkResources = false
