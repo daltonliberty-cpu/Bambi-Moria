@@ -2,18 +2,6 @@ name: Build D+ Release 23
 run-name: D+ Release 23 - Trakt build
 
 on:
-  push:
-    branches:
-      - "dplus-38-pruebas"
-      - "fix/dplus44-moria"
-      - "fix/iptv-v61"
-      - "release/dplus72-2-peliculas-iptv"
-      - "fix/iptv-reproductor-v72.2"
-      - "release/dplus73-iptv"
-      - "release/dplus73-iptv-mod19"
-      - "fix/dplus-release20-recuperacion"
-      - "release/dplus73-iptv-trakt22"
-      - "release/dplus73-iptv-final23"
   workflow_dispatch:
 
 permissions:
