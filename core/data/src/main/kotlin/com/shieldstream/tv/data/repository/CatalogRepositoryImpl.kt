@@ -263,6 +263,9 @@ class CatalogRepositoryImpl @Inject constructor(
             key,
             mapOf(
                 "with_genres" to genres,
+                "region" to "ES",
+                "primary_release_date.gte" to "1900-01-01",
+                "primary_release_date.lte" to java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date()),
                 "certification_country" to "US",
                 "certification.lte" to "PG",
                 "include_adult" to "false",
@@ -273,7 +276,13 @@ class CatalogRepositoryImpl @Inject constructor(
     private suspend fun kidsTv(extra: Map<String, String>, genres: String = "10762"): List<CatalogItem> =
         tmdb.discoverTvQuery(
             key,
-            mapOf("with_genres" to genres, "include_adult" to "false", "sort_by" to "popularity.desc") + extra,
+            mapOf(
+                "with_genres" to genres,
+                "watch_region" to "ES",
+                "with_watch_monetization_types" to "flatrate|free|ads|rent|buy",
+                "include_adult" to "false",
+                "sort_by" to "popularity.desc",
+            ) + extra,
         ).results.map { it.toCatalogItem() }
 
     private fun kidsRowsFor(filter: HomeFilter): List<RowSpec> {
