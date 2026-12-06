@@ -147,17 +147,86 @@ class HomeExtrasSource @Inject constructor(
      * se guardan: toda la semana sale lo mismo (con datos frescos: nota, logo…). La semana siguiente, nuevos.
      */
     suspend fun featured(filter: HomeFilter): List<FeaturedItem> {
-        // Se eligen destacados de nuevo en cada arranque; el caché en memoria los mantiene durante esa sesión.
+        // Conserva los destacados actuales y amplía la misma fila horizontal con novedades y selecciones aleatorias.
         val picks = choosePicks(filter)
         val tmdbFeatured = coroutineScope {
             picks.map { pick -> async { runCatching { loadFeatured(pick) }.getOrNull() } }.awaitAll().filterNotNull()
         }
-        // En Inicio (Todos): tres películas y tres series con disponibilidad en plataformas de España.
-        // La cabecera no consulta ni depende de los datos visuales de MORIA.
-        return if (filter == HomeFilter.ALL) {
+        val base = if (filter == HomeFilter.ALL) {
             tmdbFeatured + platformFeatured(tmdbFeatured.map { it.item.key }.toSet())
+        } else tmdbFeatured
+        return base + extraFeatured(filter, base.map { it.item.key }.toSet())
+    }
+
+    private suspend fun extraFeatured(filter: HomeFilter, excludedKeys: Set<String>): List<FeaturedItem> = coroutineScope {
+        if (key.isBlank()) return@coroutineScope emptyList()
+        val today = isoDate(Date())
+        val since = Calendar.getInstance().apply { add(Calendar.MONTH, -12) }.time.let(::isoDate)
+        val movieBase = mapOf(
+            "region" to "ES",
+            "primary_release_date.gte" to "1900-01-01",
+            "primary_release_date.lte" to today,
+            "include_adult" to "false",
+        )
+        val tvBase = mapOf(
+            "watch_region" to "ES",
+            "with_watch_monetization_types" to "flatrate|free|ads|rent|buy",
+            "include_adult" to "false",
+        )
+        val wantMovies = filter != HomeFilter.TV
+        val wantTv = filter != HomeFilter.MOVIES
+        val newMovies = async {
+            if (wantMovies) runCatching {
+                tmdb.discoverMovieQuery(key, movieBase + mapOf(
+                    "primary_release_date.gte" to since,
+                    "sort_by" to "primary_release_date.desc",
+                    "page" to "1",
+                )).results
+            }.getOrDefault(emptyList()) else emptyList()
         }
-        else tmdbFeatured
+        val newShows = async {
+            if (wantTv) runCatching {
+                tmdb.discoverTvQuery(key, tvBase + mapOf(
+                    "first_air_date.gte" to since,
+                    "first_air_date.lte" to today,
+                    "sort_by" to "first_air_date.desc",
+                    "page" to "1",
+                )).results
+            }.getOrDefault(emptyList()) else emptyList()
+        }
+        val randomMovies = async {
+            if (wantMovies) runCatching {
+                tmdb.discoverMovieQuery(key, movieBase + mapOf(
+                    "sort_by" to "popularity.desc",
+                    "page" to Random.nextInt(1, 21).toString(),
+                )).results
+            }.getOrDefault(emptyList()) else emptyList()
+        }
+        val randomShows = async {
+            if (wantTv) runCatching {
+                tmdb.discoverTvQuery(key, tvBase + mapOf(
+                    "sort_by" to "popularity.desc",
+                    "page" to Random.nextInt(1, 21).toString(),
+                )).results
+            }.getOrDefault(emptyList()) else emptyList()
+        }
+        val candidates = buildList {
+            newMovies.await().filter { it.poster_path != null && it.backdrop_path != null }
+                .map { it.toPlatformItem() }.take(4)
+                .forEach { add(FeaturedBadge.NEW to it) }
+            newShows.await().filter { it.poster_path != null && it.backdrop_path != null }
+                .map { it.toPlatformItem() }.take(4)
+                .forEach { add(FeaturedBadge.SERIES_NOW to it) }
+            randomMovies.await().filter { it.poster_path != null && it.backdrop_path != null }
+                .map { it.toPlatformItem() }.take(4)
+                .forEach { add(FeaturedBadge.POPULAR to it) }
+            randomShows.await().filter { it.poster_path != null && it.backdrop_path != null }
+                .map { it.toPlatformItem() }.take(4)
+                .forEach { add(FeaturedBadge.RISING to it) }
+        }
+        candidates.filter { it.second.key !in excludedKeys }
+            .distinctBy { it.second.key }
+            .map { (badge, item) -> FeaturedItem(item, badge, null, null, null, null) }
     }
 
     private suspend fun platformFeatured(excludedKeys: Set<String>): List<FeaturedItem> = withContext(Dispatchers.IO) {
