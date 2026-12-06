@@ -154,6 +154,7 @@ class CatalogRepositoryImpl @Inject constructor(
                 mapOf(
                     "watch_region" to "ES",
                     "with_watch_monetization_types" to "flatrate|free|ads|rent|buy",
+                    "first_air_date.lte" to today,
                     "include_adult" to "false",
                 ) + extra,
             ).results.map { it.toCatalogItem() }
