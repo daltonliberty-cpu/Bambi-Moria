@@ -140,7 +140,7 @@ class CatalogRepositoryImpl @Inject constructor(
      * mundiales sin disponibilidad española.
      */
     private fun rowsFor(filter: HomeFilter): List<RowSpec> {
-        val today = java.time.LocalDate.now().toString()
+        val today = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date())
         val randomPage = { kotlin.random.Random.nextInt(1, 21).toString() }
         val movie: suspend (Map<String, String>) -> List<CatalogItem> = { extra ->
             tmdb.discoverMovieQuery(
