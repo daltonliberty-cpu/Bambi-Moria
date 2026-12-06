@@ -18,7 +18,7 @@ object AppModule {
     @Singleton
     fun provideSelectedContentHolder(): SelectedContentHolder = SelectedContentHolder()
 
-    /** App "Bambi" en Trakt (local.properties → BuildConfig). Vacío = Trakt desactivado en esta compilación. */
+    /** Trakt: Client ID de la compilación, activación por código y credenciales de cuenta guardadas localmente. */
     /** Versión instalada y repositorio de GitHub del que salen las actualizaciones. */
     @Provides
     @Singleton
