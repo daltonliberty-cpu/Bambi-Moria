@@ -440,7 +440,7 @@ class CatalogRepositoryImpl @Inject constructor(
         }
 
         // IMDb solo es obligatorio para los addons Stremio. PeLis y Moria ya se consultaron por TMDB.
-        // Si falta IMDb, los buscadores propios (Knaben, TPB y Nyaa) pueden buscar por título,
+        // Si falta IMDb, los buscadores propios (Peerflix, Knaben, TPB y Nyaa) pueden buscar por título,
         // año y episodio; no se debe abortar la carga completa por la ausencia de un identificador externo.
         val imdbId = item.imdbId ?: resolveImdb(item)
         val streamRequest = imdbId?.let {
@@ -455,6 +455,7 @@ class CatalogRepositoryImpl @Inject constructor(
         }
         // Sin IMDb solo se activan los buscadores que consultan por título. No se inventan IDs para addons externos.
         val titleSearchProviders = setOf(
+            SourceProvider.PEERFLIX,
             SourceProvider.KNABEN,
             SourceProvider.THEPIRATEBAY,
             SourceProvider.NYAA,
