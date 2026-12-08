@@ -466,7 +466,8 @@ class CatalogRepositoryImpl @Inject constructor(
         val aioConfigured = !store.getSecret(TokenStore.keyNameFor(ApiService.AIOSTREAMS)).isNullOrBlank()
         val enabled = settings.sourceProviders.first()
         val providers = SourceProvider.entries.filter {
-            it in enabled &&
+            request != null &&
+                it in enabled &&
                 (it != SourceProvider.AIOSTREAMS || aioConfigured) &&
                 (streamRequest != null || it in titleSearchProviders)
         }
