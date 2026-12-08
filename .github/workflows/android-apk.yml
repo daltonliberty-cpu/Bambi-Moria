@@ -3,6 +3,9 @@ run-name: D+ Release 23 - Trakt build
 
 on:
   workflow_dispatch:
+  pull_request:
+    branches:
+      - release/dplus73-iptv-final23
 
 permissions:
   contents: write
