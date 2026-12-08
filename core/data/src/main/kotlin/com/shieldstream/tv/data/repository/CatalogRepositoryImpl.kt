@@ -439,23 +439,37 @@ class CatalogRepositoryImpl @Inject constructor(
             }.onFailure { Log.w("Catalog", "Moria no pudo leer los enlaces: ${it.message}") }.getOrDefault(emptyList())
         }
 
-        // Los demás buscadores sí necesitan IMDb; Telegram y MORIA pueden funcionar sin él.
+        // IMDb solo es obligatorio para los addons Stremio. PeLis y Moria ya se consultaron por TMDB.
+        // Si falta IMDb, los buscadores propios (Peerflix, Knaben, TPB y Nyaa) pueden buscar por título,
+        // año y episodio; no se debe abortar la carga completa por la ausencia de un identificador externo.
         val imdbId = item.imdbId ?: resolveImdb(item)
-        if (imdbId == null && moriaSources.isEmpty()) {
-            error(tr("No se encontró el id de IMDb ni hay enlaces MORIA para «${item.title}»", "No IMDb id or MORIA links found for “${item.title}”"))
-        }
         val streamRequest = imdbId?.let {
             if (item.type == MediaType.TV) {
                 val ep = episode ?: error(tr("Elige un episodio", "Pick an episode"))
                 "series" to "$it:${ep.season}:${ep.number}"
             } else "movie" to it
         }
-        // Todos los buscadores activados a la vez. Cada uno que responde se emite al momento (no se espera al
-        // más lento); uno caído o lento (25 s máx.) no frena a los demás. AIOStreams solo si tiene URL.
+        val titleSearchRequest = when (item.type) {
+            MediaType.TV -> episode?.let { "series" to "title-search:${it.season}:${it.number}" }
+            MediaType.MOVIE -> "movie" to "title-search"
+        }
+        // Sin IMDb solo se activan los buscadores que consultan por título. No se inventan IDs para addons externos.
+        val titleSearchProviders = setOf(
+            SourceProvider.PEERFLIX,
+            SourceProvider.KNABEN,
+            SourceProvider.THEPIRATEBAY,
+            SourceProvider.NYAA,
+        )
+        val request = streamRequest ?: titleSearchRequest
+        // Todos los buscadores compatibles se lanzan en paralelo; los resultados se emiten según llegan.
+        // AIOStreams solo si tiene URL y los addons Stremio solo cuando existe IMDb.
         val aioConfigured = !store.getSecret(TokenStore.keyNameFor(ApiService.AIOSTREAMS)).isNullOrBlank()
         val enabled = settings.sourceProviders.first()
-        val providers = if (streamRequest == null) emptyList() else
-            SourceProvider.entries.filter { it in enabled && (it != SourceProvider.AIOSTREAMS || aioConfigured) }
+        val providers = SourceProvider.entries.filter {
+            it in enabled &&
+                (it != SourceProvider.AIOSTREAMS || aioConfigured) &&
+                (streamRequest != null || it in titleSearchProviders)
+        }
         val done = LinkedHashMap<SourceProvider, Result<List<StreamSource>>>()
         val lock = Mutex()
         // Secciones: Torrentio, AIOStreams, Moria y "The Pirate Bay".
@@ -479,7 +493,7 @@ class CatalogRepositoryImpl @Inject constructor(
         coroutineScope {
             providers.map { p ->
                 launch {
-                    val r = runCatching { withTimeout(PROVIDER_TIMEOUT_MS) { providerStreams(p, item, streamRequest!!.first, streamRequest.second) } }
+                    val r = runCatching { withTimeout(PROVIDER_TIMEOUT_MS) { providerStreams(p, item, request!!.first, request.second) } }
                     r.exceptionOrNull()?.let { Log.w("Catalog", "${p.title} falló: ${it.message}") }
                     lock.withLock {
                         done[p] = r
