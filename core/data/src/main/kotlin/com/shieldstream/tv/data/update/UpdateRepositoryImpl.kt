@@ -41,7 +41,7 @@ import java.util.zip.ZipOutputStream
 /**
  * Busca la última release de GitHub, descarga su APK y se lo pasa al instalador del sistema (PackageInstaller).
  *
- *  - El APK de cada release debería llamarse "Bambi.apk" (enlace fijo a la última); si no, vale el primer .apk.
+ *  - El APK de cada release debería llamarse "D+-Release-24.apk" (enlace fijo a la última); si no, vale el primer .apk.
  *  - Misma firma siempre (keystore/): si cambiara, Android no deja actualizar encima.
  *  - Los datos de la app se conservan: es una actualización normal, como desde la tienda.
  */
@@ -182,7 +182,7 @@ class UpdateRepositoryImpl @Inject constructor(
         dir.listFiles()?.forEach { it.delete() } // APK de actualizaciones anteriores
         val file = File(dir, "D+-${update.version}.apk")
         _state.value = UpdateState.Downloading(update, 0f)
-        val request = Request.Builder().url(update.apkUrl).header("User-Agent", "Bambi/${version.name}").build()
+        val request = Request.Builder().url(update.apkUrl).header("User-Agent", "D+/${version.name}").build()
         client.newCall(request).execute().use { response ->
             check(response.isSuccessful) { "Descarga HTTP ${response.code}" }
             val body = checkNotNull(response.body)
