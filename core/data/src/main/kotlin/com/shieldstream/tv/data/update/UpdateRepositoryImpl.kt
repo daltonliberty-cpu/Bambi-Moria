@@ -283,7 +283,7 @@ class UpdateRepositoryImpl @Inject constructor(
         private const val KEY_LAST_CHECK = "last_check"
         private const val AUTO_CHECK_INTERVAL_MS = 0L
         const val APK_NAME = "D+-Release-24.apk"
-        private val DPLUS_APK_PATTERN = Regex("""D\\+-Release-\\d+\\.apk""")
+        private val DPLUS_APK_PATTERN = Regex("""D\+-Release-\d+\.apk""")
 
         /** Las releases D+ usan etiquetas v90, v91... y se comparan con versionCode. */
         fun isNewer(candidate: String, currentVersionCode: Int): Boolean =
