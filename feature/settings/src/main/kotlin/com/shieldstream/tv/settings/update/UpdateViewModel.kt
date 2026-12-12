@@ -52,7 +52,7 @@ class UpdateViewModel @Inject constructor(
         if (updates.state.value is UpdateState.NeedsPermission) updates.downloadAndInstall()
     }
 
-    /** Android 8+: pantalla del sistema "Instalar apps desconocidas" de Bambi. En algunas teles no existe. */
+    /** Android 8+: pantalla del sistema "Instalar apps desconocidas" de D+. En algunas teles no existe. */
     fun openInstallPermission(context: Context): Boolean {
         if (Build.VERSION.SDK_INT < 26) return false
         return runCatching {
