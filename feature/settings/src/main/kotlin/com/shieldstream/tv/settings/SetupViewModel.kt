@@ -23,7 +23,8 @@ import javax.inject.Inject
 enum class SetupStep(val number: Int?) {
     WELCOME(null),
     DEBRID(1),
-    SUBDL(2),
+    DEBRID_KEY(2),
+    SUBDL(3),
     DONE(null),
 }
 
@@ -95,9 +96,14 @@ class SetupViewModel @Inject constructor(
         }
     }
 
-    fun setDebrid(service: DebridService) {
+    /** Guarda el proveedor elegido y solo entonces avanza a la pantalla para introducir su clave. */
+    fun chooseDebrid(service: DebridService) {
+        if (step.value != SetupStep.DEBRID) return
         error.value = null
-        viewModelScope.launch { settings.setDebridService(service) }
+        viewModelScope.launch {
+            settings.setDebridService(service)
+            step.value = SetupStep.DEBRID_KEY
+        }
     }
 
     /** Comprueba la clave con su servicio y, si vale, la guarda. */
