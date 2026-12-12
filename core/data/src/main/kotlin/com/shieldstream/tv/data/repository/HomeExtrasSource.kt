@@ -149,8 +149,7 @@ class HomeExtrasSource @Inject constructor(
     suspend fun featured(filter: HomeFilter): List<FeaturedItem> {
         // En la portada general las tendencias globales solo aportan películas.
         // Las series llegan exclusivamente de plataformas reconocidas disponibles en España.
-        val picks = if (filter == HomeFilter.TV) emptyList()
-        else choosePicks(if (filter == HomeFilter.ALL) HomeFilter.MOVIES else filter)
+        val picks = if (filter == HomeFilter.MOVIES) choosePicks(filter) else emptyList()
         val tmdbFeatured = coroutineScope {
             picks.map { pick -> async { runCatching { loadFeatured(pick) }.getOrNull() } }.awaitAll().filterNotNull()
         }
@@ -166,6 +165,7 @@ class HomeExtrasSource @Inject constructor(
             "region" to "ES",
             "primary_release_date.gte" to "1900-01-01",
             "primary_release_date.lte" to today,
+            "without_origin_country" to "IN",
             "include_adult" to "false",
         )
         val wantMovies = filter != HomeFilter.TV
@@ -286,6 +286,7 @@ class HomeExtrasSource @Inject constructor(
             "watch_region" to "ES",
             "with_watch_providers" to providerIds.joinToString("|"),
             "with_watch_monetization_types" to "flatrate|free|ads|rent|buy",
+            "without_origin_country" to "IN",
             "include_adult" to "false",
             "sort_by" to "popularity.desc",
             "vote_count.gte" to "10",
