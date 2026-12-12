@@ -1,11 +1,11 @@
-name: Build D+ Release 23
-run-name: D+ Release 23 - Trakt build
+name: Build D+ Release 24
+run-name: D+ Release 24 - candidate
 
 on:
   workflow_dispatch:
   pull_request:
     branches:
-      - release/dplus73-iptv-final23
+      - release/dplus24-work
 
 permissions:
   contents: write
@@ -16,10 +16,11 @@ concurrency:
 
 jobs:
   release:
-    name: Test and build D+ v73 IPTV Release 23
+    name: Test and build D+ Release 24
     runs-on: ubuntu-latest
     env:
       MORIA_AES_MATERIAL_B64: ${{ secrets.MORIA_AES_MATERIAL_B64 }}
+      TMDB_API_KEY: ${{ secrets.TMDB_API_KEY }}
       RELEASE_KEYSTORE_BASE64: ${{ secrets.FERDINAND_KEYSTORE_BASE64 }}
       RELEASE_KEYSTORE_PASSWORD: ${{ secrets.FERDINAND_STORE_PASSWORD }}
       RELEASE_KEY_PASSWORD: ${{ secrets.FERDINAND_KEY_PASSWORD }}
@@ -71,6 +72,13 @@ jobs:
           print(f"Moria AES validado: {len(decoded)} bytes")
           PY
 
+      - name: Validate TMDB API key
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$TMDB_API_KEY"
+          echo "TMDB API key disponible para la compilación."
+
       - name: Configure Trakt Client ID
         shell: bash
         env:
@@ -95,26 +103,14 @@ jobs:
           APK="app/build/outputs/apk/release/app-release.apk"
           test -s "$APK"
           mkdir -p release-apk
-          cp "$APK" "release-apk/D+-v73-IPTV-Release-23.apk"
+          cp "$APK" "release-apk/D+-Release-24.apk"
           APK_SIGNER="$(find "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
           test -x "$APK_SIGNER"
-          "$APK_SIGNER" verify --verbose --print-certs "release-apk/D+-v73-IPTV-Release-23.apk"
+          "$APK_SIGNER" verify --verbose --print-certs "release-apk/D+-Release-24.apk"
 
-      - name: Publish numbered GitHub Release
-        if: github.ref == 'refs/heads/release/dplus73-iptv-final23'
-        uses: softprops/action-gh-release@v2
+      - name: Upload candidate APK (sin publicar Release)
+        uses: actions/upload-artifact@v4
         with:
-          tag_name: v94
-          name: D+ 73 IPTV Release 23
-          body: |
-            D+ 73 IPTV Release 23.
-
-            Añade TRAKT como pestaña adicional sin quitar ni reordenar las pestañas existentes.
-            Amplía Inicio con novedades de películas y series y filas aleatorias de todas las épocas.
-            Limita las películas por región de estreno ES y las series por disponibilidad en servicios de España.
-            Mantiene las pestañas de plataformas limitadas al catálogo disponible en España.
-            Conserva PeLis, Moria, IPTV y la firma de actualización de D+.
-          files: release-apk/D+-v73-IPTV-Release-23.apk
-          fail_on_unmatched_files: true
-          overwrite_files: true
-          make_latest: true
+          name: D+-Release-24-candidate
+          path: release-apk/D+-Release-24.apk
+          if-no-files-found: error
