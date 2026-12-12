@@ -1,11 +1,11 @@
-name: Build D+ Release 24
-run-name: D+ Release 24 - candidate
+name: Build and publish D+ v95
+run-name: D+v95
 
 on:
   workflow_dispatch:
   push:
     branches:
-      - release/dplus24-work
+      - release/dplus73-iptv-final23
   pull_request:
     branches:
       - release/dplus24-work
@@ -19,7 +19,7 @@ concurrency:
 
 jobs:
   release:
-    name: Test and build D+ Release 24
+    name: Test, build and publish D+ v95
     runs-on: ubuntu-latest
     env:
       MORIA_AES_MATERIAL_B64: ${{ secrets.MORIA_AES_MATERIAL_B64 }}
@@ -106,14 +106,20 @@ jobs:
           APK="app/build/outputs/apk/release/app-release.apk"
           test -s "$APK"
           mkdir -p release-apk
-          cp "$APK" "release-apk/D+-Release-24.apk"
+          cp "$APK" "release-apk/D+v95.apk"
           APK_SIGNER="$(find "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
           test -x "$APK_SIGNER"
-          "$APK_SIGNER" verify --verbose --print-certs "release-apk/D+-Release-24.apk"
+          "$APK_SIGNER" verify --verbose --print-certs "release-apk/D+v95.apk"
 
       - name: Upload candidate APK (sin publicar Release)
         uses: actions/upload-artifact@v4
         with:
-          name: D+-Release-24-candidate
-          path: release-apk/D+-Release-24.apk
+          name: D+v95-candidate
+          path: release-apk/D+v95.apk
           if-no-files-found: error
+
+      - name: Publish GitHub Release v95
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create v95 "release-apk/D+v95.apk" --title "D+v95" --notes "D+ v95. Compilación firmada y pruebas unitarias superadas."
