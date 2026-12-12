@@ -28,7 +28,10 @@ class App : Application(), ImageLoaderFactory {
         // Primera ejecución: las claves de local.properties (fuera de git) se guardan cifradas en el dispositivo.
         // Desde ahí mandan los Ajustes: si se cambian o se quitan allí, no vuelven a ponerse solas.
         tokenStore.seedOnce(TokenStore.RD_TOKEN, BuildConfig.RD_TOKEN)
-        tokenStore.seedOnce(TokenStore.TMDB_KEY, BuildConfig.TMDB_API_KEY)
+        // TMDB usa la clave única incluida en esta versión; sustituye cualquier clave personal antigua.
+        if (BuildConfig.TMDB_API_KEY.isNotBlank()) {
+            tokenStore.setSecret(TokenStore.TMDB_KEY, BuildConfig.TMDB_API_KEY)
+        }
         tokenStore.seedOnce(TokenStore.SUBDL_KEY, BuildConfig.SUBDL_API_KEY)
     }
 
