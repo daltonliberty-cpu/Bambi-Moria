@@ -118,7 +118,21 @@ jobs:
           path: release-apk/D+-Release-96.apk
           if-no-files-found: error
 
+      - name: Check whether Release v96 already exists
+        id: release_check
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          if gh release view v96 >/dev/null 2>&1; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+            echo "Release v96 ya existe; no se volverá a publicar."
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Publish GitHub Release v96
+        if: steps.release_check.outputs.exists == 'false' && github.event_name != 'pull_request'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
