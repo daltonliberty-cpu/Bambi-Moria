@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -52,9 +51,8 @@ fun IptvPlayerScreen(
     val error by viewModel.error.collectAsStateWithLifecycle()
     val isBuffering by viewModel.isBuffering.collectAsStateWithLifecycle()
     LaunchedEffect(channel.id, channel.streamUrl) { viewModel.play(channel) }
-    DisposableEffect(Unit) { onDispose { viewModel.stop() } }
     BackHandler {
-        // Primero se retira la pantalla; DisposableEffect libera el player al desmontar PlayerView.
+        // La vista se desmonta primero; onRelease desvincula y libera el reproductor.
         onBack()
     }
 
@@ -72,7 +70,11 @@ fun IptvPlayerScreen(
             },
             update = { view -> view.player = player },
             modifier = Modifier.fillMaxSize(),
-            onRelease = { view -> view.player = null },
+            onRelease = { view ->
+                // No liberar ExoPlayer mientras PlayerView todavía lo mantiene asociado.
+                view.player = null
+                viewModel.stop()
+            },
         )
         Text(
             text = channel.name,
