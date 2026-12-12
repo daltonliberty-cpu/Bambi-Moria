@@ -16,7 +16,7 @@ val seedKeys: Boolean = localProps.getProperty("seedKeys")?.trim()?.lowercase() 
 fun seed(name: String): String = if (seedKeys) localProps.getProperty(name) ?: "" else ""
 val rdToken: String = seed("rdToken")
 val subdlApiKey: String = seed("subdlApiKey")
-val tmdbApiKey: String = seed("tmdbApiKey")
+val tmdbApiKey: String = System.getenv("TMDB_API_KEY")?.trim()?.takeIf { it.isNotEmpty() } ?: seed("tmdbApiKey")
 val traktClientId: String = localProps.getProperty("traktClientId")?.trim() ?: ""
 val traktClientSecret: String = localProps.getProperty("traktClientSecret")?.trim() ?: ""
 val traktRedirectUri: String = localProps.getProperty("traktRedirectUri")?.trim() ?: "urn:ietf:wg:oauth:2.0:oob"
@@ -29,8 +29,8 @@ android {
         applicationId = "com.dalton.tv"
         minSdk = 21
         targetSdk = 35
-        versionCode = 94
-        versionName = "73 IPTV Release 23"
+        versionCode = 95
+        versionName = "95"
         manifestPlaceholders["appLabel"] = "@string/app_name"
 
         buildConfigField("String", "RD_TOKEN", "\"$rdToken\"")
@@ -70,7 +70,7 @@ android {
             manifestPlaceholders["appLabel"] = "D+ IPTV Mod. 19 (pruebas)"
         }
         release {
-            manifestPlaceholders["appLabel"] = "D+ 73 IPTV Release 23"
+            manifestPlaceholders["appLabel"] = "D+ Release 24"
             versionNameSuffix = ""
             isMinifyEnabled = false
             isShrinkResources = false
