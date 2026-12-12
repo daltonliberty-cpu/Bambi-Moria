@@ -22,9 +22,8 @@ import javax.inject.Inject
 /** Pasos de la guía de configuración inicial. */
 enum class SetupStep(val number: Int?) {
     WELCOME(null),
-    TMDB(1),
-    DEBRID(2),
-    SUBDL(3),
+    DEBRID(1),
+    SUBDL(2),
     DONE(null),
 }
 
@@ -128,11 +127,10 @@ class SetupViewModel @Inject constructor(
     }
 }
 
-/** Decide si al arrancar hay que abrir la guía: sin clave de TMDB o sin ningún debrid configurado. */
+/** Decide si al arrancar hay que abrir la guía cuando no hay ningún debrid configurado. */
 @HiltViewModel
 class SetupGateViewModel @Inject constructor(apiKeys: ApiKeysRepository) : ViewModel() {
     val needsSetup: Boolean = apiKeys.keys.value.let { keys ->
-        keys[ApiService.TMDB].isNullOrBlank() ||
-            ApiService.entries.filter { it.isDebrid }.all { keys[it].isNullOrBlank() }
+        ApiService.entries.filter { it.isDebrid }.all { keys[it].isNullOrBlank() }
     }
 }
