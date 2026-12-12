@@ -3,6 +3,9 @@ run-name: D+ Release 24 - candidate
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - release/dplus24-work
   pull_request:
     branches:
       - release/dplus24-work
