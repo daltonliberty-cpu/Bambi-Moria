@@ -7,7 +7,7 @@ data class AppVersion(
     val name: String,
     /** Código numérico instalado; es el valor fiable para comparar actualizaciones. */
     val versionCode: Int,
-    /** "Bambi (pruebas)": no se auto-actualiza (es otra app, con otro paquete). */
+    /** "D+ (pruebas)": no se auto-actualiza (es otra app, con otro paquete). */
     val isDebug: Boolean,
     /** Repositorio de GitHub con las releases, "usuario/repo". */
     val updateRepo: String,
@@ -30,7 +30,7 @@ sealed interface UpdateState {
     data class UpToDate(val current: String) : UpdateState
     data class Available(val current: String, val update: AppUpdate) : UpdateState
     data class Downloading(val update: AppUpdate, val progress: Float) : UpdateState
-    /** Android pide permitir a Bambi instalar apps (solo la primera vez). */
+    /** Android pide permitir a D+ instalar apps (solo la primera vez). */
     data class NeedsPermission(val update: AppUpdate) : UpdateState
     /** APK descargado y entregado al instalador del sistema: falta pulsar "Instalar". */
     data class Installing(val update: AppUpdate) : UpdateState
