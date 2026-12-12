@@ -400,7 +400,9 @@ class CatalogRepositoryImpl @Inject constructor(
 
     override fun getStreams(item: CatalogItem, episode: Episode?): Flow<StreamResults> = channelFlow {
         // PeLis devuelve enlaces /play/ del addon. Se validan en ResolveStreamUseCase antes de reproducir.
-        val pelisSources = if (kids || item.id.toLongOrNull() == null) emptyList() else runCatching { withTimeout(10_000) {
+        // PeLis resuelve enlaces del título ya seleccionado. En perfil infantil no amplía el catálogo:
+        // solo consulta el elemento que el propio catálogo infantil ya ha permitido abrir.
+        val pelisResult = if (item.id.toLongOrNull() == null) Result.success(emptyList()) else runCatching { withTimeout(10_000) {
             val type = if (item.type == MediaType.TV) "series" else "movie"
             pelisApi.streams(
                 "ORUxr79P0NDgzbIyp3pveJgC",
@@ -422,7 +424,11 @@ class CatalogRepositoryImpl @Inject constructor(
                     season = episode?.season, episode = episode?.number,
                 )
             }
-        } }.onFailure { Log.w("Catalog", "PeLis no devolvió fuentes para «${item.title}»: ${it.message}") }.getOrDefault(emptyList())
+        } }
+        val pelisSources = pelisResult.getOrElse {
+            Log.w("Catalog", "PeLis no devolvió fuentes para «${item.title}»: ${it.message}")
+            emptyList()
+        }
 
         // MORIA se consulta por TMDB ID y no necesita IMDb. Se buscan primero sus enlaces para que
         // una ficha sin IMDb (o una caída de la consulta externa) no impida mostrar las fuentes MORIA.
@@ -487,7 +493,9 @@ class CatalogRepositoryImpl @Inject constructor(
                     ps.all { done[it]?.isFailure == true } -> section to tr("No responde ahora mismo", "Not responding right now")
                     else -> section to tr("Sin fuentes para esto", "No sources for this")
                 }
-            }.toMap()
+            }.toMap() + if (pelisSources.isEmpty()) {
+                mapOf("PeLis" to if (pelisResult.isFailure) tr("No responde ahora mismo", "Not responding right now") else tr("Sin fuentes para esto", "No sources for this"))
+            } else emptyMap()
             return StreamResults(sources, unavailable, pending)
         }
         send(snapshot())
