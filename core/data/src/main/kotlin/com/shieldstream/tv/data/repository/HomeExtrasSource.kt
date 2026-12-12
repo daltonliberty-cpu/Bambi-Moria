@@ -147,14 +147,14 @@ class HomeExtrasSource @Inject constructor(
      * se guardan: toda la semana sale lo mismo (con datos frescos: nota, logo…). La semana siguiente, nuevos.
      */
     suspend fun featured(filter: HomeFilter): List<FeaturedItem> {
-        // Conserva los destacados actuales y amplía la misma fila horizontal con novedades y selecciones aleatorias.
-        val picks = choosePicks(filter)
+        // En la portada general las tendencias globales solo aportan películas.
+        // Las series llegan exclusivamente de plataformas reconocidas disponibles en España.
+        val picks = if (filter == HomeFilter.TV) emptyList()
+        else choosePicks(if (filter == HomeFilter.ALL) HomeFilter.MOVIES else filter)
         val tmdbFeatured = coroutineScope {
             picks.map { pick -> async { runCatching { loadFeatured(pick) }.getOrNull() } }.awaitAll().filterNotNull()
         }
-        val base = if (filter == HomeFilter.ALL) {
-            tmdbFeatured + platformFeatured(tmdbFeatured.map { it.item.key }.toSet())
-        } else tmdbFeatured
+        val base = tmdbFeatured + platformFeatured(tmdbFeatured.map { it.item.key }.toSet(), filter)
         return base + extraFeatured(filter, base.map { it.item.key }.toSet())
     }
 
@@ -168,14 +168,18 @@ class HomeExtrasSource @Inject constructor(
             "primary_release_date.lte" to today,
             "include_adult" to "false",
         )
+        val wantMovies = filter != HomeFilter.TV
+        val wantTv = filter != HomeFilter.MOVIES
+        val knownTvProviders = if (wantTv) runCatching {
+            getPlatforms("ES").filter { it.hasTv && it.isRecognizedStreamingPlatform() }.map { it.id }.distinct()
+        }.getOrDefault(emptyList()) else emptyList()
         val tvBase = mapOf(
             "watch_region" to "ES",
             "with_watch_monetization_types" to "flatrate|free|ads|rent|buy",
             "first_air_date.lte" to today,
+            "without_origin_country" to "IN",
             "include_adult" to "false",
-        )
-        val wantMovies = filter != HomeFilter.TV
-        val wantTv = filter != HomeFilter.MOVIES
+        ) + if (knownTvProviders.isNotEmpty()) mapOf("with_watch_providers" to knownTvProviders.joinToString("|")) else emptyMap()
         val newMovies = async {
             if (wantMovies) runCatching {
                 tmdb.discoverMovieQuery(key, movieBase + mapOf(
@@ -186,7 +190,7 @@ class HomeExtrasSource @Inject constructor(
             }.getOrDefault(emptyList()) else emptyList()
         }
         val newShows = async {
-            if (wantTv) runCatching {
+            if (wantTv && knownTvProviders.isNotEmpty()) runCatching {
                 tmdb.discoverTvQuery(key, tvBase + mapOf(
                     "first_air_date.gte" to since,
                     "first_air_date.lte" to today,
@@ -204,7 +208,7 @@ class HomeExtrasSource @Inject constructor(
             }.getOrDefault(emptyList()) else emptyList()
         }
         val randomShows = async {
-            if (wantTv) runCatching {
+            if (wantTv && knownTvProviders.isNotEmpty()) runCatching {
                 tmdb.discoverTvQuery(key, tvBase + mapOf(
                     "sort_by" to "popularity.desc",
                     "page" to Random.nextInt(1, 501).toString(),
@@ -234,16 +238,26 @@ class HomeExtrasSource @Inject constructor(
             .map { (badge, item) -> FeaturedItem(item, badge, null, null, null, null) }
     }
 
-    private suspend fun platformFeatured(excludedKeys: Set<String>): List<FeaturedItem> = withContext(Dispatchers.IO) {
+    private fun WatchPlatform.isRecognizedStreamingPlatform(): Boolean {
+        val provider = name.lowercase(Locale.ROOT)
+        return listOf(
+            "netflix", "hbo", "max", "disney", "prime video", "amazon",
+            "apple tv", "paramount", "skyshowtime", "movistar", "filmin",
+            "atresplayer", "crunchyroll", "rakuten", "pluto tv",
+        ).any(provider::contains)
+    }
+
+    private suspend fun platformFeatured(excludedKeys: Set<String>, filter: HomeFilter): List<FeaturedItem> = withContext(Dispatchers.IO) {
         if (key.isBlank()) return@withContext emptyList()
         val providers = runCatching { getPlatforms("ES") }.getOrDefault(emptyList())
-        val movieProviders = providers.filter { it.hasMovies }.map { it.id }
-        val tvProviders = providers.filter { it.hasTv }.map { it.id }
-        if (movieProviders.isEmpty() || tvProviders.isEmpty()) return@withContext emptyList()
+            .filter { it.isRecognizedStreamingPlatform() }
+        val movieProviders = if (filter != HomeFilter.TV) providers.filter { it.hasMovies }.map { it.id } else emptyList()
+        val tvProviders = if (filter != HomeFilter.MOVIES) providers.filter { it.hasTv }.map { it.id } else emptyList()
+        if (movieProviders.isEmpty() && tvProviders.isEmpty()) return@withContext emptyList()
 
         val (movieDtos, tvDtos) = coroutineScope {
-            val movies = async { discoverPlatformMovies(movieProviders, excludedKeys) }
-            val shows = async { discoverPlatformShows(tvProviders, excludedKeys) }
+            val movies = async { if (movieProviders.isNotEmpty()) discoverPlatformMovies(movieProviders, excludedKeys) else emptyList() }
+            val shows = async { if (tvProviders.isNotEmpty()) discoverPlatformShows(tvProviders, excludedKeys) else emptyList() }
             movies.await() to shows.await()
         }
         val movies = movieDtos.asSequence()
@@ -293,6 +307,7 @@ class HomeExtrasSource @Inject constructor(
             "watch_region" to "ES",
             "with_watch_providers" to providerIds.joinToString("|"),
             "with_watch_monetization_types" to "flatrate|free|ads|rent|buy",
+            "without_origin_country" to "IN",
             "include_adult" to "false",
             "sort_by" to "popularity.desc",
             "vote_count.gte" to "5",
