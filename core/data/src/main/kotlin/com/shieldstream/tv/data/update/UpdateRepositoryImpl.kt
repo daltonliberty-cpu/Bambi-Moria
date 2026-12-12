@@ -125,7 +125,7 @@ class UpdateRepositoryImpl @Inject constructor(
             else -> return
         }
         if (job?.isActive == true) return
-        // Android 8+: Bambi necesita permiso para instalar apps (se concede una vez en Ajustes del sistema).
+        // Android 8+: D+ necesita permiso para instalar apps (se concede una vez en Ajustes del sistema).
         if (Build.VERSION.SDK_INT >= 26 && !context.packageManager.canRequestPackageInstalls()) {
             _state.value = UpdateState.NeedsPermission(update)
             return
@@ -155,7 +155,7 @@ class UpdateRepositoryImpl @Inject constructor(
         val request = Request.Builder()
             .url("https://api.github.com/repos/${version.updateRepo}/releases/latest")
             .header("Accept", "application/vnd.github+json")
-            .header("User-Agent", "Bambi/${version.name}")
+            .header("User-Agent", "D+/${version.name}")
             .build()
         val body = client.newCall(request).execute().use { response ->
             if (response.code == 404) return null // aún sin releases
@@ -180,7 +180,7 @@ class UpdateRepositoryImpl @Inject constructor(
     private fun download(update: AppUpdate): File {
         val dir = File(context.cacheDir, "updates").apply { mkdirs() }
         dir.listFiles()?.forEach { it.delete() } // APK de actualizaciones anteriores
-        val file = File(dir, "Bambi-${update.version}.apk")
+        val file = File(dir, "D+-${update.version}.apk")
         _state.value = UpdateState.Downloading(update, 0f)
         val request = Request.Builder().url(update.apkUrl).header("User-Agent", "Bambi/${version.name}").build()
         client.newCall(request).execute().use { response ->
@@ -228,14 +228,14 @@ class UpdateRepositoryImpl @Inject constructor(
         val sessionId = installer.createSession(params)
         installer.openSession(sessionId).use { session ->
             apk.inputStream().use { input ->
-                session.openWrite("bambi.apk", 0, apk.length()).use { output ->
+                session.openWrite("dplus.apk", 0, apk.length()).use { output ->
                     input.copyTo(output)
                     session.fsync(output)
                 }
             }
             if (dm != null) {
-                // Mismo nombre que el APK de la sesión (bambi.apk → bambi.dm), si no Android no lo empareja.
-                session.openWrite("bambi.dm", 0, dm.size.toLong()).use { output ->
+                // Mismo nombre que el APK de la sesión (dplus.apk → dplus.dm), si no Android no lo empareja.
+                session.openWrite("dplus.dm", 0, dm.size.toLong()).use { output ->
                     output.write(dm)
                     session.fsync(output)
                 }
@@ -279,10 +279,10 @@ class UpdateRepositoryImpl @Inject constructor(
     private fun JsonObject.string(name: String): String? = this[name]?.jsonPrimitive?.contentOrNull
 
     companion object {
-        private const val TAG = "Update"
+        private const val TAG = "DPlusUpdate"
         private const val KEY_LAST_CHECK = "last_check"
         private const val AUTO_CHECK_INTERVAL_MS = 0L
-        const val APK_NAME = "Bambi.apk"
+        const val APK_NAME = "D+-Release-24.apk"
 
         /** Las releases D+ usan etiquetas v90, v91... y se comparan con versionCode. */
         fun isNewer(candidate: String, currentVersionCode: Int): Boolean =
