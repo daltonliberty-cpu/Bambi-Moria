@@ -119,21 +119,6 @@ fun SetupScreen(
                         viewModel.setLanguage(other) { restartApp(context) }
                     },
                 )
-                SetupStep.TMDB -> KeyStep(
-                    state = s,
-                    service = ApiService.TMDB,
-                    title = tr("Catálogo", "Catalog"),
-                    intro = tr("Dalton+ saca de TMDB las portadas, sinopsis, temporadas y edades recomendadas. La clave es gratis.", "Dalton+ gets artwork, synopses, seasons and age ratings from TMDB. The key is free."),
-                    steps = listOf(
-                        tr("Crea una cuenta gratis en themoviedb.org (o entra con la tuya).", "Create a free account at themoviedb.org (or sign in)."),
-                        tr("En tu perfil: Ajustes → API → solicita una clave de uso personal.", "In your profile: Settings → API → request a key for personal use."),
-                        tr("Copia la «Clave de la API» (32 letras y números, no el token largo) y escríbela aquí.", "Copy the “API Key” (32 letters and numbers, not the long token) and type it here."),
-                    ),
-                    required = true,
-                    onSubmit = { viewModel.submitKey(ApiService.TMDB, it) },
-                    onNext = viewModel::next,
-                    onTyping = viewModel::clearError,
-                )
                 SetupStep.DEBRID -> KeyStep(
                     state = s,
                     service = s.debrid.apiService,
@@ -210,7 +195,7 @@ private fun SetupHeader(step: SetupStep) {
         DaltonBrand(markSize = 36.dp, nameSize = 18.sp)
         Spacer(Modifier.weight(1f))
         step.number?.let { n ->
-            Text(tr("PASO $n DE 3", "STEP $n OF 3"), fontFamily = DisplayFont, fontSize = 22.sp, color = Muted)
+            Text(tr("PASO $n DE 2", "STEP $n OF 2"), fontFamily = DisplayFont, fontSize = 22.sp, color = Muted)
             Spacer(Modifier.width(14.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 (1..3).forEach { i ->
@@ -244,16 +229,15 @@ private fun ColumnScope.WelcomeStep(onStart: () -> Unit, onLater: () -> Unit, on
         Spacer(Modifier.height(16.dp))
         Text(tr("Vamos a dejar Dalton+ listo", "Let's get Dalton+ ready"), fontFamily = DisplayFont, fontSize = 44.sp, color = Color.White)
         Text(
-            tr("Son 3 pasos y solo se hace una vez. Ten a mano el móvil o el ordenador para sacar las claves.", "It takes 3 steps and you only do it once. Keep your phone or computer handy to get the keys."),
+            tr("Son 2 pasos y solo se hace una vez. Elige tu servicio Debrid y configura su clave.", "It takes 2 steps and you only do it once. Choose your Debrid service and configure its key."),
             style = MaterialTheme.typography.bodyLarge,
             color = Muted,
             textAlign = TextAlign.Center,
         )
         Spacer(Modifier.height(24.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            WelcomeTile("1", tr("Catálogo", "Catalog"), tr("Portadas y sinopsis (TMDB)", "Artwork and synopses (TMDB)"))
-            WelcomeTile("2", "Debrid", "Real-Debrid, TorBox…")
-            WelcomeTile("3", tr("Subtítulos", "Subtitles"), tr("Opcional (SubDL)", "Optional (SubDL)"))
+            WelcomeTile("1", "Debrid", "Real-Debrid, AllDebrid, TorBox…")
+            WelcomeTile("2", tr("Subtítulos", "Subtitles"), tr("Opcional (SubDL)", "Optional (SubDL)"))
         }
         Spacer(Modifier.height(28.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
