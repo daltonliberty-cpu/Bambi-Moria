@@ -41,7 +41,7 @@ import java.util.zip.ZipOutputStream
 /**
  * Busca la última release de GitHub, descarga su APK y se lo pasa al instalador del sistema (PackageInstaller).
  *
- *  - El APK de cada release debería llamarse "D+-Release-24.apk" (enlace fijo a la última); si no, vale el primer .apk.
+ *  - El APK de cada release debe llamarse "D+-Release-<n>.apk".
  *  - Misma firma siempre (keystore/): si cambiara, Android no deja actualizar encima.
  *  - Los datos de la app se conservan: es una actualización normal, como desde la tienda.
  */
@@ -167,7 +167,7 @@ class UpdateRepositoryImpl @Inject constructor(
         val tag = release["tag_name"]?.jsonPrimitive?.contentOrNull ?: return null
         val assets = (release["assets"] as? JsonArray).orEmpty().mapNotNull { it as? JsonObject }
         val apk = assets.firstOrNull { it.string("name") == APK_NAME }
-            ?: assets.firstOrNull { it.string("name")?.endsWith(".apk", ignoreCase = true) == true }
+            ?: assets.firstOrNull { it.string("name")?.matches(DPLUS_APK_PATTERN) == true }
             ?: return null
         return AppUpdate(
             version = tag.removePrefix("v"),
@@ -215,7 +215,7 @@ class UpdateRepositoryImpl @Inject constructor(
      * Se lo pasa al instalador del sistema. El resultado llega a [UpdateInstallReceiver].
      *
      * Fluidez: instalada así, Android deja la app SIN precompilar (días hasta que lo hace él solo) y el Inicio va a
-     * tirones (medido en la Shield: 13,7 % de frames con tirón frente a 4,9 %). Por eso va también "bambi.dm" con el
+     * tirones (medido en la Shield: 13,7 % de frames con tirón frente a 4,9 %). Por eso va también "dplus.dm" con el
      * perfil de arranque que trae el propio APK: Android precompila con él al instalar, como hace la Play Store.
      */
     private fun install(apk: File, withProfile: Boolean = true) {
@@ -283,6 +283,7 @@ class UpdateRepositoryImpl @Inject constructor(
         private const val KEY_LAST_CHECK = "last_check"
         private const val AUTO_CHECK_INTERVAL_MS = 0L
         const val APK_NAME = "D+-Release-24.apk"
+        private val DPLUS_APK_PATTERN = Regex("""D\\+-Release-\\d+\\.apk""")
 
         /** Las releases D+ usan etiquetas v90, v91... y se comparan con versionCode. */
         fun isNewer(candidate: String, currentVersionCode: Int): Boolean =
