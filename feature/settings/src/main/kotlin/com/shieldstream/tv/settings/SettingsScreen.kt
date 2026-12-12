@@ -82,7 +82,7 @@ private val Amber = Color(0xFFF5B83D)
 private val Red = Color(0xFFFF5A5F)
 
 /**
- * Ajustes: claves de los servicios (Real-Debrid, TMDB, SubDL), búfer del reproductor y versión.
+ * Ajustes: claves de los servicios, búfer del reproductor y versión.
  * Nota de foco: ningún elemento cambia de tamaño al enfocarse (sin escala) y las formas se dibujan en el
  * propio fondo, sin clip: en la Shield el clip se perdía y salían esquinas cuadradas.
  */
@@ -166,7 +166,7 @@ private fun SettingsList(
         }
     }
     val debridUi = state.services.first { it.service == state.debrid.apiService }
-    val otherServices = state.services.filter { !it.service.isDebrid }
+    val otherServices = state.services.filter { !it.service.isDebrid && it.service != ApiService.TMDB }
     ProvideMinimalScroll(margin = 56.dp) {
         LazyColumn(
             contentPadding = PaddingValues(horizontal = 120.dp, vertical = 40.dp),
