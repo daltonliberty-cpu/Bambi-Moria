@@ -166,8 +166,7 @@ class UpdateRepositoryImpl @Inject constructor(
         if (release["draft"]?.jsonPrimitive?.contentOrNull == "true") return null
         val tag = release["tag_name"]?.jsonPrimitive?.contentOrNull ?: return null
         val assets = (release["assets"] as? JsonArray).orEmpty().mapNotNull { it as? JsonObject }
-        val apk = assets.firstOrNull { it.string("name") == APK_NAME }
-            ?: assets.firstOrNull { it.string("name")?.matches(DPLUS_APK_PATTERN) == true }
+        val apk = assets.firstOrNull { it.string("name")?.matches(DPLUS_APK_PATTERN) == true }
             ?: return null
         return AppUpdate(
             version = tag.removePrefix("v"),
@@ -282,8 +281,8 @@ class UpdateRepositoryImpl @Inject constructor(
         private const val TAG = "DPlusUpdate"
         private const val KEY_LAST_CHECK = "last_check"
         private const val AUTO_CHECK_INTERVAL_MS = 0L
-        const val APK_NAME = "D+-Release-24.apk"
-        private val DPLUS_APK_PATTERN = Regex("""D\+-Release-\d+\.apk""")
+        // Acepta el nombre histórico y los nombres D+vNN usados en releases recientes.
+        private val DPLUS_APK_PATTERN = Regex("""D\+(?:-Release-)?\d+\.apk""")
 
         /** Las releases D+ usan etiquetas v90, v91... y se comparan con versionCode. */
         fun isNewer(candidate: String, currentVersionCode: Int): Boolean =
