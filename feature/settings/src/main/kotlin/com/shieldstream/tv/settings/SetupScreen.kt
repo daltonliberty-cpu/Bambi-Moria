@@ -119,18 +119,18 @@ fun SetupScreen(
                         viewModel.setLanguage(other) { restartApp(context) }
                     },
                 )
-                SetupStep.DEBRID -> KeyStep(
+                SetupStep.DEBRID -> DebridChoiceStep(onChoose = viewModel::chooseDebrid)
+                SetupStep.DEBRID_KEY -> KeyStep(
                     state = s,
                     service = s.debrid.apiService,
-                    title = tr("Servicio debrid", "Debrid service"),
-                    intro = tr("El debrid es el que reproduce las películas a toda velocidad. Elige el tuyo con ◀ ▶ y pon su clave.", "The debrid service is what plays movies at full speed. Choose yours with ◀ ▶ and enter its key.") +
-                        if (s.debrid.viaTorrentio) tr(" Va a través de Torrentio, como en Stremio.", " It works through Torrentio, like in Stremio.") else "",
+                    title = tr("Clave de ${s.debrid.title}", "${s.debrid.title} key"),
+                    intro = tr("Has elegido ${s.debrid.title}. Introduce únicamente la clave de ese servicio.", "You chose ${s.debrid.title}. Enter only that service's key.") +
+                        if (s.debrid.viaTorrentio) tr(" La conexión se realiza a través de Torrentio, como en Stremio.", " The connection works through Torrentio, like in Stremio.") else "",
                     steps = debridSteps(s.debrid),
                     required = true,
                     onSubmit = { viewModel.submitKey(s.debrid.apiService, it) },
                     onNext = viewModel::next,
                     onTyping = viewModel::clearError,
-                    selector = { modifier -> DebridSelectorCard(active = s.debrid, onChange = viewModel::setDebrid, modifier = modifier) },
                 )
                 SetupStep.SUBDL -> KeyStep(
                     state = s,
@@ -149,6 +149,43 @@ fun SetupScreen(
                     onTyping = viewModel::clearError,
                 )
                 SetupStep.DONE -> DoneStep(state = s, onFinish = onFinish)
+            }
+        }
+    }
+}
+
+@Composable
+private fun ColumnScope.DebridChoiceStep(onChoose: (DebridService) -> Unit) {
+    val firstRequester = remember { FocusRequester() }
+    LaunchedEffect(Unit) {
+        withFrameNanos { }
+        runCatching { firstRequester.requestFocus() }
+    }
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+        modifier = Modifier.fillMaxWidth().weight(1f),
+    ) {
+        Text(tr("ELIGE TU SERVICIO DEBRID", "CHOOSE YOUR DEBRID SERVICE"), fontFamily = DisplayFont, fontSize = 38.sp, color = Color.White)
+        Spacer(Modifier.height(8.dp))
+        Text(
+            tr("No hay ninguno seleccionado por defecto. Elige uno y en la siguiente pantalla te pediremos solo su clave.", "Nothing is selected by default. Choose one and the next screen will ask only for its key."),
+            style = MaterialTheme.typography.bodyLarge,
+            color = Muted,
+            textAlign = TextAlign.Center,
+        )
+        Spacer(Modifier.height(24.dp))
+        DebridService.entries.chunked(3).forEachIndexed { rowIndex, services ->
+            Row(horizontalArrangement = Arrangement.spacedBy(14.dp), modifier = Modifier.padding(vertical = 7.dp)) {
+                services.forEachIndexed { index, service ->
+                    TvButton(
+                        text = service.title,
+                        onClick = { onChoose(service) },
+                        modifier = Modifier.width(220.dp).then(
+                            if (rowIndex == 0 && index == 0) Modifier.focusRequester(firstRequester) else Modifier,
+                        ),
+                    )
+                }
             }
         }
     }
@@ -195,7 +232,7 @@ private fun SetupHeader(step: SetupStep) {
         DaltonBrand(markSize = 36.dp, nameSize = 18.sp)
         Spacer(Modifier.weight(1f))
         step.number?.let { n ->
-            Text(tr("PASO $n DE 2", "STEP $n OF 2"), fontFamily = DisplayFont, fontSize = 22.sp, color = Muted)
+            Text(tr("PASO $n DE 3", "STEP $n OF 3"), fontFamily = DisplayFont, fontSize = 22.sp, color = Muted)
             Spacer(Modifier.width(14.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 (1..3).forEach { i ->
@@ -229,15 +266,16 @@ private fun ColumnScope.WelcomeStep(onStart: () -> Unit, onLater: () -> Unit, on
         Spacer(Modifier.height(16.dp))
         Text(tr("Vamos a dejar Dalton+ listo", "Let's get Dalton+ ready"), fontFamily = DisplayFont, fontSize = 44.sp, color = Color.White)
         Text(
-            tr("Son 2 pasos y solo se hace una vez. Elige tu servicio Debrid y configura su clave.", "It takes 2 steps and you only do it once. Choose your Debrid service and configure its key."),
+            tr("Son 3 pasos y solo se hace una vez. Primero eliges tu servicio Debrid y después introduces solo su clave.", "It takes 3 steps and you only do it once. First choose your Debrid service, then enter only its key."),
             style = MaterialTheme.typography.bodyLarge,
             color = Muted,
             textAlign = TextAlign.Center,
         )
         Spacer(Modifier.height(24.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            WelcomeTile("1", "Debrid", "Real-Debrid, AllDebrid, TorBox…")
-            WelcomeTile("2", tr("Subtítulos", "Subtitles"), tr("Opcional (SubDL)", "Optional (SubDL)"))
+            WelcomeTile("1", "Debrid", tr("Elige proveedor", "Choose provider"))
+            WelcomeTile("2", tr("Clave", "Key"), tr("Solo la del elegido", "Only the selected one"))
+            WelcomeTile("3", tr("Subtítulos", "Subtitles"), tr("Opcional (SubDL)", "Optional (SubDL)"))
         }
         Spacer(Modifier.height(28.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
