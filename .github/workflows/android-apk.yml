@@ -8,7 +8,7 @@ on:
       - release/dplus73-iptv-final23
   pull_request:
     branches:
-      - release/dplus24-work
+      - release/dplus73-iptv-final23
 
 permissions:
   contents: write
