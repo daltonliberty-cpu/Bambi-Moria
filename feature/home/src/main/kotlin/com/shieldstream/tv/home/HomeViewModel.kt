@@ -11,6 +11,7 @@ import com.shieldstream.tv.domain.ContinueEntry
 import com.shieldstream.tv.domain.ContinueWatching
 import com.shieldstream.tv.domain.WatchProgressRepository
 import com.shieldstream.tv.domain.WatchPlatformRepository
+import com.shieldstream.tv.domain.TraktRepository
 import com.shieldstream.tv.model.CatalogItem
 import com.shieldstream.tv.model.CatalogRow
 import com.shieldstream.tv.model.ContinueInfo
@@ -52,6 +53,7 @@ class HomeViewModel @Inject constructor(
     private val watchProgress: WatchProgressRepository,
     settings: SettingsRepository,
     private val watchPlatformRepository: WatchPlatformRepository,
+    private val traktRepository: TraktRepository,
     myList: MyListRepository,
     profiles: com.shieldstream.tv.domain.ProfileRepository,
 ) : ViewModel() {
@@ -81,8 +83,8 @@ class HomeViewModel @Inject constructor(
     val uiState: StateFlow<HomeUiState> = combine(_uiState, continueRows, myListRows) { catalog, continueRow, listRow ->
         when {
             catalog !is HomeUiState.Content -> catalog
-            filterFlow.value == HomeFilter.ALL -> catalog
             continueRow == null || listRow == null -> HomeUiState.Loading
+            filterFlow.value == HomeFilter.ALL -> catalog.copy(rows = catalog.rows.take(2) + continueRow + listRow + catalog.rows.drop(2))
             else -> catalog.copy(rows = continueRow + listRow + catalog.rows)
         }
     }.stateIn(viewModelScope, SharingStarted.Eagerly, HomeUiState.Loading)
@@ -210,6 +212,9 @@ class HomeViewModel @Inject constructor(
             val featured = async { runCatching { catalogRepository.getFeatured(filter) }.getOrDefault(emptyList()) }
             if (filter == HomeFilter.ALL) {
                 // Inicio: conserva la portada grande, pero sus filas son exclusivamente los apartados PeLis.
+                val traktTopRows = withTimeoutOrNull(25_000) {
+                    runCatching { traktRepository.getTraktRows().filter { it.style == RowStyle.TOP10 }.take(2) }.getOrDefault(emptyList())
+                }.orEmpty()
                 val pelisRows = withTimeoutOrNull(20_000) {
                     runCatching { pelisCatalogRepository.loadCatalogs() }.getOrNull()?.let { catalogs ->
                         listOf(
@@ -225,7 +230,7 @@ class HomeViewModel @Inject constructor(
                 _uiState.value = if (pelisRows.isEmpty()) {
                     HomeUiState.Error(tr("No se pudieron cargar los apartados de PeLis.", "Couldn't load PeLis sections."))
                 } else {
-                    HomeUiState.Content(pelisRows, featured.await())
+                    HomeUiState.Content(traktTopRows + pelisRows, featured.await())
                 }
                 prefetchOtherTabs()
             } else {
