@@ -9,6 +9,7 @@ import com.shieldstream.tv.domain.MyListRepository
 import com.shieldstream.tv.domain.ProfileRepository
 import com.shieldstream.tv.model.MediaType
 import com.shieldstream.tv.model.CatalogItem
+import com.shieldstream.tv.model.RowStyle
 import com.shieldstream.tv.model.CatalogRow
 import com.shieldstream.tv.network.api.TmdbApi
 import com.shieldstream.tv.domain.ScrobbleAction
@@ -253,7 +254,12 @@ class TraktRepositoryImpl @Inject constructor(
                     }.getOrNull()?.takeIf { it.posterUrl != null }
                 } }.awaitAll().filterNotNull()
             }.distinctBy { it.key }
-            return items.takeIf { it.isNotEmpty() }?.let { CatalogRow("trakt_${title.hashCode()}", title, it) }
+            return items.takeIf { it.isNotEmpty() }?.let { CatalogRow(
+                id = "trakt_${title.hashCode()}",
+                title = title,
+                items = it,
+                style = if (title.startsWith("Top 10")) RowStyle.TOP10 else RowStyle.POSTER,
+            ) }
         }
 
         load("/movies/watched/weekly?extended=full", "movie", MediaType.MOVIE, title = "Top 10 películas · Trakt")?.let(rows::add)
