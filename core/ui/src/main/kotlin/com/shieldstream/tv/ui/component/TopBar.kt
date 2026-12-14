@@ -43,7 +43,6 @@ enum class TopTab(val label: String) {
     HOME(tr("Inicio", "Home")),
     TV(tr("Series", "TV Shows")),
     MOVIES(tr("Películas", "Movies")),
-    PELIS("PeLis"),
     IPTV("IPTV"),
     TELEGRAM("Telegram"),
     /** Todo lo guardado con el botón «Mi lista» de las fichas (la fila del Inicio solo enseña lo último). */
