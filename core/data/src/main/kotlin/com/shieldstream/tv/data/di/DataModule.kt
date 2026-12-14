@@ -76,13 +76,7 @@ abstract class DataModule {
 
     @Binds
     @Singleton
-    abstract fun bindCatalogRepository(impl: CatalogRepositoryImpl): CatalogRepository
-
-    @Binds
-    @Singleton
-    abstract fun bindTelegramCatalogRepository(impl: TelegramCatalogRepositoryImpl): TelegramCatalogRepository
-
-    @Binds
+    abstract fun bindCatalogRepository(impl: CatalogRepositoryImpl): CatalogRepository    @Binds
     @Singleton
     abstract fun bindPelisCatalogRepository(impl: PelisCatalogRepositoryImpl): PelisCatalogRepository
 
