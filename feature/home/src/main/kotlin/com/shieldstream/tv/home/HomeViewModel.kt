@@ -4,6 +4,7 @@ import com.shieldstream.tv.model.tr
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.shieldstream.tv.domain.CatalogRepository
+import com.shieldstream.tv.domain.PelisCatalogRepository
 import com.shieldstream.tv.domain.SettingsRepository
 import com.shieldstream.tv.domain.MyListRepository
 import com.shieldstream.tv.domain.ContinueEntry
@@ -47,6 +48,7 @@ sealed interface HomeUiState {
 @HiltViewModel
 class HomeViewModel @Inject constructor(
     private val catalogRepository: CatalogRepository,
+    private val pelisCatalogRepository: PelisCatalogRepository,
     private val watchProgress: WatchProgressRepository,
     settings: SettingsRepository,
     private val watchPlatformRepository: WatchPlatformRepository,
@@ -207,10 +209,24 @@ class HomeViewModel @Inject constructor(
             val featured = async { runCatching { catalogRepository.getFeatured(filter) }.getOrDefault(emptyList()) }
             runCatching { catalogRepository.getHome(filter) }
                 .onSuccess { rows ->
+                    val pelisRows = if (filter == HomeFilter.ALL) {
+                        withTimeoutOrNull(20_000) {
+                            runCatching { pelisCatalogRepository.loadCatalogs() }.getOrNull()?.let { catalogs ->
+                                listOf(
+                                    CatalogRow("pelis_added_movies", "Películas añadidas · PeLis", catalogs.addedMovies),
+                                    CatalogRow("pelis_added_series", "Series añadidas · PeLis", catalogs.addedSeries),
+                                    CatalogRow("pelis_new_movies", "Películas nuevas · PeLis", catalogs.newMovies),
+                                    CatalogRow("pelis_new_series", "Series nuevas · PeLis", catalogs.newSeries),
+                                    CatalogRow("pelis_all_movies", "Todas las películas · PeLis", catalogs.available.filter { it.type == MediaType.MOVIE }),
+                                    CatalogRow("pelis_all_series", "Todas las series · PeLis", catalogs.available.filter { it.type == MediaType.TV }),
+                                ).filter { it.items.isNotEmpty() }
+                            }
+                        }.orEmpty()
+                    } else emptyList()
                     _uiState.value = if (rows.isEmpty()) {
                         HomeUiState.Error(tr("No se pudo cargar el catálogo. Revisa la conexión.", "Couldn't load the catalog. Check your connection."))
                     } else {
-                        HomeUiState.Content(rows, featured.await())
+                        HomeUiState.Content(rows + pelisRows, featured.await())
                     }
                     if (filter == HomeFilter.ALL) prefetchOtherTabs()
                 }
