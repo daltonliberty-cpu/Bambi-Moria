@@ -81,6 +81,7 @@ class HomeViewModel @Inject constructor(
     val uiState: StateFlow<HomeUiState> = combine(_uiState, continueRows, myListRows) { catalog, continueRow, listRow ->
         when {
             catalog !is HomeUiState.Content -> catalog
+            filterFlow.value == HomeFilter.ALL -> catalog
             continueRow == null || listRow == null -> HomeUiState.Loading
             else -> catalog.copy(rows = continueRow + listRow + catalog.rows)
         }
@@ -207,32 +208,39 @@ class HomeViewModel @Inject constructor(
             _uiState.value = HomeUiState.Loading
             // Portada semanal en paralelo; si falla, el Inicio sale igual (sin portada).
             val featured = async { runCatching { catalogRepository.getFeatured(filter) }.getOrDefault(emptyList()) }
-            runCatching { catalogRepository.getHome(filter) }
-                .onSuccess { rows ->
-                    val pelisRows = if (filter == HomeFilter.ALL) {
-                        withTimeoutOrNull(20_000) {
-                            runCatching { pelisCatalogRepository.loadCatalogs() }.getOrNull()?.let { catalogs ->
-                                listOf(
-                                    CatalogRow("pelis_added_movies", "Películas añadidas · PeLis", catalogs.addedMovies),
-                                    CatalogRow("pelis_added_series", "Series añadidas · PeLis", catalogs.addedSeries),
-                                    CatalogRow("pelis_new_movies", "Películas nuevas · PeLis", catalogs.newMovies),
-                                    CatalogRow("pelis_new_series", "Series nuevas · PeLis", catalogs.newSeries),
-                                    CatalogRow("pelis_all_movies", "Todas las películas · PeLis", catalogs.available.filter { it.type == MediaType.MOVIE }),
-                                    CatalogRow("pelis_all_series", "Todas las series · PeLis", catalogs.available.filter { it.type == MediaType.TV }),
-                                ).filter { it.items.isNotEmpty() }
-                            }
-                        }.orEmpty()
-                    } else emptyList()
-                    _uiState.value = if (rows.isEmpty()) {
-                        HomeUiState.Error(tr("No se pudo cargar el catálogo. Revisa la conexión.", "Couldn't load the catalog. Check your connection."))
-                    } else {
-                        HomeUiState.Content(rows + pelisRows, featured.await())
+            if (filter == HomeFilter.ALL) {
+                // Inicio: conserva la portada grande, pero sus filas son exclusivamente los apartados PeLis.
+                val pelisRows = withTimeoutOrNull(20_000) {
+                    runCatching { pelisCatalogRepository.loadCatalogs() }.getOrNull()?.let { catalogs ->
+                        listOf(
+                            CatalogRow("pelis_added_movies", "Películas añadidas · PeLis", catalogs.addedMovies),
+                            CatalogRow("pelis_added_series", "Series añadidas · PeLis", catalogs.addedSeries),
+                            CatalogRow("pelis_new_movies", "Películas nuevas · PeLis", catalogs.newMovies),
+                            CatalogRow("pelis_new_series", "Series nuevas · PeLis", catalogs.newSeries),
+                            CatalogRow("pelis_all_movies", "Todas las películas · PeLis", catalogs.available.filter { it.type == MediaType.MOVIE }),
+                            CatalogRow("pelis_all_series", "Todas las series · PeLis", catalogs.available.filter { it.type == MediaType.TV }),
+                        ).filter { it.items.isNotEmpty() }
                     }
-                    if (filter == HomeFilter.ALL) prefetchOtherTabs()
+                }.orEmpty()
+                _uiState.value = if (pelisRows.isEmpty()) {
+                    HomeUiState.Error(tr("No se pudieron cargar los apartados de PeLis.", "Couldn't load PeLis sections."))
+                } else {
+                    HomeUiState.Content(pelisRows, featured.await())
                 }
-                .onFailure { e ->
-                    _uiState.value = HomeUiState.Error(e.message ?: tr("Error cargando el catálogo", "Error loading the catalog"))
-                }
+                prefetchOtherTabs()
+            } else {
+                runCatching { catalogRepository.getHome(filter) }
+                    .onSuccess { rows ->
+                        _uiState.value = if (rows.isEmpty()) {
+                            HomeUiState.Error(tr("No se pudo cargar el catálogo. Revisa la conexión.", "Couldn't load the catalog. Check your connection."))
+                        } else {
+                            HomeUiState.Content(rows, featured.await())
+                        }
+                    }
+                    .onFailure { e ->
+                        _uiState.value = HomeUiState.Error(e.message ?: tr("Error cargando el catálogo", "Error loading the catalog"))
+                    }
+            }
         }
     }
 }
