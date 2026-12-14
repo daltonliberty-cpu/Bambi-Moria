@@ -172,6 +172,9 @@ class TraktRepositoryImpl @Inject constructor(
         val today = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date())
         val since = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Calendar.getInstance().apply { add(java.util.Calendar.MONTH, -6) }.time)
 
+        load("/movies/watched/weekly?extended=full", "movie", MediaType.MOVIE, title = "Top 10 películas · Trakt")?.let(rows::add)
+        load("/shows/watched/weekly?extended=full", "show", MediaType.TV, title = "Top 10 series · Trakt")?.let(rows::add)
+
         // Novedades: películas con fecha regional ES y series disponibles en servicios españoles.
         runCatching {
             val movies = tmdb.discoverMovieQuery(
@@ -261,9 +264,6 @@ class TraktRepositoryImpl @Inject constructor(
                 style = if (title.startsWith("Top 10")) RowStyle.TOP10 else RowStyle.POSTER,
             ) }
         }
-
-        load("/movies/watched/weekly?extended=full", "movie", MediaType.MOVIE, title = "Top 10 películas · Trakt")?.let(rows::add)
-        load("/shows/watched/weekly?extended=full", "show", MediaType.TV, title = "Top 10 series · Trakt")?.let(rows::add)
 
         val profileId = profiles.active.value.id
         val token = validToken(profileId)
