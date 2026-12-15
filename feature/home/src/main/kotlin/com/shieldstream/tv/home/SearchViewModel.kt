@@ -73,11 +73,20 @@ class SearchViewModel @Inject constructor(
         searchJob = viewModelScope.launch {
             delay(450)
             _uiState.value = SearchUiState.Loading
-            runCatching { catalogRepository.search(q) }
-                .onSuccess { items ->
+            try {
+                val items = catalogRepository.search(q)
+                // No publicar resultados si el usuario ya ha cambiado la consulta.
+                if (_query.value.trim() == q) {
                     _uiState.value = if (items.isEmpty()) SearchUiState.Empty(q) else SearchUiState.Results(q, items)
                 }
-                .onFailure { e -> _uiState.value = SearchUiState.Error(e.message ?: tr("Error en la búsqueda", "Search error")) }
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                // La cancelación es normal al escribir otra letra; nunca debe convertirse en un error visible.
+                throw cancelled
+            } catch (e: Exception) {
+                if (_query.value.trim() == q) {
+                    _uiState.value = SearchUiState.Error(e.message ?: tr("Error en la búsqueda", "Search error"))
+                }
+            }
         }
     }
 }
