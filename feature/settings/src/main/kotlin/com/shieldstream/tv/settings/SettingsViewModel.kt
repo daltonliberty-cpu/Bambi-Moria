@@ -157,11 +157,11 @@ class SettingsViewModel @Inject constructor(
                         DiagnosticItem(service.title, result)
                     }
                 }
-                val moriaJob = kotlinx.coroutines.async {
+                val moriaJob = async {
                     val status = runCatching { withTimeout(10_000) { moriaDatabase.status() } }.getOrNull()
                     DiagnosticItem("Moria", if (status?.installed == true) ServiceStatus.Ok("${status.movieCount} películas · ${status.seriesCount} series") else ServiceStatus.Bad(status?.message ?: "No se pudo comprobar la base"))
                 }
-                val pelisJob = kotlinx.coroutines.async {
+                val pelisJob = async {
                     val result = runCatching { withTimeout(25_000) { pelisCatalog.loadCatalogs() } }
                     val snapshot = result.getOrNull()
                     DiagnosticItem("PeLis", if (snapshot != null) ServiceStatus.Ok("${snapshot.available.size} títulos recibidos") else ServiceStatus.Bad(result.exceptionOrNull()?.message ?: "No responde"))
