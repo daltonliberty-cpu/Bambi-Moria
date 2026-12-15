@@ -334,7 +334,6 @@ private fun MoriaDatabaseCard(
 }
 
 @Composable
-@Composable
 private fun DiagnosticsCard(report: DiagnosticReport, onRun: () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         FocusCard(onClick = onRun) {
@@ -360,6 +359,7 @@ private fun DiagnosticsCard(report: DiagnosticReport, onRun: () -> Unit) {
         }
     }
 }
+@Composable
 private fun SectionTitle(text: String) {
     Text(
         text = text.uppercase(),
