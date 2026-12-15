@@ -16,6 +16,8 @@ import com.shieldstream.tv.domain.MoriaDatabaseStatus
 import com.shieldstream.tv.domain.WatchPlatformRepository
 import com.shieldstream.tv.domain.PelisCatalogRepository
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import com.shieldstream.tv.model.WatchPlatform
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -146,8 +148,8 @@ class SettingsViewModel @Inject constructor(
         if (_diagnostics.value.running) return
         viewModelScope.launch {
             _diagnostics.value = DiagnosticReport(running = true)
-            val results = kotlinx.coroutines.coroutineScope {
-                val keysJob = kotlinx.coroutines.async {
+            val results = coroutineScope {
+                val keysJob = async {
                     apiKeys.keys.value.filterKeys { it != ApiService.TELEGRAM }.map { (service, key) ->
                         val result = if (key.isNullOrBlank()) ServiceStatus.Missing else
                             runCatching { withTimeout(15_000) { apiKeys.check(service, key).toStatus() } }
