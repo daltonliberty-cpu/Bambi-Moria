@@ -1,5 +1,5 @@
-name: Build and publish D+ v96
-run-name: D+v96
+name: Build and publish D+ v97
+run-name: D+v97
 
 on:
   workflow_dispatch:
@@ -19,7 +19,7 @@ concurrency:
 
 jobs:
   release:
-    name: Test, build and publish D+ v96
+    name: Test, build and publish D+ v97
     runs-on: ubuntu-latest
     env:
       MORIA_AES_MATERIAL_B64: ${{ secrets.MORIA_AES_MATERIAL_B64 }}
@@ -106,34 +106,34 @@ jobs:
           APK="app/build/outputs/apk/release/app-release.apk"
           test -s "$APK"
           mkdir -p release-apk
-          cp "$APK" "release-apk/D+-Release-96.apk"
+          cp "$APK" "release-apk/D+-Release-97.apk"
           APK_SIGNER="$(find "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
           test -x "$APK_SIGNER"
-          "$APK_SIGNER" verify --verbose --print-certs "release-apk/D+-Release-96.apk"
+          "$APK_SIGNER" verify --verbose --print-certs "release-apk/D+-Release-97.apk"
 
       - name: Upload candidate APK (sin publicar Release)
         uses: actions/upload-artifact@v4
         with:
-          name: D+v96-candidate
-          path: release-apk/D+-Release-96.apk
+          name: D+v97-candidate
+          path: release-apk/D+-Release-97.apk
           if-no-files-found: error
 
-      - name: Check whether Release v96 already exists
+      - name: Check whether Release v97 already exists
         id: release_check
         env:
           GH_TOKEN: ${{ github.token }}
         shell: bash
         run: |
-          if gh release view v96 >/dev/null 2>&1; then
+          if gh release view v97 >/dev/null 2>&1; then
             echo "exists=true" >> "$GITHUB_OUTPUT"
-            echo "Release v96 ya existe; no se volverá a publicar."
+            echo "Release v97 ya existe; no se volverá a publicar."
           else
             echo "exists=false" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Publish GitHub Release v96
+      - name: Publish GitHub Release v97
         if: steps.release_check.outputs.exists == 'false' && github.event_name != 'pull_request'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create v96 "release-apk/D+-Release-96.apk" --title "D+v96" --notes "D+ v96. Compilación firmada y pruebas unitarias superadas."
+          gh release create v97 "release-apk/D+-Release-97.apk" --title "D+v97" --notes "D+ v97. Compilación firmada y pruebas unitarias superadas."
