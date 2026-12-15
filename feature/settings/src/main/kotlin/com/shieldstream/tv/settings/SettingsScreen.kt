@@ -96,6 +96,7 @@ fun SettingsScreen(
     val ready = state as? SettingsUiState.Ready
     val context = LocalContext.current
     val moriaStatus by viewModel.moriaStatus.collectAsStateWithLifecycle()
+    val diagnostics by viewModel.diagnostics.collectAsStateWithLifecycle()
     val moriaPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         uri?.let { viewModel.importMoriaDatabase(it.toString()) }
     }
@@ -124,6 +125,8 @@ fun SettingsScreen(
                     showIptv = showIptv,
                     onShowIptv = viewModel::setShowIptv,
                     moriaStatus = moriaStatus,
+                    diagnostics = diagnostics,
+                    onRunDiagnostics = viewModel::runDiagnostics,
                     onImportMoria = { moriaPicker.launch(arrayOf("*/*")) },
                 )
                 s.editor?.let { editor ->
@@ -153,6 +156,8 @@ private fun SettingsList(
     showIptv: Boolean,
     onShowIptv: (Boolean) -> Unit,
     moriaStatus: com.shieldstream.tv.domain.MoriaDatabaseStatus,
+    diagnostics: DiagnosticReport,
+    onRunDiagnostics: () -> Unit,
     onImportMoria: () -> Unit,
 ) {
     val requesters = remember { ApiService.entries.associateWith { FocusRequester() } }
@@ -236,6 +241,7 @@ private fun SettingsList(
             }
             item { SectionTitle("Catálogo Moria") }
             item { MoriaDatabaseCard(status = moriaStatus, onImport = onImportMoria) }
+            item { DiagnosticsCard(report = diagnostics, onRun = onRunDiagnostics) }
             item { SectionTitle(tr("IPTV experimental", "Experimental IPTV")) }
             item { IptvVisibilityCard(enabled = showIptv, onChange = onShowIptv) }
             item { SectionTitle(tr("Buscadores de fuentes", "Source finders")) }
@@ -328,6 +334,32 @@ private fun MoriaDatabaseCard(
 }
 
 @Composable
+@Composable
+private fun DiagnosticsCard(report: DiagnosticReport, onRun: () -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        FocusCard(onClick = onRun) {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("Diagnóstico de servicios", style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold), color = Color.White)
+                Text(if (report.running) "Comprobando claves, Moria y PeLis…" else "Pulsa para comprobar qué servicios están configurados y responden.", color = Muted, style = MaterialTheme.typography.bodyMedium)
+            }
+        }
+        report.items.forEach { item ->
+            Row(Modifier.fillMaxWidth().background(CardColor, CardShape).padding(horizontal = 18.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(item.name, color = Color.White, fontWeight = FontWeight.SemiBold)
+                    val detail = when (val status = item.state) {
+                        ServiceStatus.Missing -> "Sin configurar"
+                        ServiceStatus.Checking -> "Comprobando…"
+                        is ServiceStatus.Ok -> status.detail ?: "Responde correctamente"
+                        is ServiceStatus.Bad -> status.message
+                    }
+                    Text(detail, color = Muted, style = MaterialTheme.typography.bodySmall)
+                }
+                StatusPill(item.state)
+            }
+        }
+    }
+}
 private fun SectionTitle(text: String) {
     Text(
         text = text.uppercase(),
