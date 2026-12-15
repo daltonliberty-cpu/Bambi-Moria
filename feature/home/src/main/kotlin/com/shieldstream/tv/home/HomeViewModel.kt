@@ -212,21 +212,30 @@ class HomeViewModel @Inject constructor(
             val featured = async { runCatching { catalogRepository.getFeatured(filter) }.getOrDefault(emptyList()) }
             if (filter == HomeFilter.ALL) {
                 // Inicio: conserva la portada grande, pero sus filas son exclusivamente los apartados PeLis.
-                val traktTopRows = withTimeoutOrNull(25_000) {
-                    runCatching { traktRepository.getTraktRows().filter { it.style == RowStyle.TOP10 }.take(2) }.getOrDefault(emptyList())
-                }.orEmpty()
-                val pelisRows = withTimeoutOrNull(20_000) {
-                    runCatching { pelisCatalogRepository.loadCatalogs() }.getOrNull()?.let { catalogs ->
-                        listOf(
-                            CatalogRow("pelis_added_movies", "Películas añadidas · PeLis", catalogs.addedMovies),
-                            CatalogRow("pelis_added_series", "Series añadidas · PeLis", catalogs.addedSeries),
-                            CatalogRow("pelis_new_movies", "Películas nuevas · PeLis", catalogs.newMovies),
-                            CatalogRow("pelis_new_series", "Series nuevas · PeLis", catalogs.newSeries),
-                            CatalogRow("pelis_all_movies", "Todas las películas · PeLis", catalogs.available.filter { it.type == MediaType.MOVIE }),
-                            CatalogRow("pelis_all_series", "Todas las series · PeLis", catalogs.available.filter { it.type == MediaType.TV }),
-                        ).filter { it.items.isNotEmpty() }
+                // Trakt y PeLis son independientes: pedir ambos a la vez reduce el tiempo de espera de Inicio.
+                val (traktTopRows, pelisRows) = coroutineScope {
+                    val trakt = async {
+                        withTimeoutOrNull(25_000) {
+                            runCatching { traktRepository.getTraktRows().filter { it.style == RowStyle.TOP10 }.take(2) }
+                                .getOrDefault(emptyList())
+                        }.orEmpty()
                     }
-                }.orEmpty()
+                    val pelis = async {
+                        withTimeoutOrNull(20_000) {
+                            runCatching { pelisCatalogRepository.loadCatalogs() }.getOrNull()?.let { catalogs ->
+                                listOf(
+                                    CatalogRow("pelis_added_movies", "Películas añadidas · PeLis", catalogs.addedMovies),
+                                    CatalogRow("pelis_added_series", "Series añadidas · PeLis", catalogs.addedSeries),
+                                    CatalogRow("pelis_new_movies", "Películas nuevas · PeLis", catalogs.newMovies),
+                                    CatalogRow("pelis_new_series", "Series nuevas · PeLis", catalogs.newSeries),
+                                    CatalogRow("pelis_all_movies", "Todas las películas · PeLis", catalogs.available.filter { it.type == MediaType.MOVIE }),
+                                    CatalogRow("pelis_all_series", "Todas las series · PeLis", catalogs.available.filter { it.type == MediaType.TV }),
+                                ).filter { it.items.isNotEmpty() }
+                            }
+                        }.orEmpty()
+                    }
+                    trakt.await() to pelis.await()
+                }
                 _uiState.value = if (pelisRows.isEmpty()) {
                     HomeUiState.Error(tr("No se pudieron cargar los apartados de PeLis.", "Couldn't load PeLis sections."))
                 } else {
