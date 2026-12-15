@@ -14,6 +14,8 @@ import com.shieldstream.tv.domain.SettingsRepository
 import com.shieldstream.tv.domain.MoriaDatabaseManager
 import com.shieldstream.tv.domain.MoriaDatabaseStatus
 import com.shieldstream.tv.domain.WatchPlatformRepository
+import com.shieldstream.tv.domain.PelisCatalogRepository
+import kotlinx.coroutines.withTimeout
 import com.shieldstream.tv.model.WatchPlatform
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -42,6 +44,9 @@ data class ServiceUi(
 )
 
 /** Ventana para escribir una clave nueva. */
+data class DiagnosticItem(val name: String, val state: ServiceStatus)
+data class DiagnosticReport(val running: Boolean = false, val items: List<DiagnosticItem> = emptyList())
+
 data class KeyEditor(
     val service: ApiService,
     val hasKey: Boolean,
@@ -70,11 +75,14 @@ class SettingsViewModel @Inject constructor(
     private val settings: SettingsRepository,
     private val moriaDatabase: MoriaDatabaseManager,
     private val watchPlatformRepository: WatchPlatformRepository,
+    private val pelisCatalog: PelisCatalogRepository,
 ) : ViewModel() {
 
     private val statuses = MutableStateFlow<Map<ApiService, ServiceStatus>>(emptyMap())
     private val editor = MutableStateFlow<KeyEditor?>(null)
     private val moriaState = MutableStateFlow(MoriaDatabaseStatus(busy = true))
+    private val _diagnostics = MutableStateFlow(DiagnosticReport())
+    val diagnostics: StateFlow<DiagnosticReport> = _diagnostics
     val moriaStatus: StateFlow<MoriaDatabaseStatus> = moriaState
     private val _watchPlatforms = MutableStateFlow<List<WatchPlatform>>(emptyList())
     val watchPlatforms: StateFlow<List<WatchPlatform>> = _watchPlatforms
@@ -133,6 +141,34 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
+    /** Diagnóstico bajo demanda: claves, Moria local y respuesta real de PeLis. */
+    fun runDiagnostics() {
+        if (_diagnostics.value.running) return
+        viewModelScope.launch {
+            _diagnostics.value = DiagnosticReport(running = true)
+            val results = kotlinx.coroutines.coroutineScope {
+                val keysJob = kotlinx.coroutines.async {
+                    apiKeys.keys.value.filterKeys { it != ApiService.TELEGRAM }.map { (service, key) ->
+                        val result = if (key.isNullOrBlank()) ServiceStatus.Missing else
+                            runCatching { withTimeout(15_000) { apiKeys.check(service, key).toStatus() } }
+                                .getOrElse { ServiceStatus.Bad(it.message ?: "Tiempo agotado o error de conexión") }
+                        DiagnosticItem(service.title, result)
+                    }
+                }
+                val moriaJob = kotlinx.coroutines.async {
+                    val status = runCatching { withTimeout(10_000) { moriaDatabase.status() } }.getOrNull()
+                    DiagnosticItem("Moria", if (status?.installed == true) ServiceStatus.Ok("${status.movieCount} películas · ${status.seriesCount} series") else ServiceStatus.Bad(status?.message ?: "No se pudo comprobar la base"))
+                }
+                val pelisJob = kotlinx.coroutines.async {
+                    val result = runCatching { withTimeout(25_000) { pelisCatalog.loadCatalogs() } }
+                    val snapshot = result.getOrNull()
+                    DiagnosticItem("PeLis", if (snapshot != null) ServiceStatus.Ok("${snapshot.available.size} títulos recibidos") else ServiceStatus.Bad(result.exceptionOrNull()?.message ?: "No responde"))
+                }
+                keysJob.await() + listOf(moriaJob.await(), pelisJob.await())
+            }
+            _diagnostics.value = DiagnosticReport(items = results)
+        }
+    }
     /** Importa una base SQLite elegida por el usuario; la validación ocurre antes de sustituir la anterior. */
     fun importMoriaDatabase(uri: String) {
         if (moriaState.value.busy) return
