@@ -109,7 +109,9 @@ fun AppNavHost(holder: SelectedContentHolder, iptvChannelHolder: SelectedIptvCha
             PlayerScreen(onBack = { navController.popBackStack() })
         }
         composable("iptv_player") {
-            val channel = iptvChannelHolder.current()
+            // Captura el canal al entrar. Al volver atrás se limpia el holder; no debe
+            // provocar una segunda navegación durante la animación de salida.
+            val channel = remember { iptvChannelHolder.current() }
             LaunchedEffect(channel) {
                 if (channel == null) navController.popBackStack()
             }
