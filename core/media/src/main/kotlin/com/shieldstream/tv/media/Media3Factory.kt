@@ -49,7 +49,6 @@ class Media3Factory @Inject constructor(
         buildPlayer(maxBufferSeconds, logEvents, null)
 
     fun createIptvPlayer(
-        maxBufferSeconds: Int,
         requestHeaders: Map<String, String> = emptyMap(),
     ): ExoPlayer {
         val suppliedUserAgent = requestHeaders.entries.firstOrNull {
@@ -64,7 +63,34 @@ class Media3Factory @Inject constructor(
             .setDefaultRequestProperties(
                 mapOf("Accept" to "application/vnd.apple.mpegurl, application/dash+xml, video/*, */*") + otherHeaders,
             )
-        return buildPlayer(maxBufferSeconds, logEvents = false, dataSourceFactory = httpFactory)
+        // IPTV no comparte el búfer cinematográfico (50–100 s / 112 MB).
+        // Un búfer corto reduce memoria y acelera el cambio entre canales.
+        val trackSelector = DefaultTrackSelector(context).apply {
+            setParameters(
+                buildUponParameters().setPreferredAudioLanguages(
+                    *if (Lang.isEnglish) arrayOf("en", "eng", "es", "spa") else arrayOf("es", "spa", "en", "eng"),
+                ),
+            )
+        }
+        val iptvLoadControl = DefaultLoadControl.Builder()
+            .setBufferDurationsMs(
+                /* minBufferMs */ 5_000,
+                /* maxBufferMs */ 15_000,
+                /* bufferForPlaybackMs */ 1_500,
+                /* bufferForPlaybackAfterRebufferMs */ 3_000,
+            )
+            .setBackBuffer(/* durationMs */ 0, /* retainAfterEnd */ false)
+            .setTargetBufferBytes(32 * 1024 * 1024)
+            .setPrioritizeTimeOverSizeThresholds(true)
+            .build()
+
+        return ExoPlayer.Builder(context, DefaultRenderersFactory(context).setEnableDecoderFallback(true))
+            .setTrackSelector(trackSelector)
+            .setLoadControl(iptvLoadControl)
+            .setMediaSourceFactory(
+                DefaultMediaSourceFactory(context, LenientExtractorsFactory()).setDataSourceFactory(httpFactory),
+            )
+            .build()
     }
 
     private fun buildPlayer(
