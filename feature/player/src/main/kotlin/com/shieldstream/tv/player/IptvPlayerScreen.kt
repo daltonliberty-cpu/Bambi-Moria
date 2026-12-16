@@ -10,7 +10,10 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -28,17 +31,16 @@ import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
-import com.shieldstream.tv.domain.SettingsRepository
 import com.shieldstream.tv.media.Media3Factory
 import com.shieldstream.tv.model.IptvChannel
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import javax.inject.Inject
+import android.util.Log
 
 @OptIn(UnstableApi::class)
 @Composable
@@ -50,9 +52,11 @@ fun IptvPlayerScreen(
     val player by viewModel.player.collectAsStateWithLifecycle()
     val error by viewModel.error.collectAsStateWithLifecycle()
     val isBuffering by viewModel.isBuffering.collectAsStateWithLifecycle()
+    var backHandled by remember { mutableStateOf(false) }
     LaunchedEffect(channel.id, channel.streamUrl) { viewModel.play(channel) }
-    BackHandler {
-        // La vista se desmonta primero; onRelease desvincula y libera el reproductor.
+    BackHandler(enabled = !backHandled) {
+        // Evita dos popBackStack por pulsaciones rápidas del mando.
+        backHandled = true
         onBack()
     }
 
@@ -95,7 +99,6 @@ fun IptvPlayerScreen(
 @HiltViewModel
 class IptvPlayerViewModel @Inject constructor(
     private val media3: Media3Factory,
-    private val settings: SettingsRepository,
 ) : ViewModel() {
     private val _player = MutableStateFlow<ExoPlayer?>(null)
     val player: StateFlow<ExoPlayer?> = _player.asStateFlow()
@@ -113,12 +116,12 @@ class IptvPlayerViewModel @Inject constructor(
         releaseCurrentPlayer()
         _error.value = null
         _isBuffering.value = true
+        Log.i("DPlusIPTV", "Abriendo canal en reproductor interno")
 
         playJob = viewModelScope.launch {
-            val maxBuffer = settings.maxBufferSeconds.first()
             if (activeChannel != channel.id) return@launch
 
-            val created = media3.createIptvPlayer(maxBuffer, channel.requestHeaders)
+            val created = media3.createIptvPlayer(channel.requestHeaders)
             if (activeChannel != channel.id) {
                 created.release()
                 return@launch
@@ -129,12 +132,14 @@ class IptvPlayerViewModel @Inject constructor(
                 override fun onPlaybackStateChanged(playbackState: Int) {
                     if (_player.value === created && activeChannel == channel.id) {
                         _isBuffering.value = playbackState == Player.STATE_BUFFERING
+                        Log.d("DPlusIPTV", "Estado de reproducción: $playbackState")
                     }
                 }
 
                 override fun onPlayerError(error: PlaybackException) {
                     if (_player.value === created && activeChannel == channel.id) {
                         _isBuffering.value = false
+                        Log.e("DPlusIPTV", "Error de reproducción: ${error.errorCodeName}", error)
                         _error.value = "No se pudo reproducir el canal (${error.errorCodeName}). Comprueba el enlace, la cuenta y el formato que ofrece el servidor."
                     }
                 }
@@ -156,6 +161,8 @@ class IptvPlayerViewModel @Inject constructor(
     }
 
     fun stop() {
+        if (activeChannel == null && _player.value == null && playJob == null) return
+        Log.i("DPlusIPTV", "Cerrando y liberando reproductor")
         activeChannel = null
         playJob?.cancel()
         playJob = null
