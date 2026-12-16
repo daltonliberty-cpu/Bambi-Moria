@@ -280,13 +280,23 @@ internal fun IptvScreen(
                         }
                         Column(Modifier.weight(1f).fillMaxHeight()) {
                             OutlinedTextField(value = searchQuery, onValueChange = { searchQuery = it }, label = { Text("Buscar canal") }, singleLine = true, modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp))
-                            Text(
-                                if (showFavorites) "Mis favoritos" else selectedCategoryId?.let { id -> visibleCategories.firstOrNull { it.id == id }?.name } ?: "Todos los canales",
-                                color = Color.White,
-                                fontSize = 19.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                modifier = Modifier.padding(start = 6.dp, bottom = 10.dp),
-                            )
+                            Row(
+                                Modifier.fillMaxWidth().padding(start = 6.dp, end = 6.dp, bottom = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                            ) {
+                                Text(
+                                    if (showFavorites) "Mis favoritos" else selectedCategoryId?.let { id -> visibleCategories.firstOrNull { it.id == id }?.name } ?: "Todos los canales",
+                                    color = Color.White,
+                                    fontSize = 19.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                Spacer(Modifier.width(12.dp))
+                                Text("${channels.size} canales", color = IptvDim, fontSize = 12.sp)
+                            }
                             if (channels.isEmpty()) {
                                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                                     Text("No hay canales en este grupo.", color = IptvDim, fontSize = 17.sp)
