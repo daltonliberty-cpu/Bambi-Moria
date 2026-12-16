@@ -104,7 +104,9 @@ fun MainScreen(
                         if (tab == TopTab.SEARCH) {
                             SearchScreen(onItemClick = onOpenItem)
                         } else if (tab == TopTab.IPTV) {
-                            IptvScreen(onOpenChannel = onOpenIptvChannel)
+                            saveable.SaveableStateProvider("tab_${tab.name}") {
+                                IptvScreen(onOpenChannel = onOpenIptvChannel)
+                            }
                         } else {
                             saveable.SaveableStateProvider("tab_${tab.name}") { MyListScreen(onItemClick = onOpenItem) }
                         }
