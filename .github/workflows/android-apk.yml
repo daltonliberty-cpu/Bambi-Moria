@@ -115,6 +115,6 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: D+-candidate-sin-publicar
-          path: release-apk/D+-Release-97.apk
+          path: release-apk/D+-candidate.apk
           if-no-files-found: error
 
