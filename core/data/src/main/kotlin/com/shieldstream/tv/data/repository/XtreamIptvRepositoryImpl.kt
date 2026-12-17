@@ -7,6 +7,8 @@ import java.io.File
 import com.shieldstream.tv.data.security.TokenStore
 import com.shieldstream.tv.domain.IptvRepository
 import com.shieldstream.tv.model.IptvCategory
+import com.shieldstream.tv.model.IptvEpisode
+import com.shieldstream.tv.model.IptvSeason
 import com.shieldstream.tv.model.IptvChannel
 import com.shieldstream.tv.model.IptvPlaylistSource
 import com.shieldstream.tv.network.api.XtreamApi
