@@ -39,6 +39,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
 import javax.inject.Inject
 import android.util.Log
 
@@ -53,7 +54,13 @@ fun IptvPlayerScreen(
     val error by viewModel.error.collectAsStateWithLifecycle()
     val isBuffering by viewModel.isBuffering.collectAsStateWithLifecycle()
     var backHandled by remember { mutableStateOf(false) }
-    LaunchedEffect(channel.id, channel.streamUrl) { viewModel.play(channel) }
+    var showChannelTitle by remember(channel.id, channel.streamUrl) { mutableStateOf(true) }
+    LaunchedEffect(channel.id, channel.streamUrl) {
+        showChannelTitle = true
+        viewModel.play(channel)
+        delay(10_000)
+        showChannelTitle = false
+    }
     BackHandler(enabled = !backHandled) {
         // Evita dos popBackStack por pulsaciones rápidas del mando.
         backHandled = true
@@ -80,13 +87,15 @@ fun IptvPlayerScreen(
                 viewModel.stop()
             },
         )
-        Text(
-            text = channel.name,
-            color = Color.White,
-            fontSize = 21.sp,
-            fontWeight = FontWeight.Bold,
-            modifier = Modifier.align(Alignment.TopStart).padding(start = 28.dp, top = 22.dp),
-        )
+        if (showChannelTitle) {
+            Text(
+                text = channel.name,
+                color = Color.White,
+                fontSize = 21.sp,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.align(Alignment.TopStart).padding(start = 28.dp, top = 22.dp),
+            )
+        }
         if ((player == null || isBuffering) && error == null) {
             CircularProgressIndicator(color = Color.White, modifier = Modifier.align(Alignment.Center))
         }
