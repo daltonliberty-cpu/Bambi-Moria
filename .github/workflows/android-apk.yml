@@ -41,7 +41,6 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
-          cache: gradle
 
       - name: Validate and install signing keystore
         shell: bash
@@ -89,7 +88,7 @@ jobs:
           TRAKT_CLIENT_ID: Pzz339fNJlrRAQ_q2txXAq4TpgQYA5fGqfoBDiPHQuk
         run: |
           set -euo pipefail
-          printf 'traktClientId=%s\n' "$TRAKT_CLIENT_ID" >> local.properties
+          printf 'traktClientId=%s\\n' "$TRAKT_CLIENT_ID" >> local.properties
 
       - name: Make Gradle wrapper executable
         run: chmod +x ./gradlew
@@ -118,4 +117,3 @@ jobs:
           name: D+-candidate-sin-publicar
           path: release-apk/D+-candidate.apk
           if-no-files-found: error
-
