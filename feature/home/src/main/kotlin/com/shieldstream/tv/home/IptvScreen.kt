@@ -574,10 +574,11 @@ private fun IptvVodSeriesPanel(
     onPlayEpisode: (IptvEpisode) -> Unit,
 ) {
     val categories = if (tab == "VOD") state.vodCategories else state.seriesCategories
-    val items = if (tab == "VOD") state.vodItems else state.seriesItems
     var selectedCategory by remember(tab) { mutableStateOf<String?>(null) }
     var selectedSeason by remember { mutableStateOf<Int?>(null) }
-    val selectedItems = items.filter { selectedCategory == null || it.categoryId == selectedCategory }
+    val selectedVodItems = state.vodItems.filter { selectedCategory == null || it.categoryId == selectedCategory }
+    val selectedSeriesItems = state.seriesItems.filter { selectedCategory == null || it.categoryId == selectedCategory }
+    val isLoadingItems = if (tab == "VOD") state.vodItems.isEmpty() else state.seriesItems.isEmpty()
     Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Column(Modifier.fillMaxWidth(0.25f).fillMaxHeight().background(IptvPanel, RoundedCornerShape(14.dp)).padding(8.dp)) {
             Text("GRUPOS", color = IptvDim, fontSize = 9.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 8.dp, top = 7.dp, bottom = 8.dp))
@@ -589,21 +590,21 @@ private fun IptvVodSeriesPanel(
             }
         }
         Column(Modifier.weight(1f).fillMaxHeight().background(IptvPanel, RoundedCornerShape(14.dp)).padding(10.dp)) {
-            if (state.loading && items.isEmpty()) {
+            if (state.loading && isLoadingItems) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = IptvAccent) }
-            } else if (state.error != null && items.isEmpty()) {
+            } else if (state.error != null && isLoadingItems) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text(state.error, color = IptvDim) }
             } else if (tab == "VOD") {
-                Text("${selectedItems.size} películas", color = IptvDim, fontSize = 11.sp, modifier = Modifier.padding(bottom = 8.dp))
+                Text("${selectedVodItems.size} películas", color = IptvDim, fontSize = 11.sp, modifier = Modifier.padding(bottom = 8.dp))
                 LazyVerticalGrid(columns = GridCells.Adaptive(minSize = 112.dp), verticalArrangement = Arrangement.spacedBy(12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    gridItems(selectedItems, key = { it.id }) { item -> IptvPosterCard(item.name, item.posterUrl, item.year, { onPlayVod(item) }) }
+                    gridItems(selectedVodItems, key = { it.id }) { item -> IptvPosterCard(item.name, item.posterUrl, item.year, { onPlayVod(item) }) }
                 }
             } else {
                 val details = state.selectedSeriesDetails
                 if (details == null) {
-                    Text("${selectedItems.size} series", color = IptvDim, fontSize = 11.sp, modifier = Modifier.padding(bottom = 8.dp))
+                    Text("${selectedSeriesItems.size} series", color = IptvDim, fontSize = 11.sp, modifier = Modifier.padding(bottom = 8.dp))
                     LazyVerticalGrid(columns = GridCells.Adaptive(minSize = 112.dp), verticalArrangement = Arrangement.spacedBy(12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        gridItems(selectedItems, key = { it.id }) { item -> IptvPosterCard(item.name, item.posterUrl, item.year, { selectedSeason = null; onSelectSeries(item.id) }) }
+                        gridItems(selectedSeriesItems, key = { it.id }) { item -> IptvPosterCard(item.name, item.posterUrl, item.year, { selectedSeason = null; onSelectSeries(item.id) }) }
                     }
                 } else {
                     IptvAction("‹ VOLVER A SERIES", onClick = onBackToSeries)
