@@ -124,6 +124,10 @@ fun SettingsScreen(
                     onToggleProvider = viewModel::toggleProvider,
                     showIptv = showIptv,
                     onShowIptv = viewModel::setShowIptv,
+                    onOpenIptvManagement = {
+                        context.getSharedPreferences("iptv_ui", Context.MODE_PRIVATE).edit().putBoolean("open_manager", true).apply()
+                        onBack()
+                    },
                     moriaStatus = moriaStatus,
                     diagnostics = diagnostics,
                     onRunDiagnostics = viewModel::runDiagnostics,
@@ -155,6 +159,7 @@ private fun SettingsList(
     onToggleProvider: (SourceProvider) -> Unit,
     showIptv: Boolean,
     onShowIptv: (Boolean) -> Unit,
+    onOpenIptvManagement: () -> Unit,
     moriaStatus: com.shieldstream.tv.domain.MoriaDatabaseStatus,
     diagnostics: DiagnosticReport,
     onRunDiagnostics: () -> Unit,
@@ -244,6 +249,17 @@ private fun SettingsList(
             item { DiagnosticsCard(report = diagnostics, onRun = onRunDiagnostics) }
             item { SectionTitle(tr("IPTV experimental", "Experimental IPTV")) }
             item { IptvVisibilityCard(enabled = showIptv, onChange = onShowIptv) }
+            item {
+                FocusCard(onClick = onOpenIptvManagement) { _ ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Gestión de listas IPTV", style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold), color = Color.White)
+                            Text("Listas, actualización y reproductor.", style = MaterialTheme.typography.bodyMedium, color = Muted)
+                        }
+                        Text("ABRIR  ›", color = Amber, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
             item { SectionTitle(tr("Buscadores de fuentes", "Source finders")) }
             // Una tarjeta por sección (Torrentio, The Pirate Bay = todos los buscadores propios, AIOStreams).
             items(SourceProvider.entries.distinctBy { it.section }) { p ->
