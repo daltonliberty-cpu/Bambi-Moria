@@ -99,6 +99,14 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch { settings.setShowIptv(enabled) }
     }
 
+    /** SmartTube se activa por separado de IPTV y permanece oculto por defecto. */
+    val showSmartTube: StateFlow<Boolean> = settings.showSmartTube
+        .stateIn(viewModelScope, SharingStarted.Eagerly, false)
+
+    fun setShowSmartTube(enabled: Boolean) {
+        viewModelScope.launch { settings.setShowSmartTube(enabled) }
+    }
+
     private val playback = combine(
         settings.maxBufferSeconds,
         settings.seekThumbnails,
