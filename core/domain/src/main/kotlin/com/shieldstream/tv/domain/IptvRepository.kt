@@ -6,6 +6,7 @@ import com.shieldstream.tv.model.IptvPlaylistSource
 import com.shieldstream.tv.model.IptvVodItem
 import com.shieldstream.tv.model.IptvSeriesItem
 import com.shieldstream.tv.model.IptvSeriesDetails
+import com.shieldstream.tv.model.IptvEpisode
 
 /** Acceso IPTV Xtream Codes y listas compartidas. Solo carga TV en directo; no modifica las fuentes de películas o series. */
 interface IptvRepository {
