@@ -80,7 +80,6 @@ class TraktRepositoryImpl @Inject constructor(
 
     /** Clave de progreso → id de Trakt en sync/playback (para borrarlo al "Quitar de Seguir viendo"). */
     private val playbackIds = ConcurrentHashMap<String, Long>()
-    @Volatile private var lastSyncAttempt = 0L
 
     override val isConfigured: Boolean get() = credentials.isConfigured
     override val isActiveProfileConnected: Boolean get() = session(profiles.active.value.id) != null
@@ -302,9 +301,11 @@ class TraktRepositoryImpl @Inject constructor(
 
     override fun syncActive(force: Boolean) {
         val now = System.currentTimeMillis()
-        if (!force && now - lastSyncAttempt < MIN_SYNC_INTERVAL_MS) return
-        lastSyncAttempt = now
         val profileId = profiles.active.value.id
+        val lastSyncAttempt = syncPrefs.getLong("last_sync_attempt_$profileId", 0L)
+        if (!force && now - lastSyncAttempt < MIN_SYNC_INTERVAL_MS) return
+        // Persistir el límite para que reiniciar D+ tampoco provoque otra consulta automática.
+        syncPrefs.edit().putLong("last_sync_attempt_$profileId", now).apply()
         scope.launch {
             syncMutex.withLock {
                 runCatching { pull(profileId, force) }
@@ -671,7 +672,7 @@ class TraktRepositoryImpl @Inject constructor(
 
     private companion object {
         const val TAG = "Trakt"
-        const val MIN_SYNC_INTERVAL_MS = 2 * 60_000L
+        const val MIN_SYNC_INTERVAL_MS = 24 * 60 * 60_000L
         const val REFRESH_MARGIN_MS = 24 * 3_600_000L
         const val DEFAULT_EXPIRES_S = 24 * 3_600L
         const val CLOCK_SLACK_MS = 2_000L
