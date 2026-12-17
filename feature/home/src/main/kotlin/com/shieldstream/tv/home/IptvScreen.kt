@@ -245,9 +245,9 @@ internal fun IptvScreen(
         } else {
             Column(Modifier.fillMaxSize()) {
                 Row(Modifier.fillMaxWidth().padding(bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    IptvIconAction("▣", selected = activeTab == "LIVE", description = "Canales en directo", onClick = { activeTab = "LIVE" })
-                    IptvIconAction("▶", selected = activeTab == "VOD", description = "VOD", onClick = { activeTab = "VOD" })
-                    IptvIconAction("▤", selected = activeTab == "SERIES", description = "Series", onClick = { activeTab = "SERIES" })
+                    IptvIconAction("DIRECTO", selected = activeTab == "LIVE", description = "Canales en directo", onClick = { activeTab = "LIVE" })
+                    IptvIconAction("VOD", selected = activeTab == "VOD", description = "VOD", onClick = { activeTab = "VOD" })
+                    IptvIconAction("SERIES", selected = activeTab == "SERIES", description = "Series", onClick = { activeTab = "SERIES" })
                 }
                 if (activeTab != "LIVE") {
                     IptvVodSeriesPanel(
@@ -695,16 +695,16 @@ private fun IptvChannelButton(channel: IptvChannel, favorite: Boolean, selected:
 }
 
 @Composable
-private fun IptvIconAction(symbol: String, selected: Boolean, description: String, onClick: () -> Unit) {
+private fun IptvIconAction(label: String, selected: Boolean, description: String, onClick: () -> Unit) {
     var focused by remember { mutableStateOf(false) }
     Box(
-        Modifier.size(width = 42.dp, height = 32.dp)
+        Modifier.size(width = 78.dp, height = 32.dp)
             .background(if (focused || selected) Color(0xFFE7F1F7) else IptvPanel, RoundedCornerShape(8.dp))
             .onFocusChanged { focused = it.isFocused }
             .tvClickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        Text(symbol, color = if (focused || selected) Color.Black else Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+        Text(label, color = if (focused || selected) Color.Black else Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
     }
 }
 
