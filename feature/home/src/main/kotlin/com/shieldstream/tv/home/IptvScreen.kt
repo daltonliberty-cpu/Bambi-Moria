@@ -199,7 +199,7 @@ internal fun IptvScreen(
     LaunchedEffect(state.configured) { if (!state.configured) showSetup = true }
     LaunchedEffect(visibleCategories) { if (selectedCategoryId !in visibleCategories.map { it.id }) selectedCategoryId = null }
 
-    Box(Modifier.fillMaxSize().background(IptvBackground).padding(horizontal = 42.dp, vertical = 28.dp)) {
+    Box(Modifier.fillMaxSize().background(IptvBackground).padding(horizontal = 28.dp, vertical = 18.dp)) {
         if (!state.configured || showSetup) {
             IptvSetup(
                 loading = state.loading,
@@ -211,13 +211,13 @@ internal fun IptvScreen(
             )
         } else {
             Column(Modifier.fillMaxSize()) {
-                Row(Modifier.fillMaxWidth().padding(bottom = 16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                     Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Text("TELEVISIÓN", color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Bold)
-                        Text(if (showAmigoKikito) "LISTA M3U IMPORTADA" else "CANALES EN DIRECTO", color = IptvDim, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                        Text("TELEVISIÓN", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                        Text(if (showAmigoKikito) "LISTA M3U IMPORTADA" else "CANALES EN DIRECTO", color = IptvDim, fontSize = 9.sp, fontWeight = FontWeight.SemiBold)
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text("Reproductor: ${selectedPlayerLabel ?: "sin elegir"}", color = IptvDim, fontSize = 12.sp)
+                        Text("Reproductor: ${selectedPlayerLabel ?: "sin elegir"}", color = IptvDim, fontSize = 10.sp)
                         IptvAction("GESTIÓN", onClick = { showPlaylistManager = true })
                     }
                 }
@@ -238,10 +238,10 @@ internal fun IptvScreen(
                         IptvAction("Reintentar", onClick = viewModel::refresh)
                     }
                 } else {
-                    Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                        Column(Modifier.width(232.dp).fillMaxHeight().background(IptvPanel, RoundedCornerShape(18.dp)).border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(18.dp)).padding(12.dp)) {
-                            Text("GRUPOS", color = IptvDim, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 12.dp, top = 10.dp, bottom = 12.dp))
-                            LazyColumn(state = categoryListState, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Column(Modifier.width(190.dp).fillMaxHeight().background(IptvPanel, RoundedCornerShape(16.dp)).border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(16.dp)).padding(9.dp)) {
+                            Text("GRUPOS", color = IptvDim, fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 12.dp, top = 10.dp, bottom = 12.dp))
+                            LazyColumn(state = categoryListState, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 item(key = "favorite_channels") {
                                     IptvCategoryButton("★ Favoritos", showFavorites, { showFavorites = true; selectedCategoryId = null }, Modifier.focusRequester(focusRequester))
                                 }
@@ -260,7 +260,7 @@ internal fun IptvScreen(
                                     (searchQuery.isBlank() || channel.name.contains(searchQuery.trim(), ignoreCase = true))
                             }
                         }
-                        Column(Modifier.weight(1f).fillMaxHeight().background(IptvPanel, RoundedCornerShape(18.dp)).padding(16.dp)) {
+                        Column(Modifier.weight(1f).fillMaxHeight().background(IptvPanel, RoundedCornerShape(16.dp)).padding(12.dp)) {
                             OutlinedTextField(value = searchQuery, onValueChange = { searchQuery = it }, label = { Text("Buscar canal") }, singleLine = true, modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp))
                             Row(
                                 Modifier.fillMaxWidth().padding(start = 6.dp, end = 6.dp, bottom = 12.dp),
@@ -270,21 +270,21 @@ internal fun IptvScreen(
                                 Text(
                                     if (showFavorites) "Mis favoritos" else selectedCategoryId?.let { id -> visibleCategories.firstOrNull { it.id == id }?.name } ?: "Todos los canales",
                                     color = Color.White,
-                                    fontSize = 19.sp,
+                                    fontSize = 15.sp,
                                     fontWeight = FontWeight.SemiBold,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                     modifier = Modifier.weight(1f),
                                 )
                                 Spacer(Modifier.width(12.dp))
-                                Text("${channels.size} canales", color = IptvDim, fontSize = 12.sp)
+                                Text("${channels.size} canales", color = IptvDim, fontSize = 10.sp)
                             }
                             if (channels.isEmpty()) {
                                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                                     Text("No hay canales en este grupo.", color = IptvDim, fontSize = 17.sp)
                                 }
                             } else {
-                                LazyColumn(state = channelListState, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                LazyColumn(state = channelListState, verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                     items(channels, key = { it.id }) { channel ->
                                         IptvChannelButton(channel, favorite = channel.id in favoriteIds, selected = selectedChannelId == channel.id, onFavorite = { viewModel.toggleFavorite(channel.id) }, onClick = { selectedChannelId = channel.id; openChannel(channel) })
                                     }
@@ -292,14 +292,11 @@ internal fun IptvScreen(
                             }
                         }
                         val highlightedChannel = channels.firstOrNull { it.id == selectedChannelId } ?: channels.firstOrNull()
-                        Column(Modifier.width(258.dp).fillMaxHeight().background(IptvPanel, RoundedCornerShape(18.dp)).border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(18.dp)).padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                            Text("CANAL SELECCIONADO", color = IptvDim, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        Column(Modifier.width(205.dp).fillMaxHeight().background(IptvPanel, RoundedCornerShape(16.dp)).border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(16.dp)).padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Text("CANAL SELECCIONADO", color = IptvDim, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                             if (highlightedChannel != null) {
-                                Box(Modifier.fillMaxWidth().height(132.dp).background(Color(0xFF0A111B), RoundedCornerShape(14.dp)).padding(18.dp), contentAlignment = Alignment.Center) {
-                                    AsyncImage(highlightedChannel.iconUrl, contentDescription = null, modifier = Modifier.fillMaxSize())
-                                }
-                                Text(highlightedChannel.name, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                                Text("Disponible en la lista actual", color = IptvDim, fontSize = 12.sp)
+                                Text(highlightedChannel.name, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                Text("Disponible en la lista actual", color = IptvDim, fontSize = 10.sp)
                                 IptvAction("VER CANAL  ›", onClick = { openChannel(highlightedChannel) })
                                 IptvAction(if (highlightedChannel.id in favoriteIds) "Quitar de favoritos" else "Añadir a favoritos", onClick = { viewModel.toggleFavorite(highlightedChannel.id) })
                             } else Text("Selecciona un canal de la lista para ver sus detalles.", color = IptvDim, fontSize = 14.sp)
@@ -553,13 +550,13 @@ private fun IptvCategoryButton(name: String, selected: Boolean, onClick: () -> U
              .border(if (focused || selected) 1.dp else 0.dp, if (focused) IptvAccent else Color.White.copy(alpha = 0.08f), RoundedCornerShape(11.dp))
             .onFocusChanged { focused = it.isFocused }
             .tvClickable(onClick = onClick)
-            .padding(horizontal = 13.dp, vertical = 12.dp),
+            .padding(horizontal = 10.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (selected) Box(Modifier.size(width = 3.dp, height = 18.dp).background(IptvAccent, RoundedCornerShape(3.dp)))
         if (selected) Spacer(Modifier.width(9.dp))
         Text(name, color = Color.White.copy(alpha = if (selected) 1f else 0.86f),
-            fontSize = 14.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+            fontSize = 12.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
             maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
@@ -574,15 +571,15 @@ private fun IptvChannelButton(channel: IptvChannel, favorite: Boolean, selected:
             .border(1.dp, if (focused || selected) IptvAccent else Color.White.copy(alpha = 0.07f), RoundedCornerShape(13.dp))
             .onFocusChanged { focused = it.isFocused }
             .tvClickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 12.dp),
+            .padding(horizontal = 11.dp, vertical = 8.dp),
     ) {
-        Box(Modifier.size(width = 76.dp, height = 46.dp).background(Color(0xFF0A111C), RoundedCornerShape(9.dp)).padding(5.dp), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(width = 52.dp, height = 34.dp).background(Color(0xFF0A111C), RoundedCornerShape(9.dp)).padding(5.dp), contentAlignment = Alignment.Center) {
             AsyncImage(channel.iconUrl, contentDescription = null, modifier = Modifier.fillMaxSize())
         }
-        Spacer(Modifier.width(16.dp))
-        Text(channel.name, color = Color.White, fontSize = 16.sp, fontWeight = if (focused) FontWeight.Bold else FontWeight.Medium,
+        Spacer(Modifier.width(10.dp))
+        Text(channel.name, color = Color.White, fontSize = 13.sp, fontWeight = if (focused) FontWeight.Bold else FontWeight.Medium,
             maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-        Text(if (favorite) "★" else "☆", color = if (favorite) IptvAccent else IptvDim, fontSize = 23.sp,
+        Text(if (favorite) "★" else "☆", color = if (favorite) IptvAccent else IptvDim, fontSize = 18.sp,
             modifier = Modifier.tvClickable(onClick = onFavorite).padding(horizontal = 12.dp))
         Text("VER  ›", color = if (focused) IptvAccent else IptvDim, fontSize = 12.sp, fontWeight = FontWeight.Bold,
             modifier = Modifier.padding(horizontal = 8.dp))
