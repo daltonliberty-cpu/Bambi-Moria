@@ -104,6 +104,7 @@ dependencies {
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.androidx.core.ktx)
     implementation("androidx.multidex:multidex:2.0.1")
+    implementation("androidx.work:work-runtime:2.9.1")
     implementation(libs.coil)
     implementation(files("libs/media3-decoder-av1-1.6.0.aar"))
     implementation(libs.kotlinx.coroutines.android)
