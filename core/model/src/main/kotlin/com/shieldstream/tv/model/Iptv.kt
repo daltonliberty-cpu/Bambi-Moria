@@ -19,7 +19,10 @@ data class IptvSeriesItem(
 )
 
 data class IptvEpisode(
+    /** ID y extensión Xtream; id vacío significa que el capítulo existe en TMDB pero no en el proveedor. */
     val id: String, val name: String, val season: Int, val episode: Int, val extension: String,
+    val overview: String? = null, val stillUrl: String? = null, val runtimeMinutes: Int? = null,
+    val available: Boolean = true,
 )
 
 data class IptvSeason(val number: Int, val name: String, val episodes: List<IptvEpisode>)
