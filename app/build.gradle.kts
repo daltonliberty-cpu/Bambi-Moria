@@ -27,6 +27,8 @@ android {
 
     defaultConfig {
         applicationId = "com.dalton.tv"
+        // SmartTube is embedded as a library; select its stable source flavor.
+        missingDimensionStrategy("default", "ststable")
         minSdk = 21
         targetSdk = 35
         versionCode = 101
@@ -90,6 +92,7 @@ dependencies {
     implementation(project(":feature:details"))
     implementation(project(":feature:player"))
     implementation(project(":feature:settings"))
+    implementation(project(":smarttube"))
 
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.compose.ui)
