@@ -44,7 +44,7 @@ fun MainScreen(
     onSwitchProfile: () -> Unit = {},
 ) {
     var tab by rememberSaveable { mutableStateOf(TopTab.HOME) }
-    LaunchedEffect(showIptv) {
+    LaunchedEffect(showIptv, showSmartTube) {
         // TELEGRAM se conserva en el enum para restaurar estados antiguos, pero ya no es una pestaña.
         if (tab == TopTab.TELEGRAM || (!showIptv && tab == TopTab.IPTV) || (!showSmartTube && tab == TopTab.SMARTTUBE)) tab = TopTab.HOME
     }
