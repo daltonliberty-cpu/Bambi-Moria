@@ -21,6 +21,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.platform.LocalView
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -53,6 +54,11 @@ fun IptvPlayerScreen(
     val player by viewModel.player.collectAsStateWithLifecycle()
     val error by viewModel.error.collectAsStateWithLifecycle()
     val isBuffering by viewModel.isBuffering.collectAsStateWithLifecycle()
+    val screenView = LocalView.current
+    DisposableEffect(screenView) {
+        screenView.keepScreenOn = true
+        onDispose { screenView.keepScreenOn = false }
+    }
     var backHandled by remember { mutableStateOf(false) }
     var showChannelTitle by remember(channel.id, channel.streamUrl) { mutableStateOf(true) }
     LaunchedEffect(channel.id, channel.streamUrl) {
