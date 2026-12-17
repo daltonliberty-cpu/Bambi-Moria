@@ -28,15 +28,15 @@ val sharedModulesRoot = smartTubeRoot.resolve("SharedModules")
 val mediaServiceCoreRoot = smartTubeRoot.resolve("MediaServiceCore")
 val exoplayerRoot = smartTubeRoot.resolve("exoplayer-amzn-2.10.6")
 
-gradle.ext.set("sharedModulesRoot", sharedModulesRoot)
-gradle.ext.set("sharedModulesConstants", sharedModulesRoot.resolve("constants.gradle"))
+gradle.extensions.extraProperties.set("sharedModulesRoot", sharedModulesRoot)
+gradle.extensions.extraProperties.set("sharedModulesConstants", sharedModulesRoot.resolve("constants.gradle"))
 apply(from = sharedModulesRoot.resolve("core_settings.gradle"))
 
-gradle.ext.set("mediaServiceCoreRoot", mediaServiceCoreRoot)
+gradle.extensions.extraProperties.set("mediaServiceCoreRoot", mediaServiceCoreRoot)
 apply(from = mediaServiceCoreRoot.resolve("core_settings.gradle"))
 
-gradle.ext.set("exoplayerRoot", exoplayerRoot)
-gradle.ext.set("exoplayerModulePrefix", "exoplayer-")
+gradle.extensions.extraProperties.set("exoplayerRoot", exoplayerRoot)
+gradle.extensions.extraProperties.set("exoplayerModulePrefix", "exoplayer-")
 apply(from = exoplayerRoot.resolve("core_settings.gradle"))
 
 include(":app")
