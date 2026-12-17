@@ -254,7 +254,7 @@ private fun SettingsList(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             Text("Gestión de listas IPTV", style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold), color = Color.White)
-                            Text("Listas, actualización y reproductor.", style = MaterialTheme.typography.bodyMedium, color = Muted)
+                            Text("Administra listas, actualización y reproductor.", style = MaterialTheme.typography.bodyMedium, color = Muted)
                         }
                         Text("ABRIR  ›", color = Amber, fontWeight = FontWeight.Bold)
                     }
