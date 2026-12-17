@@ -1,5 +1,8 @@
 package com.shieldstream.tv
 
+import android.content.Intent
+import androidx.compose.ui.platform.LocalContext
+import com.liskovsoft.smartyoutubetv2.tv.ui.main.SplashActivity
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -30,6 +33,7 @@ import com.shieldstream.tv.settings.update.UpdatePrompt
 @Composable
 fun AppNavHost(holder: SelectedContentHolder, iptvChannelHolder: SelectedIptvChannelHolder) {
     val navController = rememberNavController()
+    val context = LocalContext.current
     // Instalación nueva (sin clave de TMDB o sin ningún debrid): la guía de configuración va antes del Inicio.
     // Después, como Netflix, cada vez que se abre la app: "¿Quién está viendo?".
     val gate: SetupGateViewModel = hiltViewModel()
@@ -76,9 +80,16 @@ fun AppNavHost(holder: SelectedContentHolder, iptvChannelHolder: SelectedIptvCha
             val profiles: ProfilesViewModel = hiltViewModel()
             val settingsViewModel: SettingsViewModel = hiltViewModel()
             val showIptv by settingsViewModel.showIptv.collectAsState()
+            val showSmartTube by settingsViewModel.showSmartTube.collectAsState()
             val active by profiles.active.collectAsState()
             MainScreen(
                 showIptv = showIptv,
+                showSmartTube = showSmartTube,
+                onOpenSmartTube = {
+                    if (entry.isVisible() && showSmartTube) {
+                        context.startActivity(Intent(context, SplashActivity::class.java))
+                    }
+                },
                 profileInitial = active.initial,
                 profileAvatar = active.avatar,
                 onSwitchProfile = { if (entry.isVisible()) navController.navigate("profiles") },
