@@ -1,5 +1,6 @@
 package com.shieldstream.tv
 
+import com.liskovsoft.smartyoutubetv2.tv.ui.main.MainApplication
 import com.shieldstream.tv.model.Lang
 import com.shieldstream.tv.model.AppLanguage
 import android.app.Application
@@ -10,7 +11,7 @@ import dagger.hilt.android.HiltAndroidApp
 import javax.inject.Inject
 
 @HiltAndroidApp
-class App : Application(), ImageLoaderFactory {
+class App : MainApplication(), ImageLoaderFactory {
 
     @Inject
     lateinit var imageLoader: ImageLoader
