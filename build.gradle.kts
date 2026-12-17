@@ -1,3 +1,6 @@
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import org.jetbrains.kotlin.gradle.tasks.KotlinCompile
+
 plugins {
     alias(libs.plugins.android.application) apply false
     alias(libs.plugins.android.library) apply false
@@ -43,6 +46,22 @@ subprojects {
             buildFeatures?.javaClass?.methods?.firstOrNull {
                 it.name == "setBuildConfig" && it.parameterCount == 1
             }?.invoke(buildFeatures, true)
+        }
+
+        // SmartTube and its legacy support modules compile Java to 1.8.
+        // Kotlin 2.x validates Java/Kotlin targets strictly, so keep only those
+        // third-party top-level modules at JVM 1.8; D+ modules remain on 17.
+        if (path != ":app" && !path.startsWith(":core:") && !path.startsWith(":feature:")) {
+            plugins.withId("org.jetbrains.kotlin.android") {
+                tasks.withType<KotlinCompile>().configureEach {
+                    compilerOptions.jvmTarget.set(JvmTarget.JVM_1_8)
+                }
+            }
+            plugins.withId("org.jetbrains.kotlin.jvm") {
+                tasks.withType<KotlinCompile>().configureEach {
+                    compilerOptions.jvmTarget.set(JvmTarget.JVM_1_8)
+                }
+            }
         }
     }
 }
