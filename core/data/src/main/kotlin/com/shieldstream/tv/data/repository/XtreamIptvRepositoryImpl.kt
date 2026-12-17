@@ -240,7 +240,7 @@ class XtreamIptvRepositoryImpl @Inject constructor(
             val id = dto.stream_id.asScalar()?.takeIf(String::isNotBlank) ?: return@mapNotNull null
             val name = dto.name.trim().takeIf(String::isNotBlank) ?: return@mapNotNull null
             val category = dto.category_id.asScalar()
-            if (isAdultLabel(name) || (category != null && category !in safeCategories)) return@mapNotNull null
+            if (isAdultLabel(name) || (safeCategories.isNotEmpty() && category != null && category !in safeCategories)) return@mapNotNull null
             val ext = dto.container_extension?.lowercase()?.takeIf { it.matches(Regex("[a-z0-9]{2,5}")) } ?: "mp4"
             com.shieldstream.tv.model.IptvVodItem(id, name, category?.let { "xtream:$it" }, dto.stream_icon?.takeIf(String::isNotBlank), ext, dto.plot, dto.year, dto.rating)
         }
@@ -262,7 +262,7 @@ class XtreamIptvRepositoryImpl @Inject constructor(
             val id = dto.series_id.asScalar()?.takeIf(String::isNotBlank) ?: return@mapNotNull null
             val name = dto.name.trim().takeIf(String::isNotBlank) ?: return@mapNotNull null
             val category = dto.category_id.asScalar()
-            if (isAdultLabel(name) || (category != null && category !in safeCategories)) return@mapNotNull null
+            if (isAdultLabel(name) || (safeCategories.isNotEmpty() && category != null && category !in safeCategories)) return@mapNotNull null
             com.shieldstream.tv.model.IptvSeriesItem(id, name, category?.let { "xtream:$it" }, dto.cover?.takeIf(String::isNotBlank), dto.plot, dto.year ?: dto.releaseDate, dto.rating)
         }
     }

@@ -250,6 +250,7 @@ internal fun IptvScreen(
                         onCategorySelected = { categoryId -> if (activeTab == "VOD") viewModel.selectVodCategory(categoryId) else viewModel.selectSeriesCategory(categoryId) },
                         onPlayVod = { viewModel.playVod(it, onOpenChannel) },
                         onSelectSeries = viewModel::loadSeriesDetails,
+                        onBackToSeries = viewModel::clearSeriesDetails,
                         onPlayEpisode = { viewModel.playEpisode(it, onOpenChannel) },
                     )
                 } else if (showAmigoKikito && state.secondaryChannels.isEmpty() && !state.loading) {
@@ -569,6 +570,7 @@ private fun IptvVodSeriesPanel(
     onCategorySelected: (String?) -> Unit,
     onPlayVod: (IptvVodItem) -> Unit,
     onSelectSeries: (String) -> Unit,
+    onBackToSeries: () -> Unit,
     onPlayEpisode: (IptvEpisode) -> Unit,
 ) {
     val categories = if (tab == "VOD") state.vodCategories else state.seriesCategories
@@ -597,13 +599,16 @@ private fun IptvVodSeriesPanel(
                     gridItems(selectedItems, key = { it.id }) { item -> IptvPosterCard(item.name, item.posterUrl, item.year, { onPlayVod(item) }) }
                 }
             } else {
-                Text("${selectedItems.size} series", color = IptvDim, fontSize = 11.sp, modifier = Modifier.padding(bottom = 8.dp))
-                LazyVerticalGrid(columns = GridCells.Adaptive(minSize = 112.dp), verticalArrangement = Arrangement.spacedBy(12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    gridItems(selectedItems, key = { it.id }) { item -> IptvPosterCard(item.name, item.posterUrl, item.year, { onSelectSeries(item.id) }) }
-                }
-                state.selectedSeriesDetails?.let { details ->
-                    Spacer(Modifier.height(8.dp))
-                    Text("TEMPORADAS Y EPISODIOS", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                val details = state.selectedSeriesDetails
+                if (details == null) {
+                    Text("${selectedItems.size} series", color = IptvDim, fontSize = 11.sp, modifier = Modifier.padding(bottom = 8.dp))
+                    LazyVerticalGrid(columns = GridCells.Adaptive(minSize = 112.dp), verticalArrangement = Arrangement.spacedBy(12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        gridItems(selectedItems, key = { it.id }) { item -> IptvPosterCard(item.name, item.posterUrl, item.year, { selectedSeason = null; onSelectSeries(item.id) }) }
+                    }
+                } else {
+                    IptvAction("‹ VOLVER A SERIES", onClick = onBackToSeries)
+                    Spacer(Modifier.height(10.dp))
+                    Text("TEMPORADAS Y EPISODIOS", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp, modifier = Modifier.padding(bottom = 8.dp))
                     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         details.seasons.forEach { season ->
                             IptvAction(season.name, onClick = { selectedSeason = season.number })
@@ -729,6 +734,8 @@ class IptvViewModel @Inject constructor(
                 .onFailure { e -> _state.update { it.copy(loading = false, error = e.message ?: "No se pudo cargar el catálogo de series.") } }
         }
     }
+
+    fun clearSeriesDetails() { _state.update { it.copy(selectedSeriesDetails = null, error = null) } }
 
     fun loadSeriesDetails(seriesId: String) {
         viewModelScope.launch {
