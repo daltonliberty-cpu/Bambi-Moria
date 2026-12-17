@@ -3,6 +3,7 @@ package com.shieldstream.tv
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import com.shieldstream.tv.domain.SelectedContentHolder
 import com.shieldstream.tv.domain.MoriaDatabaseManager
@@ -11,6 +12,7 @@ import com.shieldstream.tv.domain.UpdateRepository
 import com.shieldstream.tv.ui.theme.ShieldStreamTheme
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 @AndroidEntryPoint
@@ -44,11 +46,12 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         lifecycleScope.launch {
-            kotlinx.coroutines.delay(8_000)
-            if (!lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)) return@launch
+            delay(8_000)
+            if (!lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) return@launch
             trakt.syncActive()
-            // GitHub update check: at most once every 6 hours.
+            // GitHub update check: at most once cada 6 horas.
             updates.check(manual = false)
+            moriaDatabase.checkForUpdatesAutomatically()
         }
     }
 }
