@@ -60,4 +60,8 @@ interface SettingsRepository {
     /** Mostrar la pestaña IPTV experimental (oculta por defecto). */
     val showIptv: Flow<Boolean>
     suspend fun setShowIptv(enabled: Boolean)
+
+    /** Mostrar la pestaña SmartTube integrada (oculta por defecto). */
+    val showSmartTube: Flow<Boolean>
+    suspend fun setShowSmartTube(enabled: Boolean)
 }
