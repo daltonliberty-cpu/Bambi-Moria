@@ -36,6 +36,8 @@ fun MainScreen(
     onOpenIptvChannel: (IptvChannel) -> Unit,
     onOpenSettings: () -> Unit,
     showIptv: Boolean = false,
+    showSmartTube: Boolean = false,
+    onOpenSmartTube: () -> Unit = {},
     /** Perfil activo para el avatar del menú (null = sin avatar). */
     profileInitial: String? = null,
     profileAvatar: Int = 0,
@@ -44,7 +46,7 @@ fun MainScreen(
     var tab by rememberSaveable { mutableStateOf(TopTab.HOME) }
     LaunchedEffect(showIptv) {
         // TELEGRAM se conserva en el enum para restaurar estados antiguos, pero ya no es una pestaña.
-        if (tab == TopTab.TELEGRAM || (!showIptv && tab == TopTab.IPTV)) tab = TopTab.HOME
+        if (tab == TopTab.TELEGRAM || (!showIptv && tab == TopTab.IPTV) || (!showSmartTube && tab == TopTab.SMARTTUBE)) tab = TopTab.HOME
     }
     var category by rememberSaveable { mutableStateOf<Category?>(null) }
     var watchPlatform by remember { mutableStateOf<WatchPlatform?>(null) }
@@ -61,8 +63,11 @@ fun MainScreen(
         TopBar(
             selected = tab,
             showIptv = showIptv,
+            showSmartTube = showSmartTube,
             onSelect = { selected ->
-                if (selected != tab) {
+                if (selected == TopTab.SMARTTUBE) {
+                    onOpenSmartTube()
+                } else if (selected != tab) {
                     tab = selected
                     focusMenuAfterSwitch = selected != TopTab.SEARCH && selected != TopTab.MY_LIST
                 }
