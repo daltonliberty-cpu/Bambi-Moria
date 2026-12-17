@@ -43,6 +43,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -63,6 +64,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
@@ -116,6 +120,18 @@ internal fun IptvScreen(
     val context = LocalContext.current
     var showAmigoKikito by remember { mutableStateOf(false) }
     var showPlaylistManager by remember { mutableStateOf(false) }
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val managementPrefs = remember(context) { context.getSharedPreferences("iptv_ui", Context.MODE_PRIVATE) }
+    DisposableEffect(lifecycleOwner, managementPrefs) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME && managementPrefs.getBoolean("open_manager", false)) {
+                managementPrefs.edit().putBoolean("open_manager", false).apply()
+                showPlaylistManager = true
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
     var newPlaylistName by remember { mutableStateOf("") }
     var newPlaylistUrl by remember { mutableStateOf("") }
     val importPlaylistLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -216,7 +232,7 @@ internal fun IptvScreen(
     }
     LaunchedEffect(visibleCategories) { if (selectedCategoryId !in visibleCategories.map { it.id }) selectedCategoryId = null }
 
-    Box(Modifier.fillMaxSize().background(IptvBackground).padding(horizontal = 28.dp, vertical = 18.dp)) {
+    Box(Modifier.fillMaxSize().background(IptvBackground).padding(horizontal = 28.dp, vertical = 5.dp)) {
         if (!state.configured || showSetup) {
             IptvSetup(
                 loading = state.loading,
@@ -228,20 +244,10 @@ internal fun IptvScreen(
             )
         } else {
             Column(Modifier.fillMaxSize()) {
-                Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Text("TELEVISIÓN", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                        Text(if (showAmigoKikito) "LISTA M3U IMPORTADA" else when (activeTab) { "VOD" -> "PELÍCULAS"; "SERIES" -> "SERIES Y TEMPORADAS"; else -> "CANALES EN DIRECTO" }, color = IptvDim, fontSize = 9.sp, fontWeight = FontWeight.SemiBold)
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text("Reproductor: ${selectedPlayerLabel ?: "sin elegir"}", color = IptvDim, fontSize = 10.sp)
-                        IptvAction("GESTIÓN", onClick = { showPlaylistManager = true })
-                    }
-                }
-                Row(Modifier.fillMaxWidth().padding(bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    IptvAction("CANALES EN DIRECTO", onClick = { activeTab = "LIVE" })
-                    IptvAction("VOD", onClick = { activeTab = "VOD" })
-                    IptvAction("SERIES", onClick = { activeTab = "SERIES" })
+                Row(Modifier.fillMaxWidth().padding(bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    IptvIconAction("▣", selected = activeTab == "LIVE", description = "Canales en directo", onClick = { activeTab = "LIVE" })
+                    IptvIconAction("▶", selected = activeTab == "VOD", description = "VOD", onClick = { activeTab = "VOD" })
+                    IptvIconAction("▤", selected = activeTab == "SERIES", description = "Series", onClick = { activeTab = "SERIES" })
                 }
                 if (activeTab != "LIVE") {
                     IptvVodSeriesPanel(
@@ -685,6 +691,20 @@ private fun IptvChannelButton(channel: IptvChannel, favorite: Boolean, selected:
             modifier = Modifier.tvClickable(onClick = onFavorite).padding(horizontal = 12.dp))
         Text("VER  ›", color = if (focused) IptvAccent else IptvDim, fontSize = 12.sp, fontWeight = FontWeight.Bold,
             modifier = Modifier.padding(horizontal = 8.dp))
+    }
+}
+
+@Composable
+private fun IptvIconAction(symbol: String, selected: Boolean, description: String, onClick: () -> Unit) {
+    var focused by remember { mutableStateOf(false) }
+    Box(
+        Modifier.size(width = 42.dp, height = 32.dp)
+            .background(if (focused || selected) Color(0xFFE7F1F7) else IptvPanel, RoundedCornerShape(8.dp))
+            .onFocusChanged { focused = it.isFocused }
+            .tvClickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(symbol, color = if (focused || selected) Color.Black else Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
     }
 }
 
