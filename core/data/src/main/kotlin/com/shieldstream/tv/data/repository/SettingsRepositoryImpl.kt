@@ -36,6 +36,14 @@ class SettingsRepositoryImpl @Inject constructor(
         prefs.edit().putBoolean(KEY_SHOW_IPTV, enabled).apply()
         showIptvFlow.value = enabled
     }
+
+    private val showSmartTubeFlow = MutableStateFlow(prefs.getBoolean(KEY_SHOW_SMARTTUBE, false))
+    override val showSmartTube: Flow<Boolean> = showSmartTubeFlow
+
+    override suspend fun setShowSmartTube(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_SHOW_SMARTTUBE, enabled).apply()
+        showSmartTubeFlow.value = enabled
+    }
     private val spanishFirstFlow = MutableStateFlow(prefs.getBoolean(KEY_SPANISH_FIRST, !Lang.isEnglish))
     override val spanishFirst: Flow<Boolean> = spanishFirstFlow
 
@@ -141,6 +149,7 @@ class SettingsRepositoryImpl @Inject constructor(
         const val KEY_BUFFER = "max_buffer_seconds"
         const val KEY_SEEK_THUMBNAILS = "seek_thumbnails"
         const val KEY_SHOW_IPTV = "show_iptv_experimental"
+        const val KEY_SHOW_SMARTTUBE = "show_smarttube_embedded"
         const val KEY_SPANISH_FIRST = "spanish_first"
         const val KEY_HIDDEN_CATEGORIES = "hidden_categories"
         const val KEY_HIDDEN_WATCH_PLATFORMS = "hidden_watch_platforms"
