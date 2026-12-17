@@ -104,6 +104,7 @@ fun SettingsScreen(
     }
     val providers by viewModel.providers.collectAsStateWithLifecycle()
     val showIptv by viewModel.showIptv.collectAsStateWithLifecycle()
+    val showSmartTube by viewModel.showSmartTube.collectAsStateWithLifecycle()
     Box(
         Modifier
             .fillMaxSize()
@@ -126,6 +127,8 @@ fun SettingsScreen(
                     onToggleProvider = viewModel::toggleProvider,
                     showIptv = showIptv,
                     onShowIptv = viewModel::setShowIptv,
+                    showSmartTube = showSmartTube,
+                    onShowSmartTube = viewModel::setShowSmartTube,
                     onOpenIptvManagement = {
                         context.getSharedPreferences("iptv_ui", Context.MODE_PRIVATE).edit().putBoolean("open_manager", true).apply()
                         onBack()
@@ -161,6 +164,8 @@ private fun SettingsList(
     onToggleProvider: (SourceProvider) -> Unit,
     showIptv: Boolean,
     onShowIptv: (Boolean) -> Unit,
+    showSmartTube: Boolean,
+    onShowSmartTube: (Boolean) -> Unit,
     onOpenIptvManagement: () -> Unit,
     moriaStatus: com.shieldstream.tv.domain.MoriaDatabaseStatus,
     diagnostics: DiagnosticReport,
@@ -251,6 +256,8 @@ private fun SettingsList(
             item { DiagnosticsCard(report = diagnostics, onRun = onRunDiagnostics) }
             item { SectionTitle(tr("IPTV experimental", "Experimental IPTV")) }
             item { IptvVisibilityCard(enabled = showIptv, onChange = onShowIptv) }
+            item { SectionTitle("SmartTube integrado") }
+            item { SmartTubeVisibilityCard(enabled = showSmartTube, onChange = onShowSmartTube) }
             item {
                 FocusCard(onClick = onOpenIptvManagement) { _ ->
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -299,6 +306,28 @@ private fun IptvVisibilityCard(enabled: Boolean, onChange: (Boolean) -> Unit) {
                         "Activa esta opción para mostrar IPTV en el menú principal y probar tus listas. Desactivada por defecto.",
                         "Enable this option to show IPTV in the main menu and test your playlists. Off by default.",
                     ),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = Muted,
+                )
+            }
+            Spacer(Modifier.width(20.dp))
+            Switch(checked = enabled, onCheckedChange = onChange)
+        }
+    }
+}
+
+@Composable
+private fun SmartTubeVisibilityCard(enabled: Boolean, onChange: (Boolean) -> Unit) {
+    FocusCard(onClick = { onChange(!enabled) }) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                Text(
+                    "Mostrar SmartTube",
+                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                    color = Color.White,
+                )
+                Text(
+                    "Activa la pestaña de SmartTube dentro de D+. No instala otra aplicación. Desactivada por defecto.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = Muted,
                 )
