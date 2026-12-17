@@ -859,7 +859,7 @@ class IptvViewModel @Inject constructor(
                         val wanted = normalizeSeriesTitle(series.name)
                         val found = normalizeSeriesTitle(candidate.title)
                         (if (wanted == found) 100 else if (found.contains(wanted) || wanted.contains(found)) 50 else 0) +
-                            (if (series.year != null && candidate.year?.toString() == series.year.take(4)) 20 else 0) +
+                            (if (series.year?.let { candidate.year?.toString() == it.take(4) } == true) 20 else 0) +
                             (if (candidate.posterUrl != null) 2 else 0)
                     }
                     ?.takeIf { candidate ->
