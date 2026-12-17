@@ -45,13 +45,13 @@ jobs:
           p = Path("third_party/SmartTube/smarttubetv/build.gradle")
           s = p.read_text()
           old = s
-          s = s.replace("    implementation 'androidx.leanback:leanback:' + leanbackXVersion\\n", "")
-          s = s.replace("    implementation 'androidx.leanback:leanback-preference:' + leanbackXVersion\\n", "    implementation('androidx.leanback:leanback-preference:' + leanbackXVersion) {\\n        exclude group: 'androidx.leanback', module: 'leanback'\\n    }\\n")
-          s = s.replace("    implementation project(':leanback-1.0.0')\\n", "    api project(':leanback-1.0.0')\\n")
-          if s == old:
-              raise SystemExit("No se aplicó el ajuste: no coinciden las dependencias esperadas")
-          p.write_text(s)
-          print("SmartTube usará el Leanback local parcheado, sin la versión externa incompatible.")
+          if "implementation 'androidx.leanback:leanback:'" in s:
+              raise SystemExit("Sigue activa la dependencia externa de Leanback")
+          if "api project(':leanback-1.0.0')" not in s:
+              raise SystemExit("No está exportado el Leanback local parcheado")
+          if "implementation project(':leanback-1.0.0')" in s:
+              raise SystemExit("El Leanback local debe exportarse como api")
+          print("Dependencias verificadas: SmartTube usa el Leanback local parcheado.")
           PY
 
       - name: Set up JDK 17
