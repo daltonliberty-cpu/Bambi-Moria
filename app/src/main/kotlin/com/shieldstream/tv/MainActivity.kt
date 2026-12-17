@@ -40,12 +40,15 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    /** Al volver a la app (p. ej. tras ver algo en la otra Shield): se trae lo nuevo de Trakt (como mucho cada 2 min). */
+    /** Al volver a la app, espera a que SmartTube haya terminado de liberar su actividad y recursos. */
     override fun onStart() {
         super.onStart()
-        trakt.syncActive()
-        // GitHub update check: at most once every 6 hours.
-        updates.check(manual = false)
-        lifecycleScope.launch { moriaDatabase.checkForUpdatesAutomatically() }
+        lifecycleScope.launch {
+            kotlinx.coroutines.delay(8_000)
+            if (!lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)) return@launch
+            trakt.syncActive()
+            // GitHub update check: at most once every 6 hours.
+            updates.check(manual = false)
+        }
     }
 }
