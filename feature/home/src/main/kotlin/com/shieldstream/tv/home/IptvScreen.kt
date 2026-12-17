@@ -82,6 +82,7 @@ import com.shieldstream.tv.model.IptvVodItem
 import com.shieldstream.tv.model.IptvSeriesItem
 import com.shieldstream.tv.model.IptvSeriesDetails
 import com.shieldstream.tv.model.IptvEpisode
+import com.shieldstream.tv.model.IptvSeason
 import com.shieldstream.tv.ui.component.tvClickable
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
