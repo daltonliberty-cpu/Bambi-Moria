@@ -114,6 +114,9 @@ jobs:
       - name: Run unit tests
         run: ./gradlew --no-daemon :core:data:testDebugUnitTest
 
+      - name: Diagnose duplicate Leanback dependency
+        run: ./gradlew --no-daemon :app:dependencyInsight --configuration releaseRuntimeClasspath --dependency androidx.leanback:leanback
+
       - name: Build signed release APK
         run: ./gradlew --no-daemon assembleRelease
 
