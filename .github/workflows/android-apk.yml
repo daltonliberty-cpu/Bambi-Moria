@@ -1,5 +1,5 @@
 name: Build D+ candidate (sin publicar)
-run-name: D+ candidato sin Release
+run-name: D+ prueba #${{ github.run_number }} · ${{ github.ref_name }}
 
 on:
   workflow_dispatch:
@@ -123,15 +123,24 @@ jobs:
           set -euo pipefail
           APK="app/build/outputs/apk/release/app-release.apk"
           test -s "$APK"
+          VERSION_CODE="$(sed -n 's/^[[:space:]]*versionCode = \\([0-9][0-9]*\\).*/\\1/p' app/build.gradle.kts | head -n 1)"
+          VERSION_NAME="$(sed -n 's/^[[:space:]]*versionName = "\\([^"]*\\)".*/\\1/p' app/build.gradle.kts | head -n 1)"
+          test -n "$VERSION_CODE"
+          test -n "$VERSION_NAME"
+          APK_NAME="Dplus-v${VERSION_NAME}-build${GITHUB_RUN_NUMBER}-PRUEBA.apk"
           mkdir -p release-apk
-          cp "$APK" "release-apk/D+-candidate.apk"
+          cp "$APK" "release-apk/$APK_NAME"
           APK_SIGNER="$(find "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
           test -x "$APK_SIGNER"
-          "$APK_SIGNER" verify --verbose --print-certs "release-apk/D+-candidate.apk"
+          "$APK_SIGNER" verify --verbose --print-certs "release-apk/$APK_NAME"
+          echo "APK_NAME=$APK_NAME" >> "$GITHUB_ENV"
+          echo "VERSION_CODE=$VERSION_CODE" >> "$GITHUB_ENV"
+          echo "VERSION_NAME=$VERSION_NAME" >> "$GITHUB_ENV"
+          echo "APK numerada: $APK_NAME (versionCode=$VERSION_CODE)"
 
       - name: Upload candidate APK (sin publicar Release)
         uses: actions/upload-artifact@v4
         with:
-          name: D+-candidate-sin-publicar
-          path: release-apk/D+-candidate.apk
+          name: Dplus-v${{ env.VERSION_NAME }}-build${{ github.run_number }}-PRUEBA
+          path: release-apk/${{ env.APK_NAME }}
           if-no-files-found: error
