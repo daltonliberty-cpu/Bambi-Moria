@@ -36,6 +36,24 @@ jobs:
         with:
           submodules: recursive
 
+      - name: Select patched Leanback bundled with SmartTube
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("third_party/SmartTube/smarttubetv/build.gradle")
+          s = p.read_text()
+          old = s
+          s = s.replace("    implementation 'androidx.leanback:leanback:' + leanbackXVersion\\n", "")
+          s = s.replace("    implementation 'androidx.leanback:leanback-preference:' + leanbackXVersion\\n", "    implementation('androidx.leanback:leanback-preference:' + leanbackXVersion) {\\n        exclude group: 'androidx.leanback', module: 'leanback'\\n    }\\n")
+          s = s.replace("    implementation project(':leanback-1.0.0')\\n", "    api project(':leanback-1.0.0')\\n")
+          if s == old:
+              raise SystemExit("No se aplicó el ajuste: no coinciden las dependencias esperadas")
+          p.write_text(s)
+          print("SmartTube usará el Leanback local parcheado, sin la versión externa incompatible.")
+          PY
+
       - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
