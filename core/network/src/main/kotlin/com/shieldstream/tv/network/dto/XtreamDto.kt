@@ -10,6 +10,30 @@ data class XtreamCategoryDto(
 )
 
 @Serializable
+data class XtreamVodStreamDto(
+    val stream_id: JsonElement? = null,
+    val name: String = "",
+    val category_id: JsonElement? = null,
+    val stream_icon: String? = null,
+    val container_extension: String? = null,
+    val plot: String? = null,
+    val year: String? = null,
+    val rating: String? = null,
+)
+
+@Serializable
+data class XtreamSeriesDto(
+    val series_id: JsonElement? = null,
+    val name: String = "",
+    val category_id: JsonElement? = null,
+    val cover: String? = null,
+    val plot: String? = null,
+    val releaseDate: String? = null,
+    val year: String? = null,
+    val rating: String? = null,
+)
+
+@Serializable
 data class XtreamLiveChannelDto(
     val stream_id: JsonElement? = null,
     val name: String = "",

@@ -3,6 +3,9 @@ package com.shieldstream.tv.domain
 import com.shieldstream.tv.model.IptvCategory
 import com.shieldstream.tv.model.IptvChannel
 import com.shieldstream.tv.model.IptvPlaylistSource
+import com.shieldstream.tv.model.IptvVodItem
+import com.shieldstream.tv.model.IptvSeriesItem
+import com.shieldstream.tv.model.IptvSeriesDetails
 
 /** Acceso IPTV Xtream Codes y listas compartidas. Solo carga TV en directo; no modifica las fuentes de películas o series. */
 interface IptvRepository {
@@ -22,4 +25,11 @@ interface IptvRepository {
     suspend fun getSecondaryChannels(): List<IptvChannel>
     suspend fun getLiveCategories(): List<IptvCategory>
     suspend fun getLiveChannels(): List<IptvChannel>
+    suspend fun getVodCategories(): List<IptvCategory>
+    suspend fun getVodItems(): List<IptvVodItem>
+    suspend fun getSeriesCategories(): List<IptvCategory>
+    suspend fun getSeriesItems(): List<IptvSeriesItem>
+    suspend fun getSeriesDetails(seriesId: String): IptvSeriesDetails
+    suspend fun getVodPlaybackChannel(item: IptvVodItem): IptvChannel
+    suspend fun getEpisodePlaybackChannel(episode: IptvEpisode): IptvChannel
 }

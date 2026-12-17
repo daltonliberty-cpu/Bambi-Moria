@@ -34,6 +34,9 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items as gridItems
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
@@ -68,6 +71,10 @@ import com.shieldstream.tv.domain.IptvRepository
 import com.shieldstream.tv.model.IptvCategory
 import com.shieldstream.tv.model.IptvChannel
 import com.shieldstream.tv.model.IptvPlaylistSource
+import com.shieldstream.tv.model.IptvVodItem
+import com.shieldstream.tv.model.IptvSeriesItem
+import com.shieldstream.tv.model.IptvSeriesDetails
+import com.shieldstream.tv.model.IptvEpisode
 import com.shieldstream.tv.ui.component.tvClickable
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -93,6 +100,11 @@ data class IptvUiState(
     val secondaryCategories: List<IptvCategory> = emptyList(),
     val secondaryChannels: List<IptvChannel> = emptyList(),
     val playlistSources: List<IptvPlaylistSource> = emptyList(),
+    val vodCategories: List<IptvCategory> = emptyList(),
+    val vodItems: List<IptvVodItem> = emptyList(),
+    val seriesCategories: List<IptvCategory> = emptyList(),
+    val seriesItems: List<IptvSeriesItem> = emptyList(),
+    val selectedSeriesDetails: IptvSeriesDetails? = null,
 )
 
 @Composable
@@ -190,6 +202,7 @@ internal fun IptvScreen(
     var selectedCategoryId by rememberSaveable { mutableStateOf<String?>(null) }
     var selectedChannelId by rememberSaveable { mutableStateOf<String?>(null) }
     var showFavorites by rememberSaveable { mutableStateOf(false) }
+    var activeTab by rememberSaveable { mutableStateOf("LIVE") }
     var searchQuery by rememberSaveable { mutableStateOf("") }
     val favoriteIds = state.favoriteIds
     val focusRequester = remember { FocusRequester() }
@@ -197,6 +210,10 @@ internal fun IptvScreen(
     val channelListState = rememberLazyListState()
 
     LaunchedEffect(state.configured) { if (!state.configured) showSetup = true }
+    LaunchedEffect(activeTab) {
+        if (activeTab == "VOD") viewModel.refreshVod()
+        if (activeTab == "SERIES") viewModel.refreshSeries()
+    }
     LaunchedEffect(visibleCategories) { if (selectedCategoryId !in visibleCategories.map { it.id }) selectedCategoryId = null }
 
     Box(Modifier.fillMaxSize().background(IptvBackground).padding(horizontal = 28.dp, vertical = 18.dp)) {
@@ -214,14 +231,28 @@ internal fun IptvScreen(
                 Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                     Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                         Text("TELEVISIÓN", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                        Text(if (showAmigoKikito) "LISTA M3U IMPORTADA" else "CANALES EN DIRECTO", color = IptvDim, fontSize = 9.sp, fontWeight = FontWeight.SemiBold)
+                        Text(if (showAmigoKikito) "LISTA M3U IMPORTADA" else when (activeTab) { "VOD" -> "PELÍCULAS"; "SERIES" -> "SERIES Y TEMPORADAS"; else -> "CANALES EN DIRECTO" }, color = IptvDim, fontSize = 9.sp, fontWeight = FontWeight.SemiBold)
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text("Reproductor: ${selectedPlayerLabel ?: "sin elegir"}", color = IptvDim, fontSize = 10.sp)
                         IptvAction("GESTIÓN", onClick = { showPlaylistManager = true })
                     }
                 }
-                if (showAmigoKikito && state.secondaryChannels.isEmpty() && !state.loading) {
+                Row(Modifier.fillMaxWidth().padding(bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    IptvAction("CANALES EN DIRECTO", onClick = { activeTab = "LIVE" })
+                    IptvAction("VOD", onClick = { activeTab = "VOD" })
+                    IptvAction("SERIES", onClick = { activeTab = "SERIES" })
+                }
+                if (activeTab != "LIVE") {
+                    IptvVodSeriesPanel(
+                        tab = activeTab,
+                        state = state,
+                        onCategorySelected = { categoryId -> if (activeTab == "VOD") viewModel.selectVodCategory(categoryId) else viewModel.selectSeriesCategory(categoryId) },
+                        onPlayVod = { viewModel.playVod(it, onOpenChannel) },
+                        onSelectSeries = viewModel::loadSeriesDetails,
+                        onPlayEpisode = { viewModel.playEpisode(it, onOpenChannel) },
+                    )
+                } else if (showAmigoKikito && state.secondaryChannels.isEmpty() && !state.loading) {
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             Text(state.error ?: "Importa un archivo M3U para cargar sus grupos y canales.", color = Color.White, fontSize = 18.sp)
@@ -229,9 +260,9 @@ internal fun IptvScreen(
                             IptvAction("Seleccionar archivo M3U", onClick = { importPlaylistLauncher.launch(arrayOf("application/x-mpegURL", "audio/x-mpegurl", "text/plain", "*/*")) })
                         }
                     }
-                } else if (state.loading && state.secondaryChannels.isEmpty() && showAmigoKikito || state.loading && visibleChannels.isEmpty() && !showAmigoKikito) {
+                } else if (activeTab == "LIVE" && (state.loading && state.secondaryChannels.isEmpty() && showAmigoKikito || state.loading && visibleChannels.isEmpty() && !showAmigoKikito)) {
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Color.White) }
-                } else if (state.error != null && visibleChannels.isEmpty()) {
+                } else if (activeTab == "LIVE" && state.error != null && visibleChannels.isEmpty()) {
                     Column(Modifier.align(Alignment.CenterHorizontally), horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(state.error.orEmpty(), color = Color.White, fontSize = 18.sp)
                         Spacer(Modifier.height(14.dp))
@@ -532,6 +563,81 @@ private fun IptvModeButton(title: String, selected: Boolean, onClick: () -> Unit
 }
 
 @Composable
+private fun IptvVodSeriesPanel(
+    tab: String,
+    state: IptvUiState,
+    onCategorySelected: (String?) -> Unit,
+    onPlayVod: (IptvVodItem) -> Unit,
+    onSelectSeries: (String) -> Unit,
+    onPlayEpisode: (IptvEpisode) -> Unit,
+) {
+    val categories = if (tab == "VOD") state.vodCategories else state.seriesCategories
+    val items = if (tab == "VOD") state.vodItems else state.seriesItems
+    var selectedCategory by remember(tab) { mutableStateOf<String?>(null) }
+    var selectedSeason by remember { mutableStateOf<Int?>(null) }
+    val selectedItems = items.filter { selectedCategory == null || it.categoryId == selectedCategory }
+    Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.fillMaxWidth(0.25f).fillMaxHeight().background(IptvPanel, RoundedCornerShape(14.dp)).padding(8.dp)) {
+            Text("GRUPOS", color = IptvDim, fontSize = 9.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 8.dp, top = 7.dp, bottom = 8.dp))
+            LazyColumn(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                item { IptvCategoryButton("Todos", selectedCategory == null, { selectedCategory = null; onCategorySelected(null) }) }
+                items(categories, key = { it.id }) { category ->
+                    IptvCategoryButton(category.name, selectedCategory == category.id, { selectedCategory = category.id; onCategorySelected(category.id) })
+                }
+            }
+        }
+        Column(Modifier.weight(1f).fillMaxHeight().background(IptvPanel, RoundedCornerShape(14.dp)).padding(10.dp)) {
+            if (state.loading && items.isEmpty()) {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = IptvAccent) }
+            } else if (state.error != null && items.isEmpty()) {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text(state.error, color = IptvDim) }
+            } else if (tab == "VOD") {
+                Text("${selectedItems.size} películas", color = IptvDim, fontSize = 11.sp, modifier = Modifier.padding(bottom = 8.dp))
+                LazyVerticalGrid(columns = GridCells.Adaptive(minSize = 112.dp), verticalArrangement = Arrangement.spacedBy(12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    gridItems(selectedItems, key = { it.id }) { item -> IptvPosterCard(item.name, item.posterUrl, item.year, { onPlayVod(item) }) }
+                }
+            } else {
+                Text("${selectedItems.size} series", color = IptvDim, fontSize = 11.sp, modifier = Modifier.padding(bottom = 8.dp))
+                LazyVerticalGrid(columns = GridCells.Adaptive(minSize = 112.dp), verticalArrangement = Arrangement.spacedBy(12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    gridItems(selectedItems, key = { it.id }) { item -> IptvPosterCard(item.name, item.posterUrl, item.year, { onSelectSeries(item.id) }) }
+                }
+                state.selectedSeriesDetails?.let { details ->
+                    Spacer(Modifier.height(8.dp))
+                    Text("TEMPORADAS Y EPISODIOS", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        details.seasons.forEach { season ->
+                            IptvAction(season.name, onClick = { selectedSeason = season.number })
+                        }
+                    }
+                    val episodes = details.seasons.firstOrNull { it.number == selectedSeason }?.episodes
+                        ?: details.seasons.firstOrNull()?.episodes.orEmpty()
+                    LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                        items(episodes, key = { it.id }) { episode ->
+                            IptvAction("E${episode.episode.toString().padStart(2, '0')} · ${episode.name}", onClick = { onPlayEpisode(episode) })
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun IptvPosterCard(title: String, poster: String?, year: String?, onClick: () -> Unit) {
+    var focused by remember { mutableStateOf(false) }
+    Column(
+        Modifier.width(116.dp).background(if (focused) IptvFocused else Color(0xFF101823), RoundedCornerShape(12.dp))
+            .border(1.dp, if (focused) IptvAccent else Color.White.copy(alpha = 0.06f), RoundedCornerShape(12.dp))
+            .onFocusChanged { focused = it.isFocused }.tvClickable(onClick = onClick).padding(6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        AsyncImage(poster, contentDescription = title, modifier = Modifier.fillMaxWidth().height(150.dp))
+        Text(title, color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 5.dp))
+        year?.let { Text(it, color = IptvDim, fontSize = 9.sp) }
+    }
+}
+
+@Composable
 private fun IptvCategoryButton(name: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
     var focused by remember { mutableStateOf(false) }
     Row(
@@ -597,6 +703,49 @@ class IptvViewModel @Inject constructor(
     private val favorites = MutableStateFlow(favoritesPrefs.getStringSet("channel_ids", emptySet()).orEmpty().toSet())
     private val _state = MutableStateFlow(IptvUiState(configured = repository.isConfigured, favoriteIds = favorites.value))
     val state: StateFlow<IptvUiState> = _state.asStateFlow()
+
+    private var selectedVodCategory: String? = null
+    private var selectedSeriesCategory: String? = null
+
+    fun selectVodCategory(id: String?) { selectedVodCategory = id }
+    fun selectSeriesCategory(id: String?) { selectedSeriesCategory = id }
+
+    fun refreshVod() {
+        if (!repository.isConfigured) return
+        viewModelScope.launch {
+            _state.update { it.copy(loading = true, error = null) }
+            runCatching { repository.getVodCategories() to repository.getVodItems() }
+                .onSuccess { (categories, items) -> _state.update { it.copy(loading = false, vodCategories = categories, vodItems = items, error = null) } }
+                .onFailure { e -> _state.update { it.copy(loading = false, error = e.message ?: "No se pudo cargar el catálogo VOD.") } }
+        }
+    }
+
+    fun refreshSeries() {
+        if (!repository.isConfigured) return
+        viewModelScope.launch {
+            _state.update { it.copy(loading = true, error = null, selectedSeriesDetails = null) }
+            runCatching { repository.getSeriesCategories() to repository.getSeriesItems() }
+                .onSuccess { (categories, items) -> _state.update { it.copy(loading = false, seriesCategories = categories, seriesItems = items, error = null) } }
+                .onFailure { e -> _state.update { it.copy(loading = false, error = e.message ?: "No se pudo cargar el catálogo de series.") } }
+        }
+    }
+
+    fun loadSeriesDetails(seriesId: String) {
+        viewModelScope.launch {
+            _state.update { it.copy(loading = true, error = null, selectedSeriesDetails = null) }
+            runCatching { repository.getSeriesDetails(seriesId) }
+                .onSuccess { details -> _state.update { it.copy(loading = false, selectedSeriesDetails = details) } }
+                .onFailure { e -> _state.update { it.copy(loading = false, error = e.message ?: "No se pudieron cargar las temporadas.") } }
+        }
+    }
+
+    fun playVod(item: IptvVodItem, open: (IptvChannel) -> Unit) {
+        viewModelScope.launch { runCatching { repository.getVodPlaybackChannel(item) }.onSuccess(open).onFailure { e -> _state.update { it.copy(error = e.message) } } }
+    }
+
+    fun playEpisode(episode: IptvEpisode, open: (IptvChannel) -> Unit) {
+        viewModelScope.launch { runCatching { repository.getEpisodePlaybackChannel(episode) }.onSuccess(open).onFailure { e -> _state.update { it.copy(error = e.message) } } }
+    }
 
     fun toggleFavorite(id: String) {
         val next = if (id in favorites.value) favorites.value - id else favorites.value + id

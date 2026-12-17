@@ -17,6 +17,9 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.intOrNull
 import okhttp3.HttpUrl
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -215,6 +218,82 @@ class XtreamIptvRepositoryImpl @Inject constructor(
         categories.distinctBy { it.id }
     }
 
+    private fun isAdultLabel(value: String): Boolean {
+        val normalized = value.lowercase()
+        return listOf("adult", "xxx", "porn", "erotic", "18+", "18 años", "solo adultos", "sex").any { it in normalized }
+    }
+
+    override suspend fun getVodCategories(): List<IptvCategory> = withContext(Dispatchers.IO) {
+        val c = credentials()
+        api.get().vodCategories(c.apiUrl, c.username, c.password).mapNotNull { dto ->
+            val id = dto.category_id.asScalar()?.takeIf(String::isNotBlank) ?: return@mapNotNull null
+            val name = dto.category_name.trim().takeIf(String::isNotBlank) ?: return@mapNotNull null
+            if (isAdultLabel(name)) null else IptvCategory("xtream:$id", name)
+        }
+    }
+
+    override suspend fun getVodItems(): List<com.shieldstream.tv.model.IptvVodItem> = withContext(Dispatchers.IO) {
+        val c = credentials()
+        val base = c.server.toHttpUrl()
+        val safeCategories = getVodCategories().map { it.id.removePrefix("xtream:") }.toSet()
+        api.get().vodStreams(c.apiUrl, c.username, c.password).mapNotNull { dto ->
+            val id = dto.stream_id.asScalar()?.takeIf(String::isNotBlank) ?: return@mapNotNull null
+            val name = dto.name.trim().takeIf(String::isNotBlank) ?: return@mapNotNull null
+            val category = dto.category_id.asScalar()
+            if (isAdultLabel(name) || (category != null && category !in safeCategories)) return@mapNotNull null
+            val ext = dto.container_extension?.lowercase()?.takeIf { it.matches(Regex("[a-z0-9]{2,5}")) } ?: "mp4"
+            com.shieldstream.tv.model.IptvVodItem(id, name, category?.let { "xtream:$it" }, dto.stream_icon?.takeIf(String::isNotBlank), ext, dto.plot, dto.year, dto.rating)
+        }
+    }
+
+    override suspend fun getSeriesCategories(): List<IptvCategory> = withContext(Dispatchers.IO) {
+        val c = credentials()
+        api.get().seriesCategories(c.apiUrl, c.username, c.password).mapNotNull { dto ->
+            val id = dto.category_id.asScalar()?.takeIf(String::isNotBlank) ?: return@mapNotNull null
+            val name = dto.category_name.trim().takeIf(String::isNotBlank) ?: return@mapNotNull null
+            if (isAdultLabel(name)) null else IptvCategory("xtream:$id", name)
+        }
+    }
+
+    override suspend fun getSeriesItems(): List<com.shieldstream.tv.model.IptvSeriesItem> = withContext(Dispatchers.IO) {
+        val c = credentials()
+        val safeCategories = getSeriesCategories().map { it.id.removePrefix("xtream:") }.toSet()
+        api.get().series(c.apiUrl, c.username, c.password).mapNotNull { dto ->
+            val id = dto.series_id.asScalar()?.takeIf(String::isNotBlank) ?: return@mapNotNull null
+            val name = dto.name.trim().takeIf(String::isNotBlank) ?: return@mapNotNull null
+            val category = dto.category_id.asScalar()
+            if (isAdultLabel(name) || (category != null && category !in safeCategories)) return@mapNotNull null
+            com.shieldstream.tv.model.IptvSeriesItem(id, name, category?.let { "xtream:$it" }, dto.cover?.takeIf(String::isNotBlank), dto.plot, dto.year ?: dto.releaseDate, dto.rating)
+        }
+    }
+
+    override suspend fun getSeriesDetails(seriesId: String): com.shieldstream.tv.model.IptvSeriesDetails = withContext(Dispatchers.IO) {
+        require(seriesId.matches(Regex("[0-9]+"))) { "Identificador de serie no válido." }
+        val c = credentials()
+        val root = api.get().seriesInfo(c.apiUrl, c.username, c.password, seriesId = seriesId)
+        val rootObject = root.jsonObject
+        val seasonNames = rootObject["seasons"]?.jsonArray?.mapNotNull { season ->
+            val obj = season.jsonObject
+            val number = obj["season_number"]?.jsonPrimitive?.intOrNull ?: return@mapNotNull null
+            number to (obj["name"]?.jsonPrimitive?.contentOrNull ?: "Temporada $number")
+        }?.toMap().orEmpty()
+        val episodesObject = rootObject["episodes"]?.jsonObject.orEmpty()
+        val seasons = episodesObject.entries.mapNotNull { (key, values) ->
+            val number = key.toIntOrNull() ?: return@mapNotNull null
+            val episodes = values.jsonArray.mapNotNull { element ->
+                val item = element.jsonObject
+                val id = item["id"]?.jsonPrimitive?.contentOrNull ?: return@mapNotNull null
+                val title = item["title"]?.jsonPrimitive?.contentOrNull ?: "Episodio"
+                val episode = item["episode_num"]?.jsonPrimitive?.intOrNull ?: 0
+                val ext = item["container_extension"]?.jsonPrimitive?.contentOrNull
+                    ?.lowercase()?.takeIf { it.matches(Regex("[a-z0-9]{2,5}")) } ?: "mp4"
+                IptvEpisode(id, title, number, episode, ext)
+            }.sortedBy { it.episode }
+            if (episodes.isEmpty()) null else IptvSeason(number, seasonNames[number] ?: "Temporada $number", episodes)
+        }.sortedBy { it.number }
+        com.shieldstream.tv.model.IptvSeriesDetails(seasons)
+    }
+
     override suspend fun getLiveChannels(): List<IptvChannel> = withContext(Dispatchers.IO) {
         val channels = mutableListOf<IptvChannel>()
         val primaryUrl = secrets.getSecret(KEY_PLAYLIST_URL)?.takeIf(String::isNotBlank)
@@ -260,6 +339,20 @@ class XtreamIptvRepositoryImpl @Inject constructor(
             "No se pudieron cargar canales. Comprueba las credenciales Xtream y los enlaces de las listas."
         }
         channels.distinctBy { it.id }
+    }
+
+    override suspend fun getVodPlaybackChannel(item: com.shieldstream.tv.model.IptvVodItem): IptvChannel {
+        val c = credentials()
+        val url = c.server.toHttpUrl().newBuilder().addPathSegment("movie").addPathSegment(c.username)
+            .addPathSegment(c.password).addPathSegment("${item.id}.${item.extension}").build().toString()
+        return IptvChannel("vod:${item.id}", item.name, item.categoryId, item.posterUrl, url)
+    }
+
+    override suspend fun getEpisodePlaybackChannel(episode: com.shieldstream.tv.model.IptvEpisode): IptvChannel {
+        val c = credentials()
+        val url = c.server.toHttpUrl().newBuilder().addPathSegment("series").addPathSegment(c.username)
+            .addPathSegment(c.password).addPathSegment("${episode.id}.${episode.extension}").build().toString()
+        return IptvChannel("episode:${episode.id}", episode.name, null, null, url)
     }
 
     private suspend fun loadPlaylist(url: String): List<IptvChannel> {
