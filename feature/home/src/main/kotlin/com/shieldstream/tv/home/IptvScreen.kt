@@ -581,7 +581,9 @@ private fun IptvVodSeriesPanel(
 ) {
     val categories = if (tab == "VOD") state.vodCategories else state.seriesCategories
     var selectedCategory by remember(tab) { mutableStateOf<String?>(null) }
-    var selectedSeason by remember { mutableStateOf<Int?>(null) }
+    var selectedSeason by remember(tab) { mutableStateOf<Int?>(null) }
+    var selectedVod by remember(tab) { mutableStateOf<IptvVodItem?>(null) }
+    var selectedSeries by remember(tab) { mutableStateOf<IptvSeriesItem?>(null) }
     val selectedVodItems = state.vodItems.filter { selectedCategory == null || it.categoryId == selectedCategory }
     val selectedSeriesItems = state.seriesItems.filter { selectedCategory == null || it.categoryId == selectedCategory }
     val isLoadingItems = if (tab == "VOD") state.vodItems.isEmpty() else state.seriesItems.isEmpty()
@@ -601,31 +603,61 @@ private fun IptvVodSeriesPanel(
             } else if (state.error != null && isLoadingItems) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text(state.error, color = IptvDim) }
             } else if (tab == "VOD") {
-                Text("${selectedVodItems.size} películas", color = IptvDim, fontSize = 11.sp, modifier = Modifier.padding(bottom = 8.dp))
-                LazyVerticalGrid(columns = GridCells.Adaptive(minSize = 112.dp), verticalArrangement = Arrangement.spacedBy(12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    gridItems(selectedVodItems, key = { it.id }) { item -> IptvPosterCard(item.name, item.posterUrl, item.year, { onPlayVod(item) }) }
-                }
-            } else {
-                val details = state.selectedSeriesDetails
-                if (details == null) {
-                    Text("${selectedSeriesItems.size} series", color = IptvDim, fontSize = 11.sp, modifier = Modifier.padding(bottom = 8.dp))
+                val item = selectedVod
+                if (item == null) {
+                    Text("${selectedVodItems.size} películas", color = IptvDim, fontSize = 11.sp, modifier = Modifier.padding(bottom = 8.dp))
                     LazyVerticalGrid(columns = GridCells.Adaptive(minSize = 112.dp), verticalArrangement = Arrangement.spacedBy(12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        gridItems(selectedSeriesItems, key = { it.id }) { item -> IptvPosterCard(item.name, item.posterUrl, item.year, { selectedSeason = null; onSelectSeries(item.id) }) }
+                        gridItems(selectedVodItems, key = { it.id }) { vod -> IptvPosterCard(vod.name, vod.posterUrl, vod.year, { selectedVod = vod }) }
                     }
                 } else {
-                    IptvAction("‹ VOLVER A SERIES", onClick = onBackToSeries)
-                    Spacer(Modifier.height(10.dp))
-                    Text("TEMPORADAS Y EPISODIOS", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp, modifier = Modifier.padding(bottom = 8.dp))
-                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        details.seasons.forEach { season ->
-                            IptvAction(season.name, onClick = { selectedSeason = season.number })
+                    IptvMetadataHeader(
+                        title = item.name, poster = item.posterUrl, year = item.year, rating = item.rating,
+                        plot = item.plot, kind = "PELÍCULA",
+                        onBack = { selectedVod = null },
+                        actionLabel = "REPRODUCIR",
+                        onAction = { onPlayVod(item) },
+                    )
+                }
+            } else {
+                val item = selectedSeries
+                if (item == null) {
+                    Text("${selectedSeriesItems.size} series", color = IptvDim, fontSize = 11.sp, modifier = Modifier.padding(bottom = 8.dp))
+                    LazyVerticalGrid(columns = GridCells.Adaptive(minSize = 112.dp), verticalArrangement = Arrangement.spacedBy(12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        gridItems(selectedSeriesItems, key = { it.id }) { series ->
+                            IptvPosterCard(series.name, series.posterUrl, series.year, {
+                                selectedSeason = null
+                                selectedSeries = series
+                                onSelectSeries(series.id)
+                            })
                         }
                     }
-                    val episodes = details.seasons.firstOrNull { it.number == selectedSeason }?.episodes
-                        ?: details.seasons.firstOrNull()?.episodes.orEmpty()
-                    LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                        items(episodes, key = { it.id }) { episode ->
-                            IptvAction("E${episode.episode.toString().padStart(2, '0')} · ${episode.name}", onClick = { onPlayEpisode(episode) })
+                } else {
+                    Column(Modifier.fillMaxSize()) {
+                        IptvMetadataHeader(
+                            title = item.name, poster = item.posterUrl, year = item.year, rating = item.rating,
+                            plot = item.plot, kind = "SERIE",
+                            onBack = { selectedSeries = null; selectedSeason = null; onBackToSeries() },
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        val details = state.selectedSeriesDetails
+                        if (state.loading && details == null) {
+                            Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = IptvAccent) }
+                        } else if (state.error != null && details == null) {
+                            Text(state.error, color = IptvDim)
+                        } else if (details != null) {
+                            Text("TEMPORADAS Y EPISODIOS", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp, modifier = Modifier.padding(bottom = 7.dp))
+                            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                details.seasons.forEach { season ->
+                                    IptvModeButton(season.name, selectedSeason == season.number || (selectedSeason == null && season.number == details.seasons.firstOrNull()?.number), onClick = { selectedSeason = season.number })
+                                }
+                            }
+                            val activeSeason = selectedSeason ?: details.seasons.firstOrNull()?.number
+                            val episodes = details.seasons.firstOrNull { it.number == activeSeason }?.episodes.orEmpty()
+                            LazyColumn(Modifier.weight(1f).padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                items(episodes, key = { it.id }) { episode ->
+                                    IptvAction("E${episode.episode.toString().padStart(2, '0')} · ${episode.name}   ▶", onClick = { onPlayEpisode(episode) })
+                                }
+                            }
                         }
                     }
                 }
@@ -634,6 +666,40 @@ private fun IptvVodSeriesPanel(
     }
 }
 
+@Composable
+private fun IptvMetadataHeader(
+    title: String,
+    poster: String?,
+    year: String?,
+    rating: String?,
+    plot: String?,
+    kind: String,
+    onBack: () -> Unit,
+    actionLabel: String? = null,
+    onAction: (() -> Unit)? = null,
+) {
+    Row(Modifier.fillMaxWidth().heightIn(min = 190.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        Column(Modifier.width(116.dp)) {
+            AsyncImage(poster, contentDescription = title, modifier = Modifier.fillMaxWidth().height(166.dp))
+        }
+        Column(Modifier.weight(1f).fillMaxHeight()) {
+            IptvAction("‹ VOLVER", onClick = onBack)
+            Spacer(Modifier.height(7.dp))
+            Text(kind, color = IptvAccent, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+            Text(title, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(top = 5.dp, bottom = 6.dp)) {
+                year?.takeIf { it.isNotBlank() }?.let { Text(it, color = IptvDim, fontSize = 11.sp) }
+                rating?.takeIf { it.isNotBlank() && it != "0" }?.let { Text("★ $it", color = IptvAccent, fontSize = 11.sp) }
+            }
+            Text(plot?.takeIf { it.isNotBlank() } ?: "Sin sinopsis disponible.", color = Color.White.copy(alpha = 0.88f), fontSize = 11.sp, maxLines = 5, overflow = TextOverflow.Ellipsis)
+            if (actionLabel != null && onAction != null) {
+                Spacer(Modifier.height(8.dp))
+                IptvAction("▶ $actionLabel", onClick = onAction)
+            }
+        }
+    }
+    Spacer(Modifier.height(8.dp))
+}
 @Composable
 private fun IptvPosterCard(title: String, poster: String?, year: String?, onClick: () -> Unit) {
     var focused by remember { mutableStateOf(false) }
