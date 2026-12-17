@@ -592,9 +592,9 @@ private fun IptvAction(title: String, onClick: () -> Unit) {
     Text(
         title,
         color = if (focused) Color.Black else Color.White,
-        fontSize = 14.sp,
-        modifier = Modifier.background(if (focused) Color(0xFFE7F1F7) else IptvPanel, RoundedCornerShape(10.dp))
-            .onFocusChanged { focused = it.isFocused }.tvClickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 10.dp),
+        fontSize = 12.sp,
+        modifier = Modifier.background(if (focused) Color(0xFFE7F1F7) else IptvPanel, RoundedCornerShape(9.dp))
+            .onFocusChanged { focused = it.isFocused }.tvClickable(onClick = onClick).padding(horizontal = 11.dp, vertical = 7.dp),
     )
 }
 
