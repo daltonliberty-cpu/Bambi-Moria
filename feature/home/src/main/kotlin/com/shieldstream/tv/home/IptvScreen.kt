@@ -238,9 +238,9 @@ internal fun IptvScreen(
                         IptvAction("Reintentar", onClick = viewModel::refresh)
                     }
                 } else {
-                    Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Column(Modifier.width(190.dp).fillMaxHeight().background(IptvPanel, RoundedCornerShape(16.dp)).border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(16.dp)).padding(9.dp)) {
-                            Text("GRUPOS", color = IptvDim, fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 12.dp, top = 10.dp, bottom = 12.dp))
+                    Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Column(Modifier.fillMaxWidth(0.25f).fillMaxHeight().background(IptvPanel, RoundedCornerShape(14.dp)).border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(14.dp)).padding(8.dp)) {
+                            Text("GRUPOS", color = IptvDim, fontSize = 9.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 8.dp, top = 7.dp, bottom = 8.dp))
                             LazyColumn(state = categoryListState, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 item(key = "favorite_channels") {
                                     IptvCategoryButton("★ Favoritos", showFavorites, { showFavorites = true; selectedCategoryId = null }, Modifier.focusRequester(focusRequester))
@@ -260,8 +260,8 @@ internal fun IptvScreen(
                                     (searchQuery.isBlank() || channel.name.contains(searchQuery.trim(), ignoreCase = true))
                             }
                         }
-                        Column(Modifier.weight(1f).fillMaxHeight().background(IptvPanel, RoundedCornerShape(16.dp)).padding(12.dp)) {
-                            OutlinedTextField(value = searchQuery, onValueChange = { searchQuery = it }, label = { Text("Buscar canal") }, singleLine = true, modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp))
+                        Column(Modifier.weight(1f).fillMaxHeight().background(IptvPanel, RoundedCornerShape(14.dp)).padding(10.dp)) {
+                            OutlinedTextField(value = searchQuery, onValueChange = { searchQuery = it }, label = { Text("Buscar canal", fontSize = 12.sp) }, singleLine = true, modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp))
                             Row(
                                 Modifier.fillMaxWidth().padding(start = 6.dp, end = 6.dp, bottom = 12.dp),
                                 verticalAlignment = Alignment.CenterVertically,
@@ -270,7 +270,7 @@ internal fun IptvScreen(
                                 Text(
                                     if (showFavorites) "Mis favoritos" else selectedCategoryId?.let { id -> visibleCategories.firstOrNull { it.id == id }?.name } ?: "Todos los canales",
                                     color = Color.White,
-                                    fontSize = 15.sp,
+                                    fontSize = 13.sp,
                                     fontWeight = FontWeight.SemiBold,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
@@ -290,16 +290,6 @@ internal fun IptvScreen(
                                     }
                                 }
                             }
-                        }
-                        val highlightedChannel = channels.firstOrNull { it.id == selectedChannelId } ?: channels.firstOrNull()
-                        Column(Modifier.width(205.dp).fillMaxHeight().background(IptvPanel, RoundedCornerShape(16.dp)).border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(16.dp)).padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Text("CANAL SELECCIONADO", color = IptvDim, fontSize = 9.sp, fontWeight = FontWeight.Bold)
-                            if (highlightedChannel != null) {
-                                Text(highlightedChannel.name, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                                Text("Disponible en la lista actual", color = IptvDim, fontSize = 10.sp)
-                                IptvAction("VER CANAL  ›", onClick = { openChannel(highlightedChannel) })
-                                IptvAction(if (highlightedChannel.id in favoriteIds) "Quitar de favoritos" else "Añadir a favoritos", onClick = { viewModel.toggleFavorite(highlightedChannel.id) })
-                            } else Text("Selecciona un canal de la lista para ver sus detalles.", color = IptvDim, fontSize = 14.sp)
                         }
                     }
                 }
@@ -573,11 +563,11 @@ private fun IptvChannelButton(channel: IptvChannel, favorite: Boolean, selected:
             .tvClickable(onClick = onClick)
             .padding(horizontal = 11.dp, vertical = 8.dp),
     ) {
-        Box(Modifier.size(width = 52.dp, height = 34.dp).background(Color(0xFF0A111C), RoundedCornerShape(9.dp)).padding(5.dp), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(width = 44.dp, height = 30.dp).background(Color(0xFF0A111C), RoundedCornerShape(9.dp)).padding(5.dp), contentAlignment = Alignment.Center) {
             AsyncImage(channel.iconUrl, contentDescription = null, modifier = Modifier.fillMaxSize())
         }
         Spacer(Modifier.width(10.dp))
-        Text(channel.name, color = Color.White, fontSize = 13.sp, fontWeight = if (focused) FontWeight.Bold else FontWeight.Medium,
+        Text(channel.name, color = Color.White, fontSize = 12.sp, fontWeight = if (focused) FontWeight.Bold else FontWeight.Medium,
             maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
         Text(if (favorite) "★" else "☆", color = if (favorite) IptvAccent else IptvDim, fontSize = 18.sp,
             modifier = Modifier.tvClickable(onClick = onFavorite).padding(horizontal = 12.dp))
