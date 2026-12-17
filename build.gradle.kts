@@ -52,6 +52,11 @@ subprojects {
         // Kotlin 2.x validates Java/Kotlin targets strictly, so keep only those
         // third-party top-level modules at JVM 1.8; D+ modules remain on 17.
         if (path != ":app" && !path.startsWith(":core:") && !path.startsWith(":feature:")) {
+            // SmartTube was built against OkHttp 3.x. Keep its module compile
+            // classpaths on that API while D+ itself continues using OkHttp 4.x.
+            configurations.configureEach {
+                resolutionStrategy.force("com.squareup.okhttp3:okhttp:3.12.13")
+            }
             plugins.withId("org.jetbrains.kotlin.android") {
                 tasks.withType<KotlinCompile>().configureEach {
                     compilerOptions.jvmTarget.set(JvmTarget.JVM_1_8)
