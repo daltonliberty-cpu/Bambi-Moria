@@ -1,6 +1,14 @@
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import org.jetbrains.kotlin.gradle.tasks.KotlinCompile
 
+// SmartTube ships a patched local Fragment 1.1.0 module. Prevent AndroidX's
+// remote Fragment artifact from being packaged alongside it (duplicate classes).
+allprojects {
+    configurations.configureEach {
+        exclude(group = "androidx.fragment", module = "fragment")
+    }
+}
+
 plugins {
     alias(libs.plugins.android.application) apply false
     alias(libs.plugins.android.library) apply false
