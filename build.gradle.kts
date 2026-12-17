@@ -23,7 +23,7 @@ subprojects {
             if (currentNamespace.isNullOrBlank()) {
                 val manifest = file("src/main/AndroidManifest.xml")
                 if (manifest.isFile) {
-                    val packageName = Regex("""package\\s*=\\s*["']([^"']+)["']""")
+                    val packageName = Regex("""package\s*=\s*["']([^"']+)["']""")
                         .find(manifest.readText())
                         ?.groupValues
                         ?.get(1)
