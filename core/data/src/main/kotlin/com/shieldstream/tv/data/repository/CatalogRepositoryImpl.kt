@@ -368,10 +368,10 @@ class CatalogRepositoryImpl @Inject constructor(
                 runtimeMinutes = d.episode_run_time.firstOrNull(),
                 genres = d.genres.map { it.name },
                 tagline = d.tagline?.takeIf { it.isNotBlank() },
-                seasons = if (item.iptvId != null) {
-                    runCatching { iptv.getSeriesDetails(item.iptvId).seasons.map { Season(it.number, it.name, it.episodes.size) } }
+                seasons = item.iptvId?.let { xtreamId ->
+                    runCatching { iptv.getSeriesDetails(xtreamId).seasons.map { Season(it.number, it.name, it.episodes.size) } }
                         .getOrDefault(emptyList())
-                } else d.seasons
+                } ?: d.seasons
                     .filter { it.season_number > 0 && it.episode_count > 0 }
                     .map { Season(it.season_number, it.name.ifBlank { tr("Temporada ${it.season_number}", "Season ${it.season_number}") }, it.episode_count) },
             )
@@ -433,8 +433,9 @@ class CatalogRepositoryImpl @Inject constructor(
     }
 
     override suspend fun getEpisodes(item: CatalogItem, season: Int): List<Episode> {
-        if (item.iptvId != null) {
-            return iptv.getSeriesDetails(item.iptvId).seasons.firstOrNull { it.number == season }?.episodes.orEmpty().map { e ->
+        val xtreamId = item.iptvId
+        if (xtreamId != null) {
+            return iptv.getSeriesDetails(xtreamId).seasons.firstOrNull { it.number == season }?.episodes.orEmpty().map { e ->
                 Episode(
                     season = e.season, number = e.episode, title = e.name, overview = "",
                     stillUrl = null, runtimeMinutes = null, iptvId = e.id, iptvExtension = e.extension,
