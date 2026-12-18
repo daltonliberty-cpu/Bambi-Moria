@@ -8,6 +8,7 @@ on:
       - release/dplus73-iptv-final23
       - integracion/smarttube-base286
       - fix/leanback-duplicate-333
+      - experiment/smarttube-unified-player
   pull_request:
     branches:
       - release/dplus73-iptv-final23
@@ -120,6 +121,16 @@ jobs:
 
       - name: Build signed release APK
         run: ./gradlew --no-daemon assembleRelease
+
+      - name: Build debug-only SmartTube engine test APK
+        run: ./gradlew --no-daemon assembleDebug
+
+      - name: Upload debug-only player test APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Dplus-player-engine-POC-debug-${{ github.run_number }}
+          path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
 
       - name: Prepare numbered APK
         shell: bash
