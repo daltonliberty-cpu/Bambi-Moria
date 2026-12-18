@@ -323,7 +323,10 @@ class CatalogRepositoryImpl @Inject constructor(
                 runtimeMinutes = d.episode_run_time.firstOrNull(),
                 genres = d.genres.map { it.name },
                 tagline = d.tagline?.takeIf { it.isNotBlank() },
-                seasons = d.seasons
+                seasons = if (item.iptvId != null) {
+                    runCatching { iptv.getSeriesDetails(item.iptvId).seasons.map { Season(it.number, it.name, it.episodes.size) } }
+                        .getOrDefault(emptyList())
+                } else d.seasons
                     .filter { it.season_number > 0 && it.episode_count > 0 }
                     .map { Season(it.season_number, it.name.ifBlank { tr("Temporada ${it.season_number}", "Season ${it.season_number}") }, it.episode_count) },
             )
@@ -385,6 +388,14 @@ class CatalogRepositoryImpl @Inject constructor(
     }
 
     override suspend fun getEpisodes(item: CatalogItem, season: Int): List<Episode> {
+        if (item.iptvId != null) {
+            return iptv.getSeriesDetails(item.iptvId).seasons.firstOrNull { it.number == season }?.episodes.orEmpty().map { e ->
+                Episode(
+                    season = e.season, number = e.episode, title = e.name, overview = "",
+                    stillUrl = null, runtimeMinutes = null, iptvId = e.id, iptvExtension = e.extension,
+                )
+            }
+        }
         val id = item.id.toIntOrNull() ?: return emptyList()
         return tmdb.tvSeason(id, season, key).episodes.map { e ->
             Episode(
@@ -399,6 +410,31 @@ class CatalogRepositoryImpl @Inject constructor(
     }
 
     override fun getStreams(item: CatalogItem, episode: Episode?): Flow<StreamResults> = channelFlow {
+        if (item.iptvId != null) {
+            val channel = if (item.type == MediaType.TV) {
+                val selected = episode ?: error(tr("Elige un episodio", "Pick an episode"))
+                val episodeId = selected.iptvId ?: error("No se encontró el episodio Xtream.")
+                iptv.getEpisodePlaybackChannel(
+                    com.shieldstream.tv.model.IptvEpisode(
+                        episodeId, selected.title, selected.season, selected.number,
+                        selected.iptvExtension ?: "mp4",
+                    ),
+                )
+            } else {
+                val vod = iptv.getVodItems().firstOrNull { it.id == item.iptvId }
+                    ?: error("La película IPTV ya no está disponible en la lista.")
+                iptv.getVodPlaybackChannel(vod)
+            }
+            send(StreamResults(listOf(
+                StreamSource(
+                    id = "XTREAM:${channel.id}", title = channel.name, infoHash = "xtream:${channel.id}",
+                    fileIdx = null, magnet = "", quality = Quality.fromName("IPTV"),
+                    hdrType = HdrType.SDR, sizeBytes = 0L, seeders = null, isCached = true,
+                    directUrl = channel.streamUrl, provider = "IPTV Xtream",
+                ),
+            )))
+            return@channelFlow
+        }
         // PeLis devuelve enlaces /play/ del addon. Se validan en ResolveStreamUseCase antes de reproducir.
         // PeLis resuelve enlaces del título ya seleccionado. En perfil infantil no amplía el catálogo:
         // solo consulta el elemento que el propio catálogo infantil ya ha permitido abrir.

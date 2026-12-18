@@ -236,14 +236,23 @@ class HomeViewModel @Inject constructor(
                     }
                     trakt.await() to pelis.await()
                 }
-                _uiState.value = if (pelisRows.isEmpty()) {
-                    HomeUiState.Error(tr("No se pudieron cargar los apartados de PeLis.", "Couldn't load PeLis sections."))
+                val iptvRows = withTimeoutOrNull(25_000) {
+                    runCatching { catalogRepository.getIptvRows(HomeFilter.ALL) }.getOrDefault(emptyList())
+                }.orEmpty()
+                _uiState.value = if (pelisRows.isEmpty() && iptvRows.isEmpty()) {
+                    HomeUiState.Error(tr("No se pudieron cargar los apartados de PeLis ni IPTV.", "Couldn't load PeLis or IPTV sections."))
                 } else {
-                    HomeUiState.Content(traktTopRows + pelisRows, featured.await())
+                    HomeUiState.Content(traktTopRows + pelisRows + iptvRows, featured.await())
                 }
                 prefetchOtherTabs()
             } else {
-                runCatching { catalogRepository.getHome(filter) }
+                runCatching {
+                    val catalogRows = catalogRepository.getHome(filter)
+                    val iptvRows = withTimeoutOrNull(25_000) {
+                        runCatching { catalogRepository.getIptvRows(filter) }.getOrDefault(emptyList())
+                    }.orEmpty()
+                    catalogRows + iptvRows
+                }
                     .onSuccess { rows ->
                         _uiState.value = if (rows.isEmpty()) {
                             HomeUiState.Error(tr("No se pudo cargar el catálogo. Revisa la conexión.", "Couldn't load the catalog. Check your connection."))

@@ -24,6 +24,9 @@ data class Episode(
     val overview: String,
     val stillUrl: String?,
     val runtimeMinutes: Int?,
+    /** Identificador del episodio Xtream y extensión para reproducirlo desde la ficha normal. */
+    val iptvId: String? = null,
+    val iptvExtension: String? = null,
 ) {
     val code: String get() = tr("T$season:E$number", "S$season:E$number")
 }
