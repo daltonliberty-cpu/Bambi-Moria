@@ -70,6 +70,7 @@ class CatalogRepositoryImpl @Inject constructor(
     private val profiles: com.shieldstream.tv.domain.ProfileRepository,
     private val moria: MoriaDatabaseReader,
     private val pelisApi: PelisApi,
+    private val iptv: com.shieldstream.tv.domain.IptvRepository,
 ) : CatalogRepository {
 
     /** Perfil infantil activo: Inicio, portada y búsqueda solo con contenido para niños. */
@@ -114,6 +115,50 @@ class CatalogRepositoryImpl @Inject constructor(
     override suspend fun getHome(filter: HomeFilter): List<CatalogRow> =
         if (kids) cachedHome("home_kids_${filter.name}") { loadHome(kidsRowsFor(filter)) }
         else cachedHome("home_${filter.name}") { loadHome(rowsFor(filter)) }
+
+    /**
+     * VOD de Xtream como filas normales. El ID TMDB sirve para metadatos;
+     * iptvId conserva el identificador original para reproducir desde Xtream.
+     * En perfiles infantiles no se importa un catálogo externo sin clasificación por edades.
+     */
+    override suspend fun getIptvRows(filter: HomeFilter): List<CatalogRow> {
+        if (kids || !iptv.isConfigured || key.isBlank()) return emptyList()
+        val movies = if (filter != HomeFilter.TV) runCatching { iptv.getVodItems() }.getOrDefault(emptyList()) else emptyList()
+        val shows = if (filter != HomeFilter.MOVIES) runCatching { iptv.getSeriesItems() }.getOrDefault(emptyList()) else emptyList()
+        suspend fun match(title: String, year: String?, type: MediaType, posterUrl: String?, overview: String?, rating: String?, id: String): CatalogItem? {
+            val query = listOf(title, year?.take(4)).filterNotNull().filter { it.isNotBlank() }.joinToString(" ")
+            val expected = if (type == MediaType.TV) "tv" else "movie"
+            val results = runCatching { tmdb.search(key, query).results }.getOrDefault(emptyList())
+            val normalized = title.lowercase().filter(Char::isLetterOrDigit)
+            val found = results.filter { it.media_type == expected }.maxByOrNull { result ->
+                val candidate = (result.title ?: result.name ?: "").lowercase().filter(Char::isLetterOrDigit)
+                when {
+                    candidate == normalized -> 100
+                    candidate.startsWith(normalized) || normalized.startsWith(candidate) -> 70
+                    candidate.contains(normalized) || normalized.contains(candidate) -> 50
+                    else -> 0
+                }
+            } ?: return null
+            val base = found.toCatalogItemOrNull() ?: return null
+            return base.copy(
+                title = title.ifBlank { base.title },
+                overview = overview?.takeIf { it.isNotBlank() } ?: base.overview,
+                posterUrl = base.posterUrl ?: posterUrl,
+                rating = rating?.toFloatOrNull() ?: base.rating,
+                iptvId = id,
+            )
+        }
+        val movieItems = movies.take(24).mapNotNull { item ->
+            runCatching { match(item.name, item.year, MediaType.MOVIE, item.posterUrl, item.plot, item.rating, item.id) }.getOrNull()
+        }
+        val seriesItems = shows.take(24).mapNotNull { item ->
+            runCatching { match(item.name, item.year, MediaType.TV, item.posterUrl, item.plot, item.rating, item.id) }.getOrNull()
+        }
+        return buildList {
+            if (movieItems.isNotEmpty()) add(CatalogRow("iptv_vod_movies", "Películas · IPTV", movieItems))
+            if (seriesItems.isNotEmpty()) add(CatalogRow("iptv_vod_series", "Series · IPTV", seriesItems))
+        }
+    }
 
     private suspend fun loadHome(specs: List<RowSpec>): List<CatalogRow> = coroutineScope {
         if (key.isBlank()) throw IllegalStateException(MISSING_TMDB_KEY)
