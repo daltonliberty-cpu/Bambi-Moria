@@ -94,6 +94,12 @@ dependencies {
     implementation(project(":feature:settings"))
     implementation(project(":smarttube"))
 
+    // Solo para la prueba aislada del motor ExoPlayer de SmartTube (no entra en release).
+    debugImplementation(project(":exoplayer-library-core"))
+    debugImplementation(project(":exoplayer-library-ui"))
+    debugImplementation(project(":exoplayer-library-hls"))
+    debugImplementation(project(":exoplayer-library-dash"))
+
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.compose.ui)
     implementation(libs.androidx.compose.foundation)
