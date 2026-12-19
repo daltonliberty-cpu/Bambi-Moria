@@ -258,7 +258,7 @@ internal fun IptvScreen(
                         state = state,
                         onPlayChannel = { channel -> selectedChannelId = channel.id; openChannel(channel) },
                         onPlayVod = { viewModel.playVod(it, onOpenChannel) },
-                        onSelectSeries = viewModel::loadSeriesDetails,
+                        onSelectSeries = { series -> viewModel.loadSeriesDetails(series) },
                     )
                 } else if (activeTab == "VOD" || activeTab == "SERIES") {
                     IptvVodSeriesPanel(
@@ -266,7 +266,7 @@ internal fun IptvScreen(
                         state = state,
                         onCategorySelected = { categoryId -> if (activeTab == "VOD") viewModel.selectVodCategory(categoryId) else viewModel.selectSeriesCategory(categoryId) },
                         onPlayVod = { viewModel.playVod(it, onOpenChannel) },
-                        onSelectSeries = viewModel::loadSeriesDetails,
+                        onSelectSeries = { series -> viewModel.loadSeriesDetails(series) },
                         onBackToSeries = viewModel::clearSeriesDetails,
                         onPlayEpisode = { viewModel.playEpisode(it, onOpenChannel) },
                     )
@@ -585,7 +585,7 @@ private fun IptvHomeHub(
     state: IptvUiState,
     onPlayChannel: (IptvChannel) -> Unit,
     onPlayVod: (IptvVodItem) -> Unit,
-    onSelectSeries: (String) -> Unit,
+    onSelectSeries: (IptvSeriesItem) -> Unit,
 ) {
     val channels = state.channels.sortedByDescending { state.channelPlayCounts[it.id] ?: 0 }
         .filter { (state.channelPlayCounts[it.id] ?: 0) > 0 }.take(12)
@@ -632,7 +632,7 @@ private fun IptvHomeHub(
         } else {
             LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 items(state.seriesItems.take(18), key = { "series-${it.id}" }) { item ->
-                    IptvPosterCard(item.name, item.posterUrl, item.year, { onSelectSeries(item.id) })
+                    IptvPosterCard(item.name, item.posterUrl, item.year, { onSelectSeries(item) })
                 }
             }
         }
@@ -644,7 +644,7 @@ private fun IptvVodSeriesPanel(
     state: IptvUiState,
     onCategorySelected: (String?) -> Unit,
     onPlayVod: (IptvVodItem) -> Unit,
-    onSelectSeries: (String) -> Unit,
+    onSelectSeries: (IptvSeriesItem) -> Unit,
     onBackToSeries: () -> Unit,
     onPlayEpisode: (IptvEpisode) -> Unit,
 ) {
@@ -679,7 +679,7 @@ private fun IptvVodSeriesPanel(
                 if (details == null) {
                     Text("${selectedSeriesItems.size} series", color = IptvDim, fontSize = 11.sp, modifier = Modifier.padding(bottom = 8.dp))
                     LazyVerticalGrid(columns = GridCells.Adaptive(minSize = 112.dp), verticalArrangement = Arrangement.spacedBy(12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        gridItems(selectedSeriesItems, key = { it.id }) { item -> IptvPosterCard(item.name, item.posterUrl, item.year, { selectedSeason = null; onSelectSeries(item.id) }) }
+                        gridItems(selectedSeriesItems, key = { it.id }) { item -> IptvPosterCard(item.name, item.posterUrl, item.year, { selectedSeason = null; onSelectSeries(item) }) }
                     }
                 } else {
                     IptvAction("‹ VOLVER A SERIES", onClick = onBackToSeries)
