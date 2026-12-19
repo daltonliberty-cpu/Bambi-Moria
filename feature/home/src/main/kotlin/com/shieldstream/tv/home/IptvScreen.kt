@@ -258,7 +258,7 @@ internal fun IptvScreen(
                         state = state,
                         onPlayChannel = { channel -> selectedChannelId = channel.id; openChannel(channel) },
                         onPlayVod = { viewModel.playVod(it, onOpenChannel) },
-                        onSelectSeries = { series -> viewModel.loadSeriesDetails(series) },
+                        onSelectSeries = { series -> viewModel.loadSeriesDetails(series.id) },
                     )
                 } else if (activeTab == "VOD" || activeTab == "SERIES") {
                     IptvVodSeriesPanel(
@@ -266,7 +266,7 @@ internal fun IptvScreen(
                         state = state,
                         onCategorySelected = { categoryId -> if (activeTab == "VOD") viewModel.selectVodCategory(categoryId) else viewModel.selectSeriesCategory(categoryId) },
                         onPlayVod = { viewModel.playVod(it, onOpenChannel) },
-                        onSelectSeries = { series -> viewModel.loadSeriesDetails(series) },
+                        onSelectSeries = { series -> viewModel.loadSeriesDetails(series.id) },
                         onBackToSeries = viewModel::clearSeriesDetails,
                         onPlayEpisode = { viewModel.playEpisode(it, onOpenChannel) },
                     )
