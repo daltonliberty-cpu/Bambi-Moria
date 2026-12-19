@@ -927,7 +927,7 @@ class IptvViewModel @Inject constructor(
                         wanted == found || found.contains(wanted) || wanted.contains(found)
                     }
                 if (tmdbItem == null) {
-                    Triple(null, providerDetails)
+                    Pair(null, providerDetails)
                 } else {
                     val tmdbDetails = catalogRepository.getDetails(tmdbItem)
                     val seasons = tmdbDetails.seasons
@@ -946,7 +946,7 @@ class IptvViewModel @Inject constructor(
                             }
                             IptvSeason(season.number, season.name, mergedEpisodes)
                         }
-                    Triple(tmdbDetails.item, IptvSeriesDetails(seasons))
+                    Pair(tmdbDetails.item, IptvSeriesDetails(seasons))
                 }
             }.onSuccess { (metadata, details) ->
                 _state.update { it.copy(loading = false, selectedSeriesMetadata = metadata, selectedSeriesDetails = details, error = null) }
