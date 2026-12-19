@@ -256,9 +256,6 @@ internal fun IptvScreen(
                 if (activeTab == "HOME") {
                     IptvHomeHub(
                         state = state,
-                        onOpenLive = { activeTab = "LIVE" },
-                        onOpenVod = { activeTab = "VOD" },
-                        onOpenSeries = { activeTab = "SERIES" },
                         onPlayChannel = { channel -> selectedChannelId = channel.id; openChannel(channel) },
                         onPlayVod = { viewModel.playVod(it, onOpenChannel) },
                         onSelectSeries = viewModel::loadSeriesDetails,
@@ -586,53 +583,14 @@ private fun IptvModeButton(title: String, selected: Boolean, onClick: () -> Unit
 @Composable
 private fun IptvHomeHub(
     state: IptvUiState,
-    onOpenLive: () -> Unit,
-    onOpenVod: () -> Unit,
-    onOpenSeries: () -> Unit,
     onPlayChannel: (IptvChannel) -> Unit,
     onPlayVod: (IptvVodItem) -> Unit,
     onSelectSeries: (String) -> Unit,
 ) {
-    val channels = state.channels.sortedByDescending { state.channelPlayCounts[it.id] ?: 0 }.filter { (state.channelPlayCounts[it.id] ?: 0) > 0 }.take(12)
+    val channels = state.channels.sortedByDescending { state.channelPlayCounts[it.id] ?: 0 }
+        .filter { (state.channelPlayCounts[it.id] ?: 0) > 0 }.take(12)
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-            Text("TU IPTV", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-            IptvAction("TODOS LOS CANALES  ›", onClick = onOpenLive)
-        }
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-            Text("PELÍCULAS VOD", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-            IptvAction("VER TODO  ›", onClick = onOpenVod)
-        }
-        if (state.vodItems.isEmpty() && state.loading) {
-            CircularProgressIndicator(color = IptvAccent)
-        } else if (state.vodItems.isEmpty()) {
-            Text("No hay películas VOD disponibles.", color = IptvDim, fontSize = 12.sp)
-        } else {
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                items(state.vodItems.take(18), key = { "vod-${it.id}" }) { item ->
-                    IptvPosterCard(item.name, item.posterUrl, item.year, { onPlayVod(item) })
-                }
-            }
-        }
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-            Text("SERIES", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-            IptvAction("VER TODO  ›", onClick = onOpenSeries)
-        }
-        if (state.seriesItems.isEmpty() && state.loading) {
-            CircularProgressIndicator(color = IptvAccent)
-        } else if (state.seriesItems.isEmpty()) {
-            Text("No hay series disponibles.", color = IptvDim, fontSize = 12.sp)
-        } else {
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                items(state.seriesItems.take(18), key = { "series-${it.id}" }) { item ->
-                    IptvPosterCard(item.name, item.posterUrl, item.year, { onSelectSeries(item.id) })
-                }
-            }
-        }
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-            Text("TUS CANALES MÁS VISTOS", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-            IptvAction("VER TODOS  ›", onClick = onOpenLive)
-        }
+        Text("TUS CANALES MÁS VISTOS", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
         if (channels.isEmpty()) {
             Text("Aún no hay historial de uso. Los canales que reproduzcas aparecerán aquí.", color = IptvDim, fontSize = 12.sp)
         } else {
@@ -651,14 +609,32 @@ private fun IptvHomeHub(
                 }
             }
         }
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-            Text("TELEVISIÓN EN DIRECTO", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-            IptvAction("VER GRUPOS Y CANALES  ›", onClick = onOpenLive)
+        Text("PELÍCULAS VOD", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+        if (state.vodItems.isEmpty() && state.loading) {
+            CircularProgressIndicator(color = IptvAccent)
+        } else if (state.vodItems.isEmpty()) {
+            Text("No hay películas VOD disponibles.", color = IptvDim, fontSize = 12.sp)
+        } else {
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                items(state.vodItems.take(18), key = { "vod-${it.id}" }) { item ->
+                    IptvPosterCard(item.name, item.posterUrl, item.year, { onPlayVod(item) })
+                }
+            }
         }
-        Text("Accede a todos los grupos, busca canales y consulta tus favoritos.", color = IptvDim, fontSize = 12.sp)
+        Text("SERIES", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+        if (state.seriesItems.isEmpty() && state.loading) {
+            CircularProgressIndicator(color = IptvAccent)
+        } else if (state.seriesItems.isEmpty()) {
+            Text("No hay series disponibles.", color = IptvDim, fontSize = 12.sp)
+        } else {
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                items(state.seriesItems.take(18), key = { "series-${it.id}" }) { item ->
+                    IptvPosterCard(item.name, item.posterUrl, item.year, { onSelectSeries(item.id) })
+                }
+            }
+        }
     }
 }
-
 @Composable
 private fun IptvVodSeriesPanel(
     tab: String,
