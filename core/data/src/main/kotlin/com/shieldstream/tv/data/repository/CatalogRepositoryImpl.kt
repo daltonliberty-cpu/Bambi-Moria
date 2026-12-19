@@ -434,9 +434,10 @@ class CatalogRepositoryImpl @Inject constructor(
                 runtimeMinutes = d.episode_run_time.firstOrNull(),
                 genres = d.genres.map { it.name },
                 tagline = d.tagline?.takeIf { it.isNotBlank() },
+                // Xtream es una fuente adicional: si no devuelve temporadas, conservar las de TMDB.
                 seasons = resolvedItem.iptvId?.let { xtreamId ->
                     runCatching { iptv.getSeriesDetails(xtreamId).seasons.map { Season(it.number, it.name, it.episodes.size) } }
-                        .getOrDefault(emptyList())
+                        .getOrNull()?.takeIf { it.isNotEmpty() }
                 } ?: d.seasons
                     .filter { it.season_number > 0 && it.episode_count > 0 }
                     .map { Season(it.season_number, it.name.ifBlank { tr("Temporada ${it.season_number}", "Season ${it.season_number}") }, it.episode_count) },
@@ -501,12 +502,17 @@ class CatalogRepositoryImpl @Inject constructor(
     override suspend fun getEpisodes(item: CatalogItem, season: Int): List<Episode> {
         val xtreamId = item.iptvId ?: findXtreamId(item)
         if (xtreamId != null) {
-            return iptv.getSeriesDetails(xtreamId).seasons.firstOrNull { it.number == season }?.episodes.orEmpty().map { e ->
-                Episode(
-                    season = e.season, number = e.episode, title = e.name, overview = "",
-                    stillUrl = null, runtimeMinutes = null, iptvId = e.id, iptvExtension = e.extension,
-                )
-            }
+            // Si Xtream no entrega episodios para esta temporada, no bloquear los episodios normales de TMDB.
+            val xtreamEpisodes = runCatching {
+                iptv.getSeriesDetails(xtreamId).seasons
+                    .firstOrNull { it.number == season }?.episodes.orEmpty().map { e ->
+                        Episode(
+                            season = e.season, number = e.episode, title = e.name, overview = "",
+                            stillUrl = null, runtimeMinutes = null, iptvId = e.id, iptvExtension = e.extension,
+                        )
+                    }
+            }.getOrDefault(emptyList())
+            if (xtreamEpisodes.isNotEmpty()) return xtreamEpisodes
         }
         val id = item.id.toIntOrNull() ?: return emptyList()
         return tmdb.tvSeason(id, season, key).episodes.map { e ->
