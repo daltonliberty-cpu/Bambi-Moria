@@ -211,13 +211,22 @@ class HomeViewModel @Inject constructor(
             // Portada semanal en paralelo; si falla, el Inicio sale igual (sin portada).
             val featured = async { runCatching { catalogRepository.getFeatured(filter) }.getOrDefault(emptyList()) }
             if (filter == HomeFilter.ALL) {
-                // Inicio: conserva la portada grande, pero sus filas son exclusivamente los apartados PeLis.
-                // Trakt y PeLis son independientes: pedir ambos a la vez reduce el tiempo de espera de Inicio.
-                val (traktTopRows, pelisRows) = coroutineScope {
+                // Orden de Inicio: Top 10, novedades generales de streaming en España y, al final,
+                // únicamente los dos carruseles de añadidos de PeLis.
+                val (traktTopRows, platformNewRows, pelisAddedRows) = coroutineScope {
                     val trakt = async {
                         withTimeoutOrNull(25_000) {
                             runCatching { traktRepository.getTraktRows().filter { it.style == RowStyle.TOP10 }.take(2) }
                                 .getOrDefault(emptyList())
+                        }.orEmpty()
+                    }
+                    val platforms = async {
+                        withTimeoutOrNull(35_000) {
+                            runCatching {
+                                catalogRepository.getHome(HomeFilter.ALL).filter {
+                                    it.id == "es_new_movies" || it.id == "es_new_tv"
+                                }
+                            }.getOrDefault(emptyList())
                         }.orEmpty()
                     }
                     val pelis = async {
@@ -226,20 +235,17 @@ class HomeViewModel @Inject constructor(
                                 listOf(
                                     CatalogRow("pelis_added_movies", "Películas añadidas · PeLis", catalogs.addedMovies),
                                     CatalogRow("pelis_added_series", "Series añadidas · PeLis", catalogs.addedSeries),
-                                    CatalogRow("pelis_new_movies", "Películas nuevas · PeLis", catalogs.newMovies),
-                                    CatalogRow("pelis_new_series", "Series nuevas · PeLis", catalogs.newSeries),
-                                    CatalogRow("pelis_all_movies", "Todas las películas · PeLis", catalogs.available.filter { it.type == MediaType.MOVIE }),
-                                    CatalogRow("pelis_all_series", "Todas las series · PeLis", catalogs.available.filter { it.type == MediaType.TV }),
                                 ).filter { it.items.isNotEmpty() }
                             }
                         }.orEmpty()
                     }
-                    trakt.await() to pelis.await()
+                    Triple(trakt.await(), platforms.await(), pelis.await())
                 }
-                _uiState.value = if (pelisRows.isEmpty()) {
-                    HomeUiState.Error(tr("No se pudieron cargar los apartados de PeLis.", "Couldn't load PeLis sections."))
+                val homeRows = traktTopRows + platformNewRows + pelisAddedRows
+                _uiState.value = if (homeRows.isEmpty()) {
+                    HomeUiState.Error(tr("No se pudieron cargar los apartados de Inicio.", "Couldn't load the Home sections."))
                 } else {
-                    HomeUiState.Content(traktTopRows + pelisRows, featured.await())
+                    HomeUiState.Content(homeRows, featured.await())
                 }
                 prefetchOtherTabs()
             } else {
