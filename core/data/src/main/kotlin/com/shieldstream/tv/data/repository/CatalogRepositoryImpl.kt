@@ -657,11 +657,13 @@ class CatalogRepositoryImpl @Inject constructor(
                     ps.all { done[it]?.isFailure == true } -> section to tr("No responde ahora mismo", "Not responding right now")
                     else -> section to tr("Sin fuentes para esto", "No sources for this")
                 }
-            }.toMap() + if (pelisSources.isEmpty()) {
-                mapOf("PeLis" to if (pelisResult.isFailure) tr("No responde ahora mismo", "Not responding right now") else tr("Sin fuentes para esto", "No sources for this"))
-            } else emptyMap() + if (iptv.isConfigured && xtreamSources.isEmpty()) {
-                mapOf("IPTV Xtream" to tr("Sin fuentes para esto", "No sources for this"))
-            } else emptyMap()
+            }.toMap() +
+                (if (pelisSources.isEmpty()) {
+                    mapOf("PeLis" to if (pelisResult.isFailure) tr("No responde ahora mismo", "Not responding right now") else tr("Sin fuentes para esto", "No sources for this"))
+                } else emptyMap()) +
+                (if (iptv.isConfigured && xtreamSources.isEmpty()) {
+                    mapOf("IPTV Xtream" to tr("Sin fuentes para esto", "No sources for this"))
+                } else emptyMap())
             return StreamResults(sources, unavailable, pending)
         }
         send(snapshot())
