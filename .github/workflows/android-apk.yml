@@ -118,3 +118,11 @@ jobs:
           path: release-apk/D+-candidate.apk
           if-no-files-found: error
 
+      - name: Publish D+ HORIZONTE 104 Release
+        if: github.event_name == 'push' && github.ref == 'refs/heads/release/dplus73-iptv-final23'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create v104 "release-apk/D+-candidate.apk" \\
+            --title "D+ HORIZONTE 104" \\
+            --notes "D+ HORIZONTE 104.\n\n- Portada IPTV renovada con canales más vistos y foco visible.\n- Fuentes ordenadas: Moria, PeLis, Peerflix y resto.\n- Carruseles de estrenos de plataformas disponibles en España: Películas nuevas y Series nuevas.\n- Se mantienen solo Películas añadidas y Series añadidas de PeLis.\n- applicationId: com.dalton.tv\n- versionCode/versionName: 104\n- Firma Ferdinand.\n- Tests unitarios y verificación de firma completados."
