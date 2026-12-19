@@ -596,9 +596,12 @@ private fun IptvHomeHub(
         } else {
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(channels, key = { "channel-${it.id}" }) { channel ->
+                    var focused by remember { mutableStateOf(false) }
                     Column(
-                        Modifier.width(150.dp).background(Color(0xFF101823), RoundedCornerShape(12.dp))
-                            .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(12.dp))
+                        Modifier.width(150.dp)
+                            .background(if (focused) IptvFocused else Color(0xFF101823), RoundedCornerShape(12.dp))
+                            .border(if (focused) 2.dp else 1.dp, if (focused) IptvAccent else Color.White.copy(alpha = 0.08f), RoundedCornerShape(12.dp))
+                            .onFocusChanged { focused = it.isFocused }
                             .tvClickable(onClick = { onPlayChannel(channel) }).padding(10.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
