@@ -23,6 +23,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.LocalContext
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -44,6 +45,10 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
 import javax.inject.Inject
 import android.util.Log
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
+import android.view.WindowManager
 
 @OptIn(UnstableApi::class)
 @Composable
@@ -56,9 +61,15 @@ fun IptvPlayerScreen(
     val error by viewModel.error.collectAsStateWithLifecycle()
     val isBuffering by viewModel.isBuffering.collectAsStateWithLifecycle()
     val screenView = LocalView.current
-    DisposableEffect(screenView) {
+    val activityWindow = LocalContext.current.findActivity()?.window
+    DisposableEffect(screenView, activityWindow) {
+        // Mantiene activa la pantalla y evita que Fire TV la considere inactiva durante IPTV.
         screenView.keepScreenOn = true
-        onDispose { screenView.keepScreenOn = false }
+        activityWindow?.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        onDispose {
+            screenView.keepScreenOn = false
+            activityWindow?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        }
     }
     var backHandled by remember { mutableStateOf(false) }
     var showChannelTitle by remember(channel.id, channel.streamUrl) { mutableStateOf(true) }
@@ -190,4 +201,11 @@ class IptvPlayerViewModel @Inject constructor(
         stop()
         super.onCleared()
     }
+}
+
+
+private tailrec fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
 }
