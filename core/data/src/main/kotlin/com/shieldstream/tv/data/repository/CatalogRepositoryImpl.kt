@@ -421,7 +421,7 @@ class CatalogRepositoryImpl @Inject constructor(
             return CatalogDetails(item = resolvedItem, seasons = seasons)
         }
         val id = resolvedItem.id.toIntOrNull() ?: return CatalogDetails(resolvedItem)
-        return if (item.type == MediaType.TV) {
+        return if (resolvedItem.type == MediaType.TV) {
             val d = tmdb.tvDetails(id, key)
             CatalogDetails(
                 item = item.copy(
