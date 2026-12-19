@@ -129,13 +129,13 @@ class CatalogRepositoryImpl @Inject constructor(
         val shows = if (filter != HomeFilter.MOVIES) runCatching { iptv.getSeriesItems() }.getOrDefault(emptyList()) else emptyList()
         // Xtream es la fuente del catálogo: TMDB solo enriquece metadatos cuando encuentra coincidencia.
         // Si TMDB no reconoce un título o no responde, la tarjeta IPTV no se descarta.
-        val lookupSlots = Semaphore(8)
+        val lookupSlots = Semaphore(12)
         suspend fun match(title: String, year: String?, type: MediaType, posterUrl: String?, overview: String?, rating: String?, id: String): CatalogItem {
             val query = listOf(title, year?.take(4)).filterNotNull().filter { it.isNotBlank() }.joinToString(" ")
             val expected = if (type == MediaType.TV) "tv" else "movie"
             val found = if (key.isBlank()) null else runCatching {
                 lookupSlots.withPermit {
-                    tmdb.search(key, query).results.filter { it.media_type == expected }.maxByOrNull { result ->
+                    withTimeout(4_000) { tmdb.search(key, query) }.results.filter { it.media_type == expected }.maxByOrNull { result ->
                         val normalized = title.lowercase().filter(Char::isLetterOrDigit)
                         val candidate = (result.title ?: result.name ?: "").lowercase().filter(Char::isLetterOrDigit)
                         when {
