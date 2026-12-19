@@ -173,12 +173,12 @@ class CatalogRepositoryImpl @Inject constructor(
         }
         val (movieItems, seriesItems) = coroutineScope {
             val movieTask = async {
-                movies.map { item ->
+                movies.take(24).map { item ->
                     async { runCatching { match(item.name, item.year, MediaType.MOVIE, item.posterUrl, item.plot, item.rating, item.id) }.getOrNull() }
                 }.awaitAll().filterNotNull()
             }
             val seriesTask = async {
-                shows.map { item ->
+                shows.take(24).map { item ->
                     async { runCatching { match(item.name, item.year, MediaType.TV, item.posterUrl, item.plot, item.rating, item.id) }.getOrNull() }
                 }.awaitAll().filterNotNull()
             }
