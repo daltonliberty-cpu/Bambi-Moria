@@ -385,9 +385,10 @@ class CatalogRepositoryImpl @Inject constructor(
     override suspend fun getDetails(item: CatalogItem): CatalogDetails {
         if (item.id.startsWith("tg_")) return CatalogDetails(item)
         // Títulos Xtream sin correspondencia en TMDB siguen teniendo ficha y temporadas.
-        if (item.iptvId != null && item.id.toLongOrNull() == null) {
+        val xtreamId = item.iptvId
+        if (xtreamId != null && item.id.toLongOrNull() == null) {
             val seasons = if (item.type == MediaType.TV) {
-                runCatching { iptv.getSeriesDetails(item.iptvId).seasons.map { Season(it.number, it.name, it.episodes.size) } }
+                runCatching { iptv.getSeriesDetails(xtreamId).seasons.map { Season(it.number, it.name, it.episodes.size) } }
                     .getOrDefault(emptyList())
             } else emptyList()
             return CatalogDetails(item = item, seasons = seasons)
