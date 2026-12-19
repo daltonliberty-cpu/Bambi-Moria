@@ -55,7 +55,9 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.sync.withPermit
 import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -122,37 +124,65 @@ class CatalogRepositoryImpl @Inject constructor(
      * En perfiles infantiles no se importa un catálogo externo sin clasificación por edades.
      */
     override suspend fun getIptvRows(filter: HomeFilter): List<CatalogRow> {
-        if (kids || !iptv.isConfigured || key.isBlank()) return emptyList()
+        if (kids || !iptv.isConfigured) return emptyList()
         val movies = if (filter != HomeFilter.TV) runCatching { iptv.getVodItems() }.getOrDefault(emptyList()) else emptyList()
         val shows = if (filter != HomeFilter.MOVIES) runCatching { iptv.getSeriesItems() }.getOrDefault(emptyList()) else emptyList()
-        suspend fun match(title: String, year: String?, type: MediaType, posterUrl: String?, overview: String?, rating: String?, id: String): CatalogItem? {
+        // Xtream es la fuente del catálogo: TMDB solo enriquece metadatos cuando encuentra coincidencia.
+        // Si TMDB no reconoce un título o no responde, la tarjeta IPTV no se descarta.
+        val lookupSlots = Semaphore(8)
+        suspend fun match(title: String, year: String?, type: MediaType, posterUrl: String?, overview: String?, rating: String?, id: String): CatalogItem {
             val query = listOf(title, year?.take(4)).filterNotNull().filter { it.isNotBlank() }.joinToString(" ")
             val expected = if (type == MediaType.TV) "tv" else "movie"
-            val results = runCatching { tmdb.search(key, query).results }.getOrDefault(emptyList())
-            val normalized = title.lowercase().filter(Char::isLetterOrDigit)
-            val found = results.filter { it.media_type == expected }.maxByOrNull { result ->
-                val candidate = (result.title ?: result.name ?: "").lowercase().filter(Char::isLetterOrDigit)
-                when {
-                    candidate == normalized -> 100
-                    candidate.startsWith(normalized) || normalized.startsWith(candidate) -> 70
-                    candidate.contains(normalized) || normalized.contains(candidate) -> 50
-                    else -> 0
+            val found = if (key.isBlank()) null else runCatching {
+                lookupSlots.withPermit {
+                    tmdb.search(key, query).results.filter { it.media_type == expected }.maxByOrNull { result ->
+                        val normalized = title.lowercase().filter(Char::isLetterOrDigit)
+                        val candidate = (result.title ?: result.name ?: "").lowercase().filter(Char::isLetterOrDigit)
+                        when {
+                            candidate == normalized -> 100
+                            candidate.startsWith(normalized) || normalized.startsWith(candidate) -> 70
+                            candidate.contains(normalized) || normalized.contains(candidate) -> 50
+                            else -> 0
+                        }
+                    }
                 }
-            } ?: return null
-            val base = found.toCatalogItemOrNull() ?: return null
-            return base.copy(
-                title = title.ifBlank { base.title },
-                overview = overview?.takeIf { it.isNotBlank() } ?: base.overview,
-                posterUrl = base.posterUrl ?: posterUrl,
-                rating = rating?.toFloatOrNull() ?: base.rating,
-                iptvId = id,
-            )
+            }.getOrNull()
+            val base = found?.toCatalogItemOrNull()
+            return if (base != null) {
+                base.copy(
+                    title = title.ifBlank { base.title },
+                    overview = overview?.takeIf { it.isNotBlank() } ?: base.overview,
+                    posterUrl = base.posterUrl ?: posterUrl,
+                    rating = rating?.toFloatOrNull() ?: base.rating,
+                    iptvId = id,
+                )
+            } else {
+                CatalogItem(
+                    id = "iptv_${if (type == MediaType.TV) "series" else "movie"}_$id",
+                    imdbId = null,
+                    type = type,
+                    title = title,
+                    overview = overview.orEmpty(),
+                    posterUrl = posterUrl,
+                    backdropUrl = null,
+                    year = year?.take(4)?.toIntOrNull(),
+                    rating = rating?.toFloatOrNull(),
+                    iptvId = id,
+                )
+            }
         }
-        val movieItems = movies.take(24).mapNotNull { item ->
-            runCatching { match(item.name, item.year, MediaType.MOVIE, item.posterUrl, item.plot, item.rating, item.id) }.getOrNull()
-        }
-        val seriesItems = shows.take(24).mapNotNull { item ->
-            runCatching { match(item.name, item.year, MediaType.TV, item.posterUrl, item.plot, item.rating, item.id) }.getOrNull()
+        val (movieItems, seriesItems) = coroutineScope {
+            val movieTask = async {
+                movies.map { item ->
+                    async { runCatching { match(item.name, item.year, MediaType.MOVIE, item.posterUrl, item.plot, item.rating, item.id) }.getOrNull() }
+                }.awaitAll().filterNotNull()
+            }
+            val seriesTask = async {
+                shows.map { item ->
+                    async { runCatching { match(item.name, item.year, MediaType.TV, item.posterUrl, item.plot, item.rating, item.id) }.getOrNull() }
+                }.awaitAll().filterNotNull()
+            }
+            movieTask.await() to seriesTask.await()
         }
         return buildList {
             if (movieItems.isNotEmpty()) add(CatalogRow("iptv_vod_movies", "Películas · IPTV", movieItems))
@@ -354,6 +384,14 @@ class CatalogRepositoryImpl @Inject constructor(
 
     override suspend fun getDetails(item: CatalogItem): CatalogDetails {
         if (item.id.startsWith("tg_")) return CatalogDetails(item)
+        // Títulos Xtream sin correspondencia en TMDB siguen teniendo ficha y temporadas.
+        if (item.iptvId != null && item.id.toLongOrNull() == null) {
+            val seasons = if (item.type == MediaType.TV) {
+                runCatching { iptv.getSeriesDetails(item.iptvId).seasons.map { Season(it.number, it.name, it.episodes.size) } }
+                    .getOrDefault(emptyList())
+            } else emptyList()
+            return CatalogDetails(item = item, seasons = seasons)
+        }
         val id = item.id.toIntOrNull() ?: return CatalogDetails(item)
         return if (item.type == MediaType.TV) {
             val d = tmdb.tvDetails(id, key)
@@ -456,7 +494,8 @@ class CatalogRepositoryImpl @Inject constructor(
     }
 
     override fun getStreams(item: CatalogItem, episode: Episode?): Flow<StreamResults> = channelFlow {
-        if (item.iptvId != null) {
+        // Xtream aporta una fuente más, pero no bloquea la consulta a Moria, PeLis ni Peerflix.
+        val xtreamSources = if (item.iptvId != null) runCatching {
             val channel = if (item.type == MediaType.TV) {
                 val selected = episode ?: error(tr("Elige un episodio", "Pick an episode"))
                 val episodeId = selected.iptvId ?: error("No se encontró el episodio Xtream.")
@@ -471,16 +510,15 @@ class CatalogRepositoryImpl @Inject constructor(
                     ?: error("La película IPTV ya no está disponible en la lista.")
                 iptv.getVodPlaybackChannel(vod)
             }
-            send(StreamResults(listOf(
+            listOf(
                 StreamSource(
                     id = "XTREAM:${channel.id}", title = channel.name, infoHash = "xtream:${channel.id}",
                     fileIdx = null, magnet = "", quality = Quality.fromName("IPTV"),
                     hdrType = HdrType.SDR, sizeBytes = 0L, seeders = null, isCached = true,
                     directUrl = channel.streamUrl, provider = "IPTV Xtream",
                 ),
-            )))
-            return@channelFlow
-        }
+            )
+        }.getOrDefault(emptyList()) else emptyList()
         // PeLis devuelve enlaces /play/ del addon. Se validan en ResolveStreamUseCase antes de reproducir.
         // PeLis resuelve enlaces del título ya seleccionado. En perfil infantil no amplía el catálogo:
         // solo consulta el elemento que el propio catálogo infantil ya ha permitido abrir.
@@ -563,9 +601,9 @@ class CatalogRepositoryImpl @Inject constructor(
         val lock = Mutex()
         // Secciones: Torrentio, AIOStreams, Moria y "The Pirate Bay".
         fun snapshot(): StreamResults {
-            val sources = pelisSources + moriaSources + providers.flatMap { p ->
+            val sources = moriaSources + pelisSources + providers.flatMap { p ->
                 done[p]?.getOrNull().orEmpty().map { it.copy(id = "${p.name}:${it.id}", provider = p.section, sourceProvider = p.name) }
-            }.distinctBy { it.provider + ":" + if (it.resolveUrl == null) it.infoHash.lowercase() else it.id }
+            }.let { xtreamSources + it }.distinctBy { it.provider + ":" + if (it.resolveUrl == null) it.infoHash.lowercase() else it.id }
             val sections = providers.groupBy { it.section }
             val withSources = sources.map { it.provider }.toSet()
             val pending = sections.filter { (_, ps) -> ps.any { it !in done } }.keys
