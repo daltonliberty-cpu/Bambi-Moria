@@ -382,18 +382,45 @@ class CatalogRepositoryImpl @Inject constructor(
         }
     }
 
+    /** Busca la ficha normal de TMDB en el catálogo Xtream para ofrecer IPTV como fuente adicional. */
+    private fun normalizeXtreamTitle(value: String): String =
+        value.lowercase()
+            .replace(Regex("\\s*[([]\\s*\\d{4}\\s*[)]]\\s*$"), "")
+            .filter(Char::isLetterOrDigit)
+
+    private suspend fun findXtreamId(item: CatalogItem): String? {
+        if (!iptv.isConfigured || item.title.isBlank()) return null
+        val candidates = runCatching {
+            if (item.type == MediaType.TV) {
+                iptv.getSeriesItems().map { Triple(it.id, it.name, it.year) }
+            } else {
+                iptv.getVodItems().map { Triple(it.id, it.name, it.year) }
+            }
+        }.getOrDefault(emptyList())
+        val title = normalizeXtreamTitle(item.title)
+        if (title.isBlank()) return null
+        val matches = candidates.filter { (_, name, year) ->
+            normalizeXtreamTitle(name) == title &&
+                (item.year == null || year.isNullOrBlank() ||
+                    item.year.toString() == year.take(4))
+        }
+        // Si hay varios candidatos indistinguibles, no asociar una fuente potencialmente incorrecta.
+        return matches.singleOrNull()?.first
+    }
+
     override suspend fun getDetails(item: CatalogItem): CatalogDetails {
         if (item.id.startsWith("tg_")) return CatalogDetails(item)
-        // Títulos Xtream sin correspondencia en TMDB siguen teniendo ficha y temporadas.
-        val xtreamId = item.iptvId
-        if (xtreamId != null && item.id.toLongOrNull() == null) {
-            val seasons = if (item.type == MediaType.TV) {
+        // También se asocian fichas normales de TMDB con Xtream, sin alterar su identidad TMDB.
+        val xtreamId = item.iptvId ?: findXtreamId(item)
+        val resolvedItem = if (item.iptvId == xtreamId) item else resolvedItem.copy(iptvId = xtreamId)
+        if (xtreamId != null && resolvedItem.id.toLongOrNull() == null) {
+            val seasons = if (resolvedItem.type == MediaType.TV) {
                 runCatching { iptv.getSeriesDetails(xtreamId).seasons.map { Season(it.number, it.name, it.episodes.size) } }
                     .getOrDefault(emptyList())
             } else emptyList()
-            return CatalogDetails(item = item, seasons = seasons)
+            return CatalogDetails(item = resolvedItem, seasons = seasons)
         }
-        val id = item.id.toIntOrNull() ?: return CatalogDetails(item)
+        val id = resolvedItem.id.toIntOrNull() ?: return CatalogDetails(resolvedItem)
         return if (item.type == MediaType.TV) {
             val d = tmdb.tvDetails(id, key)
             CatalogDetails(
@@ -407,7 +434,7 @@ class CatalogRepositoryImpl @Inject constructor(
                 runtimeMinutes = d.episode_run_time.firstOrNull(),
                 genres = d.genres.map { it.name },
                 tagline = d.tagline?.takeIf { it.isNotBlank() },
-                seasons = item.iptvId?.let { xtreamId ->
+                seasons = resolvedItem.iptvId?.let { xtreamId ->
                     runCatching { iptv.getSeriesDetails(xtreamId).seasons.map { Season(it.number, it.name, it.episodes.size) } }
                         .getOrDefault(emptyList())
                 } ?: d.seasons
@@ -472,7 +499,7 @@ class CatalogRepositoryImpl @Inject constructor(
     }
 
     override suspend fun getEpisodes(item: CatalogItem, season: Int): List<Episode> {
-        val xtreamId = item.iptvId
+        val xtreamId = item.iptvId ?: findXtreamId(item)
         if (xtreamId != null) {
             return iptv.getSeriesDetails(xtreamId).seasons.firstOrNull { it.number == season }?.episodes.orEmpty().map { e ->
                 Episode(
@@ -495,8 +522,9 @@ class CatalogRepositoryImpl @Inject constructor(
     }
 
     override fun getStreams(item: CatalogItem, episode: Episode?): Flow<StreamResults> = channelFlow {
-        // Xtream aporta una fuente más, pero no bloquea la consulta a Moria, PeLis ni Peerflix.
-        val xtreamSources = if (item.iptvId != null) runCatching {
+        // Xtream aporta una fuente también a las fichas normales de D+ cuando hay coincidencia exacta.
+        val xtreamId = item.iptvId ?: runCatching { findXtreamId(item) }.getOrNull()
+        val xtreamSources = if (xtreamId != null) runCatching {
             val channel = if (item.type == MediaType.TV) {
                 val selected = episode ?: error(tr("Elige un episodio", "Pick an episode"))
                 val episodeId = selected.iptvId ?: error("No se encontró el episodio Xtream.")
@@ -507,7 +535,7 @@ class CatalogRepositoryImpl @Inject constructor(
                     ),
                 )
             } else {
-                val vod = iptv.getVodItems().firstOrNull { it.id == item.iptvId }
+                val vod = iptv.getVodItems().firstOrNull { it.id == xtreamId }
                     ?: error("La película IPTV ya no está disponible en la lista.")
                 iptv.getVodPlaybackChannel(vod)
             }
