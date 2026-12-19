@@ -15,6 +15,10 @@ data class CatalogItem(
     val year: Int?,
     val rating: Float?,
     val genres: List<String> = emptyList(),
+    /** Plataformas españolas de suscripción que ofrecen el título. */
+    val providerNames: List<String> = emptyList(),
+    /** Fecha completa de estreno para ordenar novedades. */
+    val releaseDate: String? = null,
 ) {
     /** Clave única entre películas y series (TMDB reutiliza ids numéricos entre ambos). */
     val key: String get() = "${type.name}_$id"
