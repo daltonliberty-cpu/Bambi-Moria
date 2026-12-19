@@ -98,6 +98,25 @@ fun PosterCard(
                 modifier = Modifier.align(Alignment.Center).padding(8.dp),
             )
         }
+        if (item.providerNames.isNotEmpty()) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .padding(5.dp)
+                    .clip(RoundedCornerShape(4.dp))
+                    .background(Color.Black.copy(alpha = 0.82f))
+                    .padding(horizontal = 5.dp, vertical = 3.dp),
+            ) {
+                Text(
+                    text = item.providerNames.joinToString(" · "),
+                    color = Color.White,
+                    fontSize = 9.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
         overlay()
     }
 }

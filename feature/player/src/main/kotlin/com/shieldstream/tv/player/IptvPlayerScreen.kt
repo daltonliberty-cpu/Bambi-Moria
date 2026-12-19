@@ -63,8 +63,7 @@ fun IptvPlayerScreen(
     val screenView = LocalView.current
     val activityWindow = LocalContext.current.findActivity()?.window
     DisposableEffect(screenView, activityWindow) {
-        // La vista evita el apagado normal; la bandera de ventana también evita que Fire TV
-        // considere inactiva la pantalla mientras el reproductor IPTV está visible.
+        // Mantiene activa la pantalla y evita que Fire TV la considere inactiva durante IPTV.
         screenView.keepScreenOn = true
         activityWindow?.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         onDispose {
