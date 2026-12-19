@@ -1,11 +1,11 @@
 name: Build and Release D+ 103
-run-name: D+ Release 103 basada en #286
+run-name: D+ Release 103 basada en #286 basada en #286
 
 on:
   workflow_dispatch:
   push:
     branches:
-      - release/dplus286-v103
+      - release/dplus286-v103-286
 
 permissions:
   contents: write
@@ -115,13 +115,13 @@ jobs:
           path: release-apk/D+-Release-103.apk
           if-no-files-found: error
 
-      - name: Publish GitHub Release v103
+      - name: Publish GitHub Release v103-286
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v103
-          name: D+ Release 103
+          tag_name: v103-286
+          name: D+ Release 103 basada en #286
           body: |
-            D+ Release 103 basada exclusivamente en la versión estable #286 (64ac0676a3ea8067e0088ac819e5519ad92f92d9).
+            D+ Release 103 basada en #286 basada exclusivamente en la versión estable #286 (64ac0676a3ea8067e0088ac819e5519ad92f92d9).
 
             - Sin integrar cambios experimentales de Xtream VOD.
             - applicationId: com.dalton.tv
