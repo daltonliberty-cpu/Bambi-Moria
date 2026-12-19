@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.horizontalScroll
@@ -101,6 +102,7 @@ data class IptvUiState(
     val channels: List<IptvChannel> = emptyList(),
     val error: String? = null,
     val favoriteIds: Set<String> = emptySet(),
+    val channelPlayCounts: Map<String, Int> = emptyMap(),
     val secondaryCategories: List<IptvCategory> = emptyList(),
     val secondaryChannels: List<IptvChannel> = emptyList(),
     val playlistSources: List<IptvPlaylistSource> = emptyList(),
@@ -174,13 +176,14 @@ internal fun IptvScreen(
 
     fun openChannel(channel: IptvChannel) {
         if (selectedPlayerComponent == "internal") {
+            viewModel.recordChannelPlay(channel.id)
             onOpenChannel(channel)
             return
         }
         val selected = playerOptions.firstOrNull {
             "${it.activityInfo.packageName}/${it.activityInfo.name}" == selectedPlayerComponent
         }
-        if (selected != null) launchChannel(channel, selected)
+        if (selected != null) { viewModel.recordChannelPlay(channel.id); launchChannel(channel, selected) }
         else {
             if (selectedPlayerComponent != null) {
                 playerPrefs.edit().remove("component").remove("label").apply()
@@ -197,7 +200,7 @@ internal fun IptvScreen(
         selectedPlayerComponent = "internal"
         selectedPlayerLabel = "D+ (reproductor interno)"
         showPlayerPicker = false
-        pendingChannel?.let(onOpenChannel)
+        pendingChannel?.let { viewModel.recordChannelPlay(it.id); onOpenChannel(it) }
         pendingChannel = null
         playerError = null
     }
@@ -209,7 +212,7 @@ internal fun IptvScreen(
         selectedPlayerComponent = component
         selectedPlayerLabel = label
         showPlayerPicker = false
-        pendingChannel?.let { launchChannel(it, option) }
+        pendingChannel?.let { viewModel.recordChannelPlay(it.id); launchChannel(it, option) }
         pendingChannel = null
         playerError = null
     }
@@ -218,7 +221,7 @@ internal fun IptvScreen(
     var selectedCategoryId by rememberSaveable { mutableStateOf<String?>(null) }
     var selectedChannelId by rememberSaveable { mutableStateOf<String?>(null) }
     var showFavorites by rememberSaveable { mutableStateOf(false) }
-    var activeTab by rememberSaveable { mutableStateOf("LIVE") }
+    var activeTab by rememberSaveable { mutableStateOf("HOME") }
     var searchQuery by rememberSaveable { mutableStateOf("") }
     val favoriteIds = state.favoriteIds
     val focusRequester = remember { FocusRequester() }
@@ -227,8 +230,8 @@ internal fun IptvScreen(
 
     LaunchedEffect(state.configured) { if (!state.configured) showSetup = true }
     LaunchedEffect(activeTab) {
-        if (activeTab == "VOD") viewModel.refreshVod()
-        if (activeTab == "SERIES") viewModel.refreshSeries()
+        if (activeTab == "HOME" || activeTab == "VOD") viewModel.refreshVod()
+        if (activeTab == "HOME" || activeTab == "SERIES") viewModel.refreshSeries()
     }
     LaunchedEffect(visibleCategories) { if (selectedCategoryId !in visibleCategories.map { it.id }) selectedCategoryId = null }
 
@@ -245,11 +248,22 @@ internal fun IptvScreen(
         } else {
             Column(Modifier.fillMaxSize()) {
                 Row(Modifier.fillMaxWidth().padding(bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    IptvIconAction("DIRECTO", selected = activeTab == "LIVE", description = "Canales en directo", onClick = { activeTab = "LIVE" })
+                    IptvIconAction("INICIO", selected = activeTab == "HOME", description = "Inicio IPTV", onClick = { activeTab = "HOME" })
+                    IptvIconAction("DIRECTOS", selected = activeTab == "LIVE", description = "Canales en directo", onClick = { activeTab = "LIVE" })
                     IptvIconAction("VOD", selected = activeTab == "VOD", description = "VOD", onClick = { activeTab = "VOD" })
                     IptvIconAction("SERIES", selected = activeTab == "SERIES", description = "Series", onClick = { activeTab = "SERIES" })
                 }
-                if (activeTab != "LIVE") {
+                if (activeTab == "HOME") {
+                    IptvHomeHub(
+                        state = state,
+                        onOpenLive = { activeTab = "LIVE" },
+                        onOpenVod = { activeTab = "VOD" },
+                        onOpenSeries = { activeTab = "SERIES" },
+                        onPlayChannel = { channel -> selectedChannelId = channel.id; viewModel.recordChannelPlay(channel.id); openChannel(channel) },
+                        onPlayVod = { viewModel.playVod(it, onOpenChannel) },
+                        onSelectSeries = viewModel::loadSeriesDetails,
+                    )
+                } else if (activeTab == "VOD" || activeTab == "SERIES") {
                     IptvVodSeriesPanel(
                         tab = activeTab,
                         state = state,
@@ -570,6 +584,82 @@ private fun IptvModeButton(title: String, selected: Boolean, onClick: () -> Unit
 }
 
 @Composable
+private fun IptvHomeHub(
+    state: IptvUiState,
+    onOpenLive: () -> Unit,
+    onOpenVod: () -> Unit,
+    onOpenSeries: () -> Unit,
+    onPlayChannel: (IptvChannel) -> Unit,
+    onPlayVod: (IptvVodItem) -> Unit,
+    onSelectSeries: (String) -> Unit,
+) {
+    val channels = state.channels.sortedByDescending { state.channelPlayCounts[it.id] ?: 0 }.filter { (state.channelPlayCounts[it.id] ?: 0) > 0 }.take(12)
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+            Text("TU IPTV", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+            IptvAction("TODOS LOS CANALES  ›", onClick = onOpenLive)
+        }
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+            Text("PELÍCULAS VOD", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+            IptvAction("VER TODO  ›", onClick = onOpenVod)
+        }
+        if (state.vodItems.isEmpty() && state.loading) {
+            CircularProgressIndicator(color = IptvAccent)
+        } else if (state.vodItems.isEmpty()) {
+            Text("No hay películas VOD disponibles.", color = IptvDim, fontSize = 12.sp)
+        } else {
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                items(state.vodItems.take(18), key = { "vod-${it.id}" }) { item ->
+                    IptvPosterCard(item.name, item.posterUrl, item.year, { onPlayVod(item) })
+                }
+            }
+        }
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+            Text("SERIES", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+            IptvAction("VER TODO  ›", onClick = onOpenSeries)
+        }
+        if (state.seriesItems.isEmpty() && state.loading) {
+            CircularProgressIndicator(color = IptvAccent)
+        } else if (state.seriesItems.isEmpty()) {
+            Text("No hay series disponibles.", color = IptvDim, fontSize = 12.sp)
+        } else {
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                items(state.seriesItems.take(18), key = { "series-${it.id}" }) { item ->
+                    IptvPosterCard(item.name, item.posterUrl, item.year, { onSelectSeries(item.id) })
+                }
+            }
+        }
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+            Text("TUS CANALES MÁS VISTOS", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+            IptvAction("VER TODOS  ›", onClick = onOpenLive)
+        }
+        if (channels.isEmpty()) {
+            Text("Aún no hay historial de uso. Los canales que reproduzcas aparecerán aquí.", color = IptvDim, fontSize = 12.sp)
+        } else {
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(channels, key = { "channel-${it.id}" }) { channel ->
+                    Column(
+                        Modifier.width(150.dp).background(Color(0xFF101823), RoundedCornerShape(12.dp))
+                            .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(12.dp))
+                            .tvClickable(onClick = { onPlayChannel(channel) }).padding(10.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        AsyncImage(channel.iconUrl, contentDescription = channel.name, modifier = Modifier.size(66.dp))
+                        Text(channel.name, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Text("${state.channelPlayCounts[channel.id] ?: 0} reproducciones", color = IptvDim, fontSize = 10.sp)
+                    }
+                }
+            }
+        }
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+            Text("TELEVISIÓN EN DIRECTO", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+            IptvAction("VER GRUPOS Y CANALES  ›", onClick = onOpenLive)
+        }
+        Text("Accede a todos los grupos, busca canales y consulta tus favoritos.", color = IptvDim, fontSize = 12.sp)
+    }
+}
+
+@Composable
 private fun IptvVodSeriesPanel(
     tab: String,
     state: IptvUiState,
@@ -727,7 +817,9 @@ class IptvViewModel @Inject constructor(
 ) : ViewModel() {
     private val favoritesPrefs = context.getSharedPreferences("iptv_favorites", Context.MODE_PRIVATE)
     private val favorites = MutableStateFlow(favoritesPrefs.getStringSet("channel_ids", emptySet()).orEmpty().toSet())
-    private val _state = MutableStateFlow(IptvUiState(configured = repository.isConfigured, favoriteIds = favorites.value))
+    private val playCountsPrefs = context.getSharedPreferences("iptv_channel_usage", Context.MODE_PRIVATE)
+    private val playCounts = MutableStateFlow(playCountsPrefs.all.mapNotNull { (key, value) -> (value as? Int)?.let { key to it } }.toMap())
+    private val _state = MutableStateFlow(IptvUiState(configured = repository.isConfigured, favoriteIds = favorites.value, channelPlayCounts = playCounts.value))
     val state: StateFlow<IptvUiState> = _state.asStateFlow()
 
     private var selectedVodCategory: String? = null
@@ -773,6 +865,13 @@ class IptvViewModel @Inject constructor(
 
     fun playEpisode(episode: IptvEpisode, open: (IptvChannel) -> Unit) {
         viewModelScope.launch { runCatching { repository.getEpisodePlaybackChannel(episode) }.onSuccess(open).onFailure { e -> _state.update { it.copy(error = e.message) } } }
+    }
+
+    fun recordChannelPlay(id: String) {
+        val next = playCounts.value + (id to ((playCounts.value[id] ?: 0) + 1))
+        playCountsPrefs.edit().putInt(id, next.getValue(id)).apply()
+        playCounts.value = next
+        _state.update { it.copy(channelPlayCounts = next) }
     }
 
     fun toggleFavorite(id: String) {
