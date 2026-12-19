@@ -412,7 +412,7 @@ class CatalogRepositoryImpl @Inject constructor(
         if (item.id.startsWith("tg_")) return CatalogDetails(item)
         // También se asocian fichas normales de TMDB con Xtream, sin alterar su identidad TMDB.
         val xtreamId = item.iptvId ?: findXtreamId(item)
-        val resolvedItem = if (item.iptvId == xtreamId) item else resolvedItem.copy(iptvId = xtreamId)
+        val resolvedItem = if (item.iptvId == xtreamId) item else item.copy(iptvId = xtreamId)
         if (xtreamId != null && resolvedItem.id.toLongOrNull() == null) {
             val seasons = if (resolvedItem.type == MediaType.TV) {
                 runCatching { iptv.getSeriesDetails(xtreamId).seasons.map { Season(it.number, it.name, it.episodes.size) } }
@@ -424,10 +424,10 @@ class CatalogRepositoryImpl @Inject constructor(
         return if (resolvedItem.type == MediaType.TV) {
             val d = tmdb.tvDetails(id, key)
             CatalogDetails(
-                item = item.copy(
-                    imdbId = d.external_ids?.imdb_id ?: item.imdbId,
-                    overview = d.overview.ifBlank { item.overview },
-                    backdropUrl = d.backdrop_path?.let { backdrop(it) } ?: item.backdropUrl,
+                item = resolvedItem.copy(
+                    imdbId = d.external_ids?.imdb_id ?: resolvedItem.imdbId,
+                    overview = d.overview.ifBlank { resolvedItem.overview },
+                    backdropUrl = d.backdrop_path?.let { backdrop(it) } ?: resolvedItem.backdropUrl,
                 ),
                 logoUrl = pickLogo(d.images),
                 originalTitle = englishTitle(d.translations) ?: d.original_name,
@@ -444,10 +444,10 @@ class CatalogRepositoryImpl @Inject constructor(
         } else {
             val d = tmdb.movieDetails(id, key)
             CatalogDetails(
-                item = item.copy(
-                    imdbId = d.imdb_id ?: item.imdbId,
-                    overview = d.overview.ifBlank { item.overview },
-                    backdropUrl = d.backdrop_path?.let { backdrop(it) } ?: item.backdropUrl,
+                item = resolvedItem.copy(
+                    imdbId = d.imdb_id ?: resolvedItem.imdbId,
+                    overview = d.overview.ifBlank { resolvedItem.overview },
+                    backdropUrl = d.backdrop_path?.let { backdrop(it) } ?: resolvedItem.backdropUrl,
                 ),
                 logoUrl = pickLogo(d.images),
                 originalTitle = englishTitle(d.translations) ?: d.original_title,
