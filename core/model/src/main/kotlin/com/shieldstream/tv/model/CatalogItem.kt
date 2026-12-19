@@ -15,6 +15,8 @@ data class CatalogItem(
     val year: Int?,
     val rating: Float?,
     val genres: List<String> = emptyList(),
+    /** ID Xtream original: permite reproducir desde la ficha normal sin alterar el ID TMDB. */
+    val iptvId: String? = null,
 ) {
     /** Clave única entre películas y series (TMDB reutiliza ids numéricos entre ambos). */
     val key: String get() = "${type.name}_$id"

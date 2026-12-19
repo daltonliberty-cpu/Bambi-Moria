@@ -55,7 +55,9 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.sync.withPermit
 import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -70,6 +72,7 @@ class CatalogRepositoryImpl @Inject constructor(
     private val profiles: com.shieldstream.tv.domain.ProfileRepository,
     private val moria: MoriaDatabaseReader,
     private val pelisApi: PelisApi,
+    private val iptv: com.shieldstream.tv.domain.IptvRepository,
 ) : CatalogRepository {
 
     /** Perfil infantil activo: Inicio, portada y búsqueda solo con contenido para niños. */
@@ -114,6 +117,78 @@ class CatalogRepositoryImpl @Inject constructor(
     override suspend fun getHome(filter: HomeFilter): List<CatalogRow> =
         if (kids) cachedHome("home_kids_${filter.name}") { loadHome(kidsRowsFor(filter)) }
         else cachedHome("home_${filter.name}") { loadHome(rowsFor(filter)) }
+
+    /**
+     * VOD de Xtream como filas normales. El ID TMDB sirve para metadatos;
+     * iptvId conserva el identificador original para reproducir desde Xtream.
+     * En perfiles infantiles no se importa un catálogo externo sin clasificación por edades.
+     */
+    override suspend fun getIptvRows(filter: HomeFilter): List<CatalogRow> {
+        if (kids || !iptv.isConfigured) return emptyList()
+        val movies = if (filter != HomeFilter.TV) runCatching { iptv.getVodItems() }.getOrDefault(emptyList()) else emptyList()
+        val shows = if (filter != HomeFilter.MOVIES) runCatching { iptv.getSeriesItems() }.getOrDefault(emptyList()) else emptyList()
+        // Xtream es la fuente del catálogo: TMDB solo enriquece metadatos cuando encuentra coincidencia.
+        // Si TMDB no reconoce un título o no responde, la tarjeta IPTV no se descarta.
+        val lookupSlots = Semaphore(12)
+        suspend fun match(title: String, year: String?, type: MediaType, posterUrl: String?, overview: String?, rating: String?, id: String): CatalogItem {
+            val query = listOf(title, year?.take(4)).filterNotNull().filter { it.isNotBlank() }.joinToString(" ")
+            val expected = if (type == MediaType.TV) "tv" else "movie"
+            val found = if (key.isBlank()) null else runCatching {
+                lookupSlots.withPermit {
+                    withTimeout(4_000) { tmdb.search(key, query) }.results.filter { it.media_type == expected }.maxByOrNull { result ->
+                        val normalized = title.lowercase().filter(Char::isLetterOrDigit)
+                        val candidate = (result.title ?: result.name ?: "").lowercase().filter(Char::isLetterOrDigit)
+                        when {
+                            candidate == normalized -> 100
+                            candidate.startsWith(normalized) || normalized.startsWith(candidate) -> 70
+                            candidate.contains(normalized) || normalized.contains(candidate) -> 50
+                            else -> 0
+                        }
+                    }
+                }
+            }.getOrNull()
+            val base = found?.toCatalogItemOrNull()
+            return if (base != null) {
+                base.copy(
+                    title = title.ifBlank { base.title },
+                    overview = overview?.takeIf { it.isNotBlank() } ?: base.overview,
+                    posterUrl = base.posterUrl ?: posterUrl,
+                    rating = rating?.toFloatOrNull() ?: base.rating,
+                    iptvId = id,
+                )
+            } else {
+                CatalogItem(
+                    id = "iptv_${if (type == MediaType.TV) "series" else "movie"}_$id",
+                    imdbId = null,
+                    type = type,
+                    title = title,
+                    overview = overview.orEmpty(),
+                    posterUrl = posterUrl,
+                    backdropUrl = null,
+                    year = year?.take(4)?.toIntOrNull(),
+                    rating = rating?.toFloatOrNull(),
+                    iptvId = id,
+                )
+            }
+        }
+        val (movieItems, seriesItems) = coroutineScope {
+            val movieTask = async {
+                movies.take(24).map { item ->
+                    async { runCatching { match(item.name, item.year, MediaType.MOVIE, item.posterUrl, item.plot, item.rating, item.id) }.getOrNull() }
+                }.awaitAll().filterNotNull()
+            }
+            val seriesTask = async {
+                shows.take(24).map { item ->
+                    async { runCatching { match(item.name, item.year, MediaType.TV, item.posterUrl, item.plot, item.rating, item.id) }.getOrNull() }
+                }.awaitAll().filterNotNull()
+            }
+            movieTask.await() to seriesTask.await()
+        }
+        return buildList {
+            if (movieItems.isNotEmpty()) add(CatalogRow("iptv_vod_movies", "Películas · IPTV", movieItems))
+            if (seriesItems.isNotEmpty()) add(CatalogRow("iptv_vod_series", "Series · IPTV", seriesItems))
+        }
+    }
 
     private suspend fun loadHome(specs: List<RowSpec>): List<CatalogRow> = coroutineScope {
         if (key.isBlank()) throw IllegalStateException(MISSING_TMDB_KEY)
@@ -307,33 +382,73 @@ class CatalogRepositoryImpl @Inject constructor(
         }
     }
 
+    /** Busca la ficha normal de TMDB en el catálogo Xtream para ofrecer IPTV como fuente adicional. */
+    private fun normalizeXtreamTitle(value: String): String =
+        value.lowercase()
+            .replace(Regex("\\s*[([]\\s*\\d{4}\\s*[)]]\\s*$"), "")
+            .filter(Char::isLetterOrDigit)
+
+    private suspend fun findXtreamId(item: CatalogItem): String? {
+        if (!iptv.isConfigured || item.title.isBlank()) return null
+        val candidates = runCatching {
+            if (item.type == MediaType.TV) {
+                iptv.getSeriesItems().map { Triple(it.id, it.name, it.year) }
+            } else {
+                iptv.getVodItems().map { Triple(it.id, it.name, it.year) }
+            }
+        }.getOrDefault(emptyList())
+        val title = normalizeXtreamTitle(item.title)
+        if (title.isBlank()) return null
+        val matches = candidates.filter { (_, name, year) ->
+            normalizeXtreamTitle(name) == title &&
+                (item.year == null || year.isNullOrBlank() ||
+                    item.year.toString() == year.take(4))
+        }
+        // Si hay varios candidatos indistinguibles, no asociar una fuente potencialmente incorrecta.
+        return matches.singleOrNull()?.first
+    }
+
     override suspend fun getDetails(item: CatalogItem): CatalogDetails {
         if (item.id.startsWith("tg_")) return CatalogDetails(item)
-        val id = item.id.toIntOrNull() ?: return CatalogDetails(item)
-        return if (item.type == MediaType.TV) {
+        // También se asocian fichas normales de TMDB con Xtream, sin alterar su identidad TMDB.
+        val xtreamId = item.iptvId ?: findXtreamId(item)
+        val resolvedItem = if (item.iptvId == xtreamId) item else item.copy(iptvId = xtreamId)
+        if (xtreamId != null && resolvedItem.id.toLongOrNull() == null) {
+            val seasons = if (resolvedItem.type == MediaType.TV) {
+                runCatching { iptv.getSeriesDetails(xtreamId).seasons.map { Season(it.number, it.name, it.episodes.size) } }
+                    .getOrDefault(emptyList())
+            } else emptyList()
+            return CatalogDetails(item = resolvedItem, seasons = seasons)
+        }
+        val id = resolvedItem.id.toIntOrNull() ?: return CatalogDetails(resolvedItem)
+        return if (resolvedItem.type == MediaType.TV) {
             val d = tmdb.tvDetails(id, key)
             CatalogDetails(
-                item = item.copy(
-                    imdbId = d.external_ids?.imdb_id ?: item.imdbId,
-                    overview = d.overview.ifBlank { item.overview },
-                    backdropUrl = d.backdrop_path?.let { backdrop(it) } ?: item.backdropUrl,
+                item = resolvedItem.copy(
+                    imdbId = d.external_ids?.imdb_id ?: resolvedItem.imdbId,
+                    overview = d.overview.ifBlank { resolvedItem.overview },
+                    backdropUrl = d.backdrop_path?.let { backdrop(it) } ?: resolvedItem.backdropUrl,
                 ),
                 logoUrl = pickLogo(d.images),
                 originalTitle = englishTitle(d.translations) ?: d.original_name,
                 runtimeMinutes = d.episode_run_time.firstOrNull(),
                 genres = d.genres.map { it.name },
                 tagline = d.tagline?.takeIf { it.isNotBlank() },
-                seasons = d.seasons
+                // Xtream es una fuente adicional: si no devuelve temporadas, conservar las de TMDB.
+                seasons = resolvedItem.iptvId?.let { xtreamId ->
+                    runCatching { iptv.getSeriesDetails(xtreamId).seasons.map { Season(it.number, it.name, it.episodes.size) } }
+                        .getOrNull()?.takeIf { it.isNotEmpty() }
+                } ?: d.seasons
                     .filter { it.season_number > 0 && it.episode_count > 0 }
                     .map { Season(it.season_number, it.name.ifBlank { tr("Temporada ${it.season_number}", "Season ${it.season_number}") }, it.episode_count) },
             )
         } else {
             val d = tmdb.movieDetails(id, key)
             CatalogDetails(
-                item = item.copy(
-                    imdbId = d.imdb_id ?: item.imdbId,
-                    overview = d.overview.ifBlank { item.overview },
-                    backdropUrl = d.backdrop_path?.let { backdrop(it) } ?: item.backdropUrl,
+                item = resolvedItem.copy(
+                    imdbId = d.imdb_id ?: resolvedItem.imdbId,
+                    overview = d.overview.ifBlank { resolvedItem.overview },
+                    backdropUrl = d.backdrop_path?.let { backdrop(it) } ?: resolvedItem.backdropUrl,
                 ),
                 logoUrl = pickLogo(d.images),
                 originalTitle = englishTitle(d.translations) ?: d.original_title,
@@ -385,6 +500,20 @@ class CatalogRepositoryImpl @Inject constructor(
     }
 
     override suspend fun getEpisodes(item: CatalogItem, season: Int): List<Episode> {
+        val xtreamId = item.iptvId ?: findXtreamId(item)
+        if (xtreamId != null) {
+            // Si Xtream no entrega episodios para esta temporada, no bloquear los episodios normales de TMDB.
+            val xtreamEpisodes = runCatching {
+                iptv.getSeriesDetails(xtreamId).seasons
+                    .firstOrNull { it.number == season }?.episodes.orEmpty().map { e ->
+                        Episode(
+                            season = e.season, number = e.episode, title = e.name, overview = "",
+                            stillUrl = null, runtimeMinutes = null, iptvId = e.id, iptvExtension = e.extension,
+                        )
+                    }
+            }.getOrDefault(emptyList())
+            if (xtreamEpisodes.isNotEmpty()) return xtreamEpisodes
+        }
         val id = item.id.toIntOrNull() ?: return emptyList()
         return tmdb.tvSeason(id, season, key).episodes.map { e ->
             Episode(
@@ -399,6 +528,41 @@ class CatalogRepositoryImpl @Inject constructor(
     }
 
     override fun getStreams(item: CatalogItem, episode: Episode?): Flow<StreamResults> = channelFlow {
+        // Xtream aporta una fuente también a las fichas normales de D+ cuando hay coincidencia exacta.
+        val xtreamId = item.iptvId ?: runCatching { findXtreamId(item) }.getOrNull()
+        val xtreamSources = if (xtreamId != null) runCatching {
+            val channel = if (item.type == MediaType.TV) {
+                val selected = episode ?: error(tr("Elige un episodio", "Pick an episode"))
+                // Las fichas normales usan episodios TMDB (sin iptvId). Si la serie coincide con Xtream,
+                // localizar el episodio por temporada/número para añadir IPTV como fuente adicional.
+                val xtreamEpisode = selected.iptvId?.let { episodeId ->
+                    com.shieldstream.tv.model.IptvEpisode(
+                        episodeId, selected.title, selected.season, selected.number,
+                        selected.iptvExtension ?: "mp4",
+                    )
+                } ?: iptv.getSeriesDetails(xtreamId).seasons
+                    .firstOrNull { it.number == selected.season }?.episodes
+                    ?.firstOrNull { it.season == selected.season && it.episode == selected.number }
+                    ?.let { e ->
+                        com.shieldstream.tv.model.IptvEpisode(
+                            e.id, e.name, e.season, e.episode, e.extension,
+                        )
+                    } ?: error("No se encontró el episodio equivalente en Xtream.")
+                iptv.getEpisodePlaybackChannel(xtreamEpisode)
+            } else {
+                val vod = iptv.getVodItems().firstOrNull { it.id == xtreamId }
+                    ?: error("La película IPTV ya no está disponible en la lista.")
+                iptv.getVodPlaybackChannel(vod)
+            }
+            listOf(
+                StreamSource(
+                    id = "XTREAM:${channel.id}", title = channel.name, infoHash = "xtream:${channel.id}",
+                    fileIdx = null, magnet = "", quality = Quality.fromName("IPTV"),
+                    hdrType = HdrType.SDR, sizeBytes = 0L, seeders = null, isCached = true,
+                    directUrl = channel.streamUrl, provider = "IPTV Xtream",
+                ),
+            )
+        }.getOrDefault(emptyList()) else emptyList()
         // PeLis devuelve enlaces /play/ del addon. Se validan en ResolveStreamUseCase antes de reproducir.
         // PeLis resuelve enlaces del título ya seleccionado. En perfil infantil no amplía el catálogo:
         // solo consulta el elemento que el propio catálogo infantil ya ha permitido abrir.
@@ -481,9 +645,9 @@ class CatalogRepositoryImpl @Inject constructor(
         val lock = Mutex()
         // Secciones: Torrentio, AIOStreams, Moria y "The Pirate Bay".
         fun snapshot(): StreamResults {
-            val sources = pelisSources + moriaSources + providers.flatMap { p ->
+            val sources = moriaSources + pelisSources + providers.flatMap { p ->
                 done[p]?.getOrNull().orEmpty().map { it.copy(id = "${p.name}:${it.id}", provider = p.section, sourceProvider = p.name) }
-            }.distinctBy { it.provider + ":" + if (it.resolveUrl == null) it.infoHash.lowercase() else it.id }
+            }.let { xtreamSources + it }.distinctBy { it.provider + ":" + if (it.resolveUrl == null) it.infoHash.lowercase() else it.id }
             val sections = providers.groupBy { it.section }
             val withSources = sources.map { it.provider }.toSet()
             val pending = sections.filter { (_, ps) -> ps.any { it !in done } }.keys
@@ -493,9 +657,13 @@ class CatalogRepositoryImpl @Inject constructor(
                     ps.all { done[it]?.isFailure == true } -> section to tr("No responde ahora mismo", "Not responding right now")
                     else -> section to tr("Sin fuentes para esto", "No sources for this")
                 }
-            }.toMap() + if (pelisSources.isEmpty()) {
-                mapOf("PeLis" to if (pelisResult.isFailure) tr("No responde ahora mismo", "Not responding right now") else tr("Sin fuentes para esto", "No sources for this"))
-            } else emptyMap()
+            }.toMap() +
+                (if (pelisSources.isEmpty()) {
+                    mapOf("PeLis" to if (pelisResult.isFailure) tr("No responde ahora mismo", "Not responding right now") else tr("Sin fuentes para esto", "No sources for this"))
+                } else emptyMap()) +
+                (if (iptv.isConfigured && xtreamSources.isEmpty()) {
+                    mapOf("IPTV Xtream" to tr("Sin fuentes para esto", "No sources for this"))
+                } else emptyMap())
             return StreamResults(sources, unavailable, pending)
         }
         send(snapshot())

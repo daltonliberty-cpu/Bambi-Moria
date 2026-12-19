@@ -21,7 +21,7 @@ class PrioritizeSourcesUseCase {
         preferSpanish: Boolean = false,
     ): List<StreamSource> {
         return sources.sortedWith(
-            compareBy<StreamSource> { when { it.provider.equals("PeLis", true) -> 0; it.provider.startsWith("Moria", true) -> 1; else -> 2 } }
+            compareBy<StreamSource> { when { it.provider.startsWith("Moria", true) -> 0; it.provider.equals("PeLis", true) -> 1; it.provider.contains("Peerflix", true) -> 2; else -> 3 } }
                 .thenByDescending<StreamSource> { if (preferCached) it.isCached else true }
                 .thenByDescending { if (preferSpanish) it.spanishAudioScore else 0 }
                 // AV1 = decodificación por CPU: solo si no hay nada por hardware.

@@ -6,9 +6,11 @@ on:
   push:
     branches:
       - release/dplus73-iptv-final23
+      - feature/iptv-vod-catalog-from-286
   pull_request:
     branches:
       - release/dplus73-iptv-final23
+      - feature/iptv-vod-catalog-from-286
 
 permissions:
   contents: write

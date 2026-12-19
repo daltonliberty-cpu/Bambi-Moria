@@ -632,9 +632,9 @@ private fun SourcesPanel(
 ) {
     val firstRequester = remember { FocusRequester() }
     val sources = (state.sources as? SourcesState.Ready)?.sources.orEmpty()
-    // PeLis no forma parte de los buscadores configurables, pero su sección debe permanecer visible
-    // aunque un título concreto no tenga enlaces del addon.
-    val order = (SourceProvider.entries.map { it.section } + "PeLis").distinct()
+    // Orden visible de las fuentes: Moria → PeLis → Peerflix → resto de proveedores.
+    // Xtream se integra como una fuente normal, al final del resto, sin crear un apartado de catálogo independiente.
+    val order = (listOf("Moria", "PeLis", "Peerflix", "IPTV Xtream") + SourceProvider.entries.map { it.section }).distinct()
     val pending = (state.sources as? SourcesState.Ready)?.pending.orEmpty()
     val unavailable = (state.sources as? SourcesState.Ready)?.unavailable.orEmpty() +
         pending.associateWith { tr("Buscando…", "Searching…") }

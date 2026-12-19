@@ -17,6 +17,9 @@ interface CatalogRepository {
     /** Filas de la pantalla principal para el filtro dado. */
     suspend fun getHome(filter: HomeFilter): List<CatalogRow>
 
+    /** VOD y series Xtream transformados en tarjetas TMDB para las filas normales de D+. */
+    suspend fun getIptvRows(filter: HomeFilter): List<CatalogRow>
+
     /**
      * Portada grande del Inicio: hasta 5 destacados ("Recién llegada", "La más popular"…). Se eligen el
      * cada vez que se inicia la app y se mantienen durante esa sesión.
