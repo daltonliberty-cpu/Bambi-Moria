@@ -108,6 +108,7 @@ class CatalogRepositoryImpl @Inject constructor(
         val id: String,
         val title: String,
         val style: RowStyle = RowStyle.POSTER,
+        val keepOrder: Boolean = false,
         val load: suspend () -> List<CatalogItem>,
     )
 
@@ -124,7 +125,11 @@ class CatalogRepositoryImpl @Inject constructor(
                         val items = spec.load().filter { it.posterUrl != null }
                         // Cada proceso de D+ elige una muestra y un orden distintos para las filas normales.
                         // El Top 10 conserva su clasificación y "Seguir viendo"/listas personales no pasan por aquí.
-                        val limited = if (spec.style == RowStyle.TOP10) items.take(10) else items.shuffled().take(15)
+                        val limited = when {
+                            spec.style == RowStyle.TOP10 -> items.take(10)
+                            spec.keepOrder -> items.take(15)
+                            else -> items.shuffled().take(15)
+                        }
                         CatalogRow(spec.id, spec.title, limited, spec.style)
                     }.getOrNull()
                 }
@@ -163,6 +168,77 @@ class CatalogRepositoryImpl @Inject constructor(
             RowSpec(id, title, style) { movie(extra) }
         fun tvRow(id: String, title: String, extra: Map<String, String>, style: RowStyle = RowStyle.POSTER) =
             RowSpec(id, title, style) { tv(extra) }
+        val streamingProviderNames = setOf(
+            "netflix", "max", "hbo max", "disney+", "disney plus",
+            "amazon prime video", "prime video", "apple tv+", "apple tv",
+            "skyshowtime", "filmin", "atresplayer", "mubi",
+        )
+        val streamingMovies: suspend () -> List<CatalogItem> = {
+            val providers = tmdb.movieWatchProviders(key, "ES").results
+                .filter { it.provider_name.trim().lowercase(java.util.Locale.ROOT) in streamingProviderNames }
+            coroutineScope {
+                providers.map { provider ->
+                    async {
+                        tmdb.discoverMovieQuery(
+                            key,
+                            mapOf(
+                                "watch_region" to "ES",
+                                "with_watch_providers" to provider.provider_id.toString(),
+                                "with_watch_monetization_types" to "flatrate",
+                                "sort_by" to "primary_release_date.desc",
+                                "primary_release_date.gte" to "2024-01-01",
+                                "primary_release_date.lte" to today,
+                                "include_adult" to "false",
+                                "vote_count.gte" to "2",
+                            ),
+                        ).results.map { dto ->
+                            dto.toCatalogItem().copy(
+                                providerNames = listOf(provider.provider_name),
+                                releaseDate = dto.release_date,
+                            )
+                        }
+                    }
+                }.awaitAll().flatten()
+                    .groupBy { it.key }
+                    .map { (_, copies) ->
+                        copies.first().copy(providerNames = copies.flatMap { it.providerNames }.distinct())
+                    }
+                    .sortedByDescending { it.releaseDate.orEmpty() }
+            }
+        }
+        val streamingTv: suspend () -> List<CatalogItem> = {
+            val providers = tmdb.tvWatchProviders(key, "ES").results
+                .filter { it.provider_name.trim().lowercase(java.util.Locale.ROOT) in streamingProviderNames }
+            coroutineScope {
+                providers.map { provider ->
+                    async {
+                        tmdb.discoverTvQuery(
+                            key,
+                            mapOf(
+                                "watch_region" to "ES",
+                                "with_watch_providers" to provider.provider_id.toString(),
+                                "with_watch_monetization_types" to "flatrate",
+                                "sort_by" to "first_air_date.desc",
+                                "first_air_date.gte" to "2024-01-01",
+                                "first_air_date.lte" to today,
+                                "include_adult" to "false",
+                                "vote_count.gte" to "2",
+                            ),
+                        ).results.map { dto ->
+                            dto.toCatalogItem().copy(
+                                providerNames = listOf(provider.provider_name),
+                                releaseDate = dto.first_air_date,
+                            )
+                        }
+                    }
+                }.awaitAll().flatten()
+                    .groupBy { it.key }
+                    .map { (_, copies) ->
+                        copies.first().copy(providerNames = copies.flatMap { it.providerNames }.distinct())
+                    }
+                    .sortedByDescending { it.releaseDate.orEmpty() }
+            }
+        }
         val recentMovies = mapOf(
             "sort_by" to "primary_release_date.desc",
             "primary_release_date.lte" to today,
@@ -179,12 +255,12 @@ class CatalogRepositoryImpl @Inject constructor(
         val popularTv = mapOf("sort_by" to "popularity.desc", "vote_count.gte" to "3")
         return when (filter) {
             HomeFilter.ALL -> listOf(
-                movieRow("es_new_movies", tr("Novedades de películas en España", "New movies in Spain"), recentMovies),
-                tvRow("es_new_tv", tr("Novedades de series disponibles en España", "New shows available in Spain"), recentTv),
-                tvRow("es_random_tv", tr("Series al azar · Todos los tiempos", "Random shows · All time"), randomTv),
-                movieRow("es_random_movies", tr("Películas al azar · Todos los tiempos", "Random movies · All time"), randomMovies),
                 movieRow("top10_movies", tr("Top 10 películas en España", "Top 10 movies in Spain"), popularMovies, RowStyle.TOP10),
                 tvRow("top10_tv", tr("Top 10 series en España", "Top 10 shows in Spain"), popularTv, RowStyle.TOP10),
+                RowSpec("es_new_movies", tr("Películas nuevas", "New movies"), keepOrder = true) { streamingMovies() },
+                RowSpec("es_new_tv", tr("Series nuevas", "New series"), keepOrder = true) { streamingTv() },
+                tvRow("es_random_tv", tr("Series al azar · Todos los tiempos", "Random shows · All time"), randomTv),
+                movieRow("es_random_movies", tr("Películas al azar · Todos los tiempos", "Random movies · All time"), randomMovies),
                 movieRow("action", tr("Acción", "Action"), popularMovies + ("with_genres" to "28")),
                 movieRow("scifi", tr("Ciencia ficción", "Sci-fi"), popularMovies + ("with_genres" to "878")),
                 movieRow("comedy", tr("Comedias", "Comedies"), popularMovies + ("with_genres" to "35")),
@@ -869,6 +945,7 @@ class CatalogRepositoryImpl @Inject constructor(
         backdropUrl = backdrop_path?.let { backdrop(it) },
         year = release_date?.take(4)?.toIntOrNull(),
         rating = vote_average.toFloat(),
+        releaseDate = release_date,
     )
 
     private fun TmdbTvDto.toCatalogItem(): CatalogItem = CatalogItem(
@@ -881,6 +958,7 @@ class CatalogRepositoryImpl @Inject constructor(
         backdropUrl = backdrop_path?.let { backdrop(it) },
         year = first_air_date?.take(4)?.toIntOrNull(),
         rating = vote_average.toFloat(),
+        releaseDate = first_air_date,
     )
 
     private fun TmdbSearchResultDto.toCatalogItemOrNull(): CatalogItem? {
