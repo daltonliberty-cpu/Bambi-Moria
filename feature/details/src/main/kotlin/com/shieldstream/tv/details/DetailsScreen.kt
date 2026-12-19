@@ -634,7 +634,7 @@ private fun SourcesPanel(
     val sources = (state.sources as? SourcesState.Ready)?.sources.orEmpty()
     // PeLis no forma parte de los buscadores configurables, pero su sección debe permanecer visible
     // aunque un título concreto no tenga enlaces del addon.
-    val order = (SourceProvider.entries.map { it.section } + "PeLis").distinct()
+    val order = (listOf("Moria", "PeLis", "Peerflix") + SourceProvider.entries.map { it.section }.filterNot { it == "Moria" || it == "PeLis" || it == "Peerflix" }).distinct()
     val pending = (state.sources as? SourcesState.Ready)?.pending.orEmpty()
     val unavailable = (state.sources as? SourcesState.Ready)?.unavailable.orEmpty() +
         pending.associateWith { tr("Buscando…", "Searching…") }
