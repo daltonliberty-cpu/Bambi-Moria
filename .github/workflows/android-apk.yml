@@ -1,14 +1,11 @@
-name: Build D+ candidate (sin publicar)
-run-name: D+ candidato sin Release
+name: Build and Release D+ 103
+run-name: D+ Release 103 basada en #286
 
 on:
   workflow_dispatch:
   push:
     branches:
-      - release/dplus73-iptv-final23
-  pull_request:
-    branches:
-      - release/dplus73-iptv-final23
+      - release/dplus286-v103
 
 permissions:
   contents: write
@@ -19,7 +16,7 @@ concurrency:
 
 jobs:
   release:
-    name: Test and build candidate APK
+    name: Test, build and publish signed APK
     runs-on: ubuntu-latest
     env:
       MORIA_AES_MATERIAL_B64: ${{ secrets.MORIA_AES_MATERIAL_B64 }}
@@ -106,15 +103,32 @@ jobs:
           APK="app/build/outputs/apk/release/app-release.apk"
           test -s "$APK"
           mkdir -p release-apk
-          cp "$APK" "release-apk/D+-candidate.apk"
+          cp "$APK" "release-apk/D+-Release-103.apk"
           APK_SIGNER="$(find "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
           test -x "$APK_SIGNER"
-          "$APK_SIGNER" verify --verbose --print-certs "release-apk/D+-candidate.apk"
+          "$APK_SIGNER" verify --verbose --print-certs "release-apk/D+-Release-103.apk"
 
-      - name: Upload candidate APK (sin publicar Release)
+      - name: Upload release APK as build artifact
         uses: actions/upload-artifact@v4
         with:
-          name: D+-candidate-sin-publicar
-          path: release-apk/D+-candidate.apk
+          name: D+-Release-103
+          path: release-apk/D+-Release-103.apk
           if-no-files-found: error
+
+      - name: Publish GitHub Release v103
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v103
+          name: D+ Release 103
+          body: |
+            D+ Release 103 basada exclusivamente en la versión estable #286 (64ac0676a3ea8067e0088ac819e5519ad92f92d9).
+
+            - Sin integrar cambios experimentales de Xtream VOD.
+            - applicationId: com.dalton.tv
+            - versionCode/versionName: 103
+            - APK firmada con la keystore Ferdinand.
+            - Tests unitarios y verificación de firma ejecutados en GitHub Actions.
+          files: release-apk/D+-Release-103.apk
+          draft: false
+          prerelease: false
 
