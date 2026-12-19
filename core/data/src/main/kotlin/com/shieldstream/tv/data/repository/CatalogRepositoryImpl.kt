@@ -533,13 +533,22 @@ class CatalogRepositoryImpl @Inject constructor(
         val xtreamSources = if (xtreamId != null) runCatching {
             val channel = if (item.type == MediaType.TV) {
                 val selected = episode ?: error(tr("Elige un episodio", "Pick an episode"))
-                val episodeId = selected.iptvId ?: error("No se encontró el episodio Xtream.")
-                iptv.getEpisodePlaybackChannel(
+                // Las fichas normales usan episodios TMDB (sin iptvId). Si la serie coincide con Xtream,
+                // localizar el episodio por temporada/número para añadir IPTV como fuente adicional.
+                val xtreamEpisode = selected.iptvId?.let { episodeId ->
                     com.shieldstream.tv.model.IptvEpisode(
                         episodeId, selected.title, selected.season, selected.number,
                         selected.iptvExtension ?: "mp4",
-                    ),
-                )
+                    )
+                } ?: iptv.getSeriesDetails(xtreamId).seasons
+                    .firstOrNull { it.number == selected.season }?.episodes
+                    ?.firstOrNull { it.season == selected.season && it.episode == selected.number }
+                    ?.let { e ->
+                        com.shieldstream.tv.model.IptvEpisode(
+                            e.id, e.name, e.season, e.episode, e.extension,
+                        )
+                    } ?: error("No se encontró el episodio equivalente en Xtream.")
+                iptv.getEpisodePlaybackChannel(xtreamEpisode)
             } else {
                 val vod = iptv.getVodItems().firstOrNull { it.id == xtreamId }
                     ?: error("La película IPTV ya no está disponible en la lista.")
