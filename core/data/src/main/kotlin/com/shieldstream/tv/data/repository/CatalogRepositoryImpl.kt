@@ -145,7 +145,9 @@ class CatalogRepositoryImpl @Inject constructor(
      * mundiales sin disponibilidad española.
      */
     private fun rowsFor(filter: HomeFilter): List<RowSpec> {
-        val today = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date())
+        val dateFormat = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US)
+        val today = dateFormat.format(java.util.Date())
+        val recentSince = dateFormat.format(java.util.Calendar.getInstance().apply { add(java.util.Calendar.YEAR, -1) }.time)
         val randomPage = { kotlin.random.Random.nextInt(1, 501).toString() }
         val movie: suspend (Map<String, String>) -> List<CatalogItem> = { extra ->
             tmdb.discoverMovieQuery(
@@ -170,8 +172,8 @@ class CatalogRepositoryImpl @Inject constructor(
             RowSpec(id, title, style) { tv(extra) }
         val streamingProviderNames = setOf(
             "netflix", "max", "hbo max", "disney+", "disney plus",
-            "amazon prime video", "prime video", "apple tv+", "apple tv",
-            "skyshowtime", "filmin", "atresplayer", "mubi",
+            "movistar plus+", "movistar plus", "amazon prime video", "prime video", "apple tv+", "apple tv",
+            "skyshowtime", "filmin", "atresplayer", "atres player", "mubi",
         )
         val streamingMovies: suspend () -> List<CatalogItem> = {
             val providers = tmdb.movieWatchProviders(key, "ES").results
@@ -186,7 +188,7 @@ class CatalogRepositoryImpl @Inject constructor(
                                 "with_watch_providers" to provider.provider_id.toString(),
                                 "with_watch_monetization_types" to "flatrate",
                                 "sort_by" to "primary_release_date.desc",
-                                "primary_release_date.gte" to "2024-01-01",
+                                "primary_release_date.gte" to recentSince,
                                 "primary_release_date.lte" to today,
                                 "include_adult" to "false",
                                 "vote_count.gte" to "2",
@@ -219,7 +221,7 @@ class CatalogRepositoryImpl @Inject constructor(
                                 "with_watch_providers" to provider.provider_id.toString(),
                                 "with_watch_monetization_types" to "flatrate",
                                 "sort_by" to "first_air_date.desc",
-                                "first_air_date.gte" to "2024-01-01",
+                                "first_air_date.gte" to recentSince,
                                 "first_air_date.lte" to today,
                                 "include_adult" to "false",
                                 "vote_count.gte" to "2",
