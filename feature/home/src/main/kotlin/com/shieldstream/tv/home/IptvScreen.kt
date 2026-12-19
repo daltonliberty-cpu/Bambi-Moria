@@ -259,7 +259,7 @@ internal fun IptvScreen(
                         onOpenLive = { activeTab = "LIVE" },
                         onOpenVod = { activeTab = "VOD" },
                         onOpenSeries = { activeTab = "SERIES" },
-                        onPlayChannel = { channel -> selectedChannelId = channel.id; viewModel.recordChannelPlay(channel.id); openChannel(channel) },
+                        onPlayChannel = { channel -> selectedChannelId = channel.id; openChannel(channel) },
                         onPlayVod = { viewModel.playVod(it, onOpenChannel) },
                         onSelectSeries = viewModel::loadSeriesDetails,
                     )
