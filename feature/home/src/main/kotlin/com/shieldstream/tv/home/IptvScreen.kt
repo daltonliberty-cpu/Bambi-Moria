@@ -909,44 +909,56 @@ class IptvViewModel @Inject constructor(
         viewModelScope.launch {
             _state.update { it.copy(loading = true, error = null, selectedSeriesDetails = null, selectedSeriesMetadata = null) }
             runCatching {
-                val providerDetails = runCatching { repository.getSeriesDetails(series.id) }
-                    .getOrElse { IptvSeriesDetails(emptyList()) }
-                val tmdbItem = catalogRepository.search(series.name)
-                    .asSequence()
-                    .filter { it.type == MediaType.TV }
-                    .maxByOrNull { candidate ->
-                        val wanted = normalizeSeriesTitle(series.name)
-                        val found = normalizeSeriesTitle(candidate.title)
-                        (if (wanted == found) 100 else if (found.contains(wanted) || wanted.contains(found)) 50 else 0) +
-                            (if (series.year?.let { candidate.year?.toString() == it.take(4) } == true) 20 else 0) +
-                            (if (candidate.posterUrl != null) 2 else 0)
-                    }
-                    ?.takeIf { candidate ->
-                        val wanted = normalizeSeriesTitle(series.name)
-                        val found = normalizeSeriesTitle(candidate.title)
-                        wanted == found || found.contains(wanted) || wanted.contains(found)
-                    }
+                // Xtream es la fuente de verdad de los episodios reproducibles.
+                // TMDB solo enriquece sus datos; nunca debe sustituir la lista del proveedor.
+                val providerDetails = repository.getSeriesDetails(series.id)
+                val tmdbItem = runCatching {
+                    catalogRepository.search(series.name)
+                        .asSequence()
+                        .filter { it.type == MediaType.TV }
+                        .maxByOrNull { candidate ->
+                            val wanted = normalizeSeriesTitle(series.name)
+                            val found = normalizeSeriesTitle(candidate.title)
+                            (if (wanted == found) 100 else if (found.contains(wanted) || wanted.contains(found)) 50 else 0) +
+                                (if (series.year?.let { candidate.year?.toString() == it.take(4) } == true) 20 else 0) +
+                                (if (candidate.posterUrl != null) 2 else 0)
+                        }
+                        ?.takeIf { candidate ->
+                            val wanted = normalizeSeriesTitle(series.name)
+                            val found = normalizeSeriesTitle(candidate.title)
+                            wanted == found || found.contains(wanted) || wanted.contains(found)
+                        }
+                }.getOrNull()
                 if (tmdbItem == null) {
                     Pair(null, providerDetails)
                 } else {
-                    val tmdbDetails = catalogRepository.getDetails(tmdbItem)
-                    val seasons = tmdbDetails.seasons
-                        .filter { it.number > 0 && it.episodeCount > 0 }
-                        .map { season ->
-                            val tmdbEpisodes = catalogRepository.getEpisodes(tmdbItem, season.number)
-                            val providerEpisodes = providerDetails.seasons.firstOrNull { it.number == season.number }?.episodes.orEmpty()
-                            val mergedEpisodes = tmdbEpisodes.map { episode ->
-                                val match = providerEpisodes.firstOrNull { it.episode == episode.number }
-                                IptvEpisode(
-                                    id = match?.id.orEmpty(), name = episode.title, season = season.number,
-                                    episode = episode.number, extension = match?.extension ?: "mp4",
-                                    overview = episode.overview, stillUrl = episode.stillUrl,
-                                    runtimeMinutes = episode.runtimeMinutes, available = match != null,
+                    val tmdbDetails = runCatching { catalogRepository.getDetails(tmdbItem) }.getOrNull()
+                    if (tmdbDetails == null) {
+                        Pair(null, providerDetails)
+                    } else {
+                        val seasons = providerDetails.seasons.map { providerSeason ->
+                            val tmdbSeason = tmdbDetails.seasons.firstOrNull { it.number == providerSeason.number }
+                            val tmdbEpisodes = if (tmdbSeason != null) {
+                                runCatching { catalogRepository.getEpisodes(tmdbItem, providerSeason.number) }.getOrDefault(emptyList())
+                            } else emptyList()
+                            val enrichedEpisodes = providerSeason.episodes.map { providerEpisode ->
+                                val metadata = tmdbEpisodes.firstOrNull { it.number == providerEpisode.episode }
+                                providerEpisode.copy(
+                                    name = metadata?.title?.takeIf { it.isNotBlank() } ?: providerEpisode.name,
+                                    overview = metadata?.overview,
+                                    stillUrl = metadata?.stillUrl,
+                                    runtimeMinutes = metadata?.runtimeMinutes,
+                                    available = true,
                                 )
                             }
-                            IptvSeason(season.number, season.name, mergedEpisodes)
+                            IptvSeason(
+                                providerSeason.number,
+                                tmdbSeason?.name?.takeIf { it.isNotBlank() } ?: providerSeason.name,
+                                enrichedEpisodes,
+                            )
                         }
-                    Pair(tmdbDetails.item, IptvSeriesDetails(seasons))
+                        Pair(tmdbDetails.item, IptvSeriesDetails(seasons))
+                    }
                 }
             }.onSuccess { (metadata, details) ->
                 _state.update { it.copy(loading = false, selectedSeriesMetadata = metadata, selectedSeriesDetails = details, error = null) }
