@@ -868,6 +868,7 @@ private fun IptvVodSeriesPanel(
         }
     }
 }
+}
 
 @Composable
 private fun IptvMetadataHeader(
