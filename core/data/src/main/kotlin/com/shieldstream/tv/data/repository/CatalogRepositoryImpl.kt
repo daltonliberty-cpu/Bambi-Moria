@@ -480,10 +480,11 @@ class CatalogRepositoryImpl @Inject constructor(
         // PeLis devuelve enlaces /play/ del addon. Se validan en ResolveStreamUseCase antes de reproducir.
         // PeLis resuelve enlaces del título ya seleccionado. En perfil infantil no amplía el catálogo:
         // solo consulta el elemento que el propio catálogo infantil ya ha permitido abrir.
-        val pelisResult = if (item.id.toLongOrNull() == null) Result.success(emptyList()) else runCatching { withTimeout(10_000) {
+        val pelisConfigId = PelisConfig.configId(store.getSecret(TokenStore.keyNameFor(ApiService.PELIS)).orEmpty())
+        val pelisResult = if (item.id.toLongOrNull() == null || pelisConfigId == null) Result.success(emptyList()) else runCatching { withTimeout(10_000) {
             val type = if (item.type == MediaType.TV) "series" else "movie"
             pelisApi.streams(
-                "ORUxr79P0NDgzbIyp3pveJgC",
+                pelisConfigId,
                 type,
                 buildString {
                     append("tmdb%3A${item.id}")
@@ -557,9 +558,9 @@ class CatalogRepositoryImpl @Inject constructor(
         }
         val done = LinkedHashMap<SourceProvider, Result<List<StreamSource>>>()
         val lock = Mutex()
-        // Secciones: Torrentio, AIOStreams, Moria y "The Pirate Bay".
+        // Orden fijo: Moria, PeLis, Peerflix, Torrentio y después los demás buscadores.
         fun snapshot(): StreamResults {
-            val sources = pelisSources + moriaSources + providers.flatMap { p ->
+            val sources = moriaSources + pelisSources + providers.flatMap { p ->
                 done[p]?.getOrNull().orEmpty().map { it.copy(id = "${p.name}:${it.id}", provider = p.section, sourceProvider = p.name) }
             }.distinctBy { it.provider + ":" + if (it.resolveUrl == null) it.infoHash.lowercase() else it.id }
             val sections = providers.groupBy { it.section }

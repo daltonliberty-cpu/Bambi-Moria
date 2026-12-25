@@ -235,6 +235,8 @@ class HomeViewModel @Inject constructor(
                                 listOf(
                                     CatalogRow("pelis_added_movies", "Películas añadidas · PeLis", catalogs.addedMovies),
                                     CatalogRow("pelis_added_series", "Series añadidas · PeLis", catalogs.addedSeries),
+                                    CatalogRow("pelis_new_movies", "Películas nuevas · PeLis", catalogs.newMovies),
+                                    CatalogRow("pelis_new_series", "Series nuevas · PeLis", catalogs.newSeries),
                                 ).filter { it.items.isNotEmpty() }
                             }
                         }.orEmpty()

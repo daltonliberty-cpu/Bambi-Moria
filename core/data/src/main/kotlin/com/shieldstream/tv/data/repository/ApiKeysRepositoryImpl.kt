@@ -10,6 +10,7 @@ import com.shieldstream.tv.domain.SettingsRepository
 import com.shieldstream.tv.network.api.RealDebridApi
 import com.shieldstream.tv.network.api.TmdbApi
 import com.shieldstream.tv.network.api.TorrentioApi
+import com.shieldstream.tv.network.api.PelisApi
 import com.shieldstream.tv.domain.DebridService
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -34,6 +35,7 @@ class ApiKeysRepositoryImpl @Inject constructor(
     private val realDebrid: RealDebridApi,
     private val http: SubtitleHttp,
     private val torrentioApi: TorrentioApi,
+    private val pelisApi: PelisApi,
 ) : ApiKeysRepository {
 
     private val _keys = MutableStateFlow(read())
@@ -71,6 +73,7 @@ class ApiKeysRepositoryImpl @Inject constructor(
                 ApiService.SUBDL -> checkSubDl(key)
                 ApiService.TELEGRAM -> checkTelegram(key)
                 ApiService.AIOSTREAMS -> checkAioStreams(key)
+                ApiService.PELIS -> checkPelis(key)
                 ApiService.TORBOX, ApiService.PREMIUMIZE, ApiService.ALLDEBRID,
                 ApiService.DEBRID_LINK, ApiService.OFFCLOUD -> checkViaTorrentio(service, key)
             }
@@ -118,6 +121,13 @@ class ApiKeysRepositoryImpl @Inject constructor(
             if (bases.size == 1) tr("Conectado · $total fuentes de prueba", "Connected · $total test sources")
             else tr("${bases.size - failed} de ${bases.size} addons · $total fuentes de prueba", "${bases.size - failed} of ${bases.size} addons · $total test sources"),
         )
+    }
+
+    private suspend fun checkPelis(manifestUrl: String): KeyCheck {
+        val configId = PelisConfig.configId(manifestUrl)
+            ?: return KeyCheck.Invalid(tr("Pega la URL personal de PeLis que termina en /manifest.json", "Paste your personal PeLis URL ending in /manifest.json"))
+        val count = pelisApi.catalog(configId, "movie", "new-movies", 0).metas.size
+        return KeyCheck.Valid(tr("PeLis conectado · $count títulos de prueba", "PeLis connected · $count test titles"))
     }
 
     private fun checkTelegram(key: String): KeyCheck {

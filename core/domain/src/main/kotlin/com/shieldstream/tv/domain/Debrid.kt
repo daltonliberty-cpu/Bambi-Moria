@@ -60,13 +60,13 @@ interface TorrentioLinkResolver {
  * dan torrents (infoHash) y solo valen con Real-Debrid, que los resuelve desde la Shield.
  */
 enum class SourceProvider(val title: String, val baseUrl: String?, val torrentioStyle: Boolean) {
+    PEERFLIX("Peerflix", "https://addon.peerflix.mov", false),
     TORRENTIO("Torrentio", "https://torrentio.strem.fun", true),
     /**
      * Addon de Stremio en español: DonTorrent, MejorTorrent, Wolfmax4k… (castellano de verdad) y algo en inglés.
      * Ahora responde en addon.peerflix.mov (26-oct-2026; el 24-oct no). Sin clave: da infoHash y se resuelve con
      * AllDebrid mediante su API de magnets; no pasa por Real-Debrid.
      */
-    PEERFLIX("Peerflix", "https://addon.peerflix.mov", false),
     // KnightCrawler (ElfHosted) y ThePirateBay+ se probaron en la Shield (24-oct-2026) y no responden como addon
     // (HTML, dominio inexistente): fuera. Cualquier otro va por el addon propio.
     /** Buscadores propios de Bambi (como los scrapers de Kodi): consultan la web directamente. Solo Real-Debrid. */
