@@ -90,8 +90,11 @@ internal object XtreamSeriesParser {
                 if (objectValue != null) {
                     objectValue.forEach { (key, value) ->
                         val seasonNumber = key.toIntOrNull()
+                        val valueObject = objectOrNull(value)
+                        val isEpisodeObject = valueObject != null &&
+                            listOf("id", "stream_id", "episode_id").any(valueObject::containsKey)
                         val values = episodeElements(value)
-                        if (seasonNumber != null) {
+                        if (seasonNumber != null && !isEpisodeObject) {
                             grouped.getOrPut(seasonNumber) { mutableListOf() }.addAll(values)
                         } else {
                             values.forEach(::addFlatEpisode)
