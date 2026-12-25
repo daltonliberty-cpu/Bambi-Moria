@@ -872,15 +872,34 @@ private fun IptvEpisodeCard(
 @Composable
 private fun IptvPosterCard(title: String, poster: String?, year: String?, onClick: () -> Unit) {
     var focused by remember { mutableStateOf(false) }
+    val shape = RoundedCornerShape(14.dp)
     Column(
-        Modifier.width(116.dp).background(if (focused) IptvFocused else IptvSkin.PanelRaised, RoundedCornerShape(12.dp))
-            .border(1.dp, if (focused) IptvAccent else Color.White.copy(alpha = 0.06f), RoundedCornerShape(12.dp))
-            .onFocusChanged { focused = it.isFocused }.tvClickable(onClick = onClick).padding(6.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
+        Modifier.width(132.dp)
+            .background(IptvSkin.PanelRaised, shape)
+            .border(if (focused) 3.dp else 1.dp, if (focused) IptvSkin.FocusOutline else IptvSkin.Outline, shape)
+            .onFocusChanged { focused = it.isFocused }
+            .tvClickable(onClick = onClick)
+            .padding(6.dp),
+        horizontalAlignment = Alignment.Start,
     ) {
-        AsyncImage(poster, contentDescription = title, modifier = Modifier.fillMaxWidth().height(150.dp))
-        Text(title, color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 5.dp))
-        year?.let { Text(it, color = IptvDim, fontSize = 9.sp) }
+        AsyncImage(
+            model = poster,
+            contentDescription = title,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.fillMaxWidth().height(176.dp),
+        )
+        Text(
+            title,
+            color = IptvSkin.Text,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(start = 4.dp, end = 4.dp, top = 8.dp),
+        )
+        year?.takeIf { it.isNotBlank() }?.let {
+            Text(it, color = IptvSkin.Muted, fontSize = 10.sp, modifier = Modifier.padding(start = 4.dp, top = 2.dp, bottom = 3.dp))
+        }
     }
 }
 
