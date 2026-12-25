@@ -1066,11 +1066,6 @@ class IptvViewModel @Inject constructor(
         }
     }
 
-    private fun normalizeSeriesTitle(value: String): String =
-        java.text.Normalizer.normalize(value.lowercase(), java.text.Normalizer.Form.NFD)
-            .replace(Regex("\\p{M}+"), "")
-            .replace(Regex("[^a-z0-9]"), "")
-
     fun playVod(item: IptvVodItem, open: (IptvChannel) -> Unit) {
         viewModelScope.launch { runCatching { repository.getVodPlaybackChannel(item) }.onSuccess(open).onFailure { e -> _state.update { it.copy(error = e.message) } } }
     }
