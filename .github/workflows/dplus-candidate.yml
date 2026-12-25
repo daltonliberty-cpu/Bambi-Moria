@@ -1,0 +1,100 @@
+name: Build D+ IPTV candidate (sin publicar)
+run-name: D+ IPTV candidate desde work/iptv-series-parser-hardening
+
+on:
+  push:
+    branches:
+      - work/iptv-series-parser-hardening
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Tests y APK firmada de prueba
+    runs-on: ubuntu-latest
+    env:
+      MORIA_AES_MATERIAL_B64: ${{ secrets.MORIA_AES_MATERIAL_B64 }}
+      TMDB_API_KEY: ${{ secrets.TMDB_API_KEY }}
+      RELEASE_KEYSTORE_BASE64: ${{ secrets.FERDINAND_KEYSTORE_BASE64 }}
+      RELEASE_KEYSTORE_PASSWORD: ${{ secrets.FERDINAND_STORE_PASSWORD }}
+      RELEASE_KEY_PASSWORD: ${{ secrets.FERDINAND_KEY_PASSWORD }}
+      RELEASE_KEYSTORE_PATH: app/ferdinand-release.jks
+
+    steps:
+      - name: Checkout rama candidata
+        uses: actions/checkout@v4
+
+      - name: Configurar Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Configurar Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Validar e instalar keystore
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$RELEASE_KEYSTORE_BASE64"
+          test -n "$RELEASE_KEYSTORE_PASSWORD"
+          test -n "$RELEASE_KEY_PASSWORD"
+          mkdir -p app
+          printf '%s' "$RELEASE_KEYSTORE_BASE64" | base64 --decode > "$RELEASE_KEYSTORE_PATH"
+          test -s "$RELEASE_KEYSTORE_PATH"
+          keytool -list -keystore "$RELEASE_KEYSTORE_PATH" -storepass "$RELEASE_KEYSTORE_PASSWORD"
+          RELEASE_KEY_ALIAS="$(keytool -list -v -keystore "$RELEASE_KEYSTORE_PATH" -storepass "$RELEASE_KEYSTORE_PASSWORD" | sed -n "s/^Alias name: //p" | head -n 1)"
+          test -n "$RELEASE_KEY_ALIAS"
+          echo "RELEASE_KEY_ALIAS=$RELEASE_KEY_ALIAS" >> "$GITHUB_ENV"
+
+      - name: Validar material AES de Moria
+        run: |
+          python3 - <<'PY'
+          import os, base64
+          value = os.environ.get("MORIA_AES_MATERIAL_B64", "")
+          if not value:
+              raise SystemExit("Falta MORIA_AES_MATERIAL_B64")
+          decoded = base64.b64decode(value, altchars=b'-_', validate=True)
+          if len(decoded) != 48:
+              raise SystemExit(f"Longitud AES incorrecta: {len(decoded)} bytes")
+          print("Material AES de Moria validado.")
+          PY
+
+      - name: Validar clave TMDB
+        run: test -n "$TMDB_API_KEY"
+
+      - name: Configurar Trakt
+        env:
+          TRAKT_CLIENT_ID: Pzz339fNJlrRAQ_q2txXAq4TpgQYA5fGqfoBDiPHQuk
+        run: printf 'traktClientId=%s\n' "$TRAKT_CLIENT_ID" >> local.properties
+
+      - name: Preparar Gradle
+        run: chmod +x ./gradlew
+
+      - name: Ejecutar tests
+        run: ./gradlew --no-daemon :core:data:testDebugUnitTest
+
+      - name: Compilar APK release firmada
+        run: ./gradlew --no-daemon assembleRelease
+
+      - name: Verificar y preparar APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="app/build/outputs/apk/release/app-release.apk"
+          test -s "$APK"
+          mkdir -p candidate-apk
+          cp "$APK" "candidate-apk/D+-IPTV-series-candidate.apk"
+          APK_SIGNER="$(find "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
+          test -x "$APK_SIGNER"
+          "$APK_SIGNER" verify --verbose --print-certs "candidate-apk/D+-IPTV-series-candidate.apk"
+
+      - name: Subir APK candidata (sin publicar Release)
+        uses: actions/upload-artifact@v4
+        with:
+          name: D+-IPTV-series-candidate-sin-publicar
+          path: candidate-apk/D+-IPTV-series-candidate.apk
+          if-no-files-found: error
+          retention-days: 30
