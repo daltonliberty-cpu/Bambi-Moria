@@ -81,9 +81,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import coil.compose.AsyncImage
 import com.shieldstream.tv.domain.IptvRepository
-import com.shieldstream.tv.domain.CatalogRepository
-import com.shieldstream.tv.model.CatalogItem
-import com.shieldstream.tv.model.MediaType
 import com.shieldstream.tv.model.IptvCategory
 import com.shieldstream.tv.model.IptvChannel
 import com.shieldstream.tv.model.IptvPlaylistSource
@@ -91,7 +88,6 @@ import com.shieldstream.tv.model.IptvVodItem
 import com.shieldstream.tv.model.IptvSeriesItem
 import com.shieldstream.tv.model.IptvSeriesDetails
 import com.shieldstream.tv.model.IptvEpisode
-import com.shieldstream.tv.model.IptvSeason
 import com.shieldstream.tv.ui.component.tvClickable
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -126,7 +122,6 @@ data class IptvUiState(
     val seriesItems: List<IptvSeriesItem> = emptyList(),
     val selectedSeriesDetails: IptvSeriesDetails? = null,
     val seriesDetailsLoading: Boolean = false,
-    val selectedSeriesMetadata: CatalogItem? = null,
 )
 
 @Composable
@@ -763,29 +758,14 @@ private fun IptvVodSeriesPanel(
                         }
                     }
                 } else {
-                    val tmdbItem = state.selectedSeriesMetadata
-                    Box(Modifier.fillMaxSize()) {
-                        AsyncImage(
-                            tmdbItem?.backdropUrl ?: item.posterUrl,
-                            contentDescription = null,
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier.fillMaxWidth().height(250.dp).align(Alignment.TopCenter).alpha(0.24f),
-                        )
-                        Box(
-                            Modifier.fillMaxSize().background(
-                                Brush.verticalGradient(
-                                    listOf(Color(0x6605080A), Color(0xE605080A), Color(0xFF05080A)),
-                                ),
-                            ),
-                        )
-                        Column(Modifier.fillMaxSize().padding(horizontal = 8.dp)) {
+                    Column(Modifier.fillMaxSize().padding(horizontal = 8.dp)) {
                         IptvMetadataHeader(
-                            title = tmdbItem?.title ?: item.name,
-                            poster = tmdbItem?.posterUrl ?: item.posterUrl,
-                            year = tmdbItem?.year?.toString() ?: item.year,
-                            rating = tmdbItem?.rating?.let { String.format(java.util.Locale.US, "%.1f", it) } ?: item.rating,
-                            plot = tmdbItem?.overview?.takeIf { it.isNotBlank() } ?: item.plot,
-                            kind = "SERIE",
+                            title = item.name,
+                            poster = item.posterUrl,
+                            year = item.year,
+                            rating = item.rating,
+                            plot = item.plot,
+                            kind = "SERIE IPTV",
                             onBack = { selectedSeries = null; selectedSeason = null; onBackToSeries() },
                         )
                         Spacer(Modifier.height(8.dp))
@@ -820,7 +800,7 @@ private fun IptvVodSeriesPanel(
                                     gridItems(episodes, key = { "${it.season}:${it.episode}" }) { episode ->
                                         IptvEpisodeCard(
                                             episode = episode,
-                                            fallbackPoster = tmdbItem?.posterUrl ?: item.posterUrl,
+                                            fallbackPoster = item.posterUrl,
                                             onPlay = { onPlayEpisode(episode) },
                                         )
                                     }
@@ -1003,7 +983,6 @@ private fun IptvAction(title: String, onClick: () -> Unit) {
 @HiltViewModel
 class IptvViewModel @Inject constructor(
     private val repository: IptvRepository,
-    private val catalogRepository: CatalogRepository,
     @ApplicationContext context: Context,
 ) : ViewModel() {
     private val favoritesPrefs = context.getSharedPreferences("iptv_favorites", Context.MODE_PRIVATE)
@@ -1042,7 +1021,7 @@ class IptvViewModel @Inject constructor(
 
     fun clearSeriesDetails() {
         seriesDetailsRequestId++
-        _state.update { it.copy(selectedSeriesDetails = null, seriesDetailsLoading = false, selectedSeriesMetadata = null, error = null) }
+        _state.update { it.copy(selectedSeriesDetails = null, seriesDetailsLoading = false, error = null) }
     }
 
     fun loadSeriesDetails(series: IptvSeriesItem) {
@@ -1054,12 +1033,11 @@ class IptvViewModel @Inject constructor(
                     seriesDetailsLoading = true,
                     error = null,
                     selectedSeriesDetails = null,
-                    selectedSeriesMetadata = null,
                 )
             }
 
-            // Primero se muestran SIEMPRE las temporadas y episodios que entrega Xtream.
-            // TMDB es opcional: nunca debe retrasar ni bloquear la lista reproducible.
+            // La ficha y los episodios salen exclusivamente de Xtream/IPTV.
+            // No se consulta TMDB ni se sustituyen títulos, temporadas o episodios.
             val providerDetails = runCatching {
                 repository.getSeriesDetails(series.id)
             }.getOrElse { error ->
@@ -1080,66 +1058,10 @@ class IptvViewModel @Inject constructor(
                     loading = false,
                     seriesDetailsLoading = false,
                     selectedSeriesDetails = providerDetails,
-                    selectedSeriesMetadata = null,
                     error = if (providerDetails.seasons.isEmpty()) {
                         "Xtream no ha devuelto episodios para esta serie."
                     } else null,
                 )
-            }
-            if (providerDetails.seasons.isEmpty()) return@launch
-
-            // Enriquecimiento secundario. Si TMDB falla o tarda, los episodios de Xtream
-            // permanecen visibles y reproducibles.
-            runCatching {
-                val tmdbItem = catalogRepository.search(series.name)
-                    .asSequence()
-                    .filter { it.type == MediaType.TV }
-                    .maxByOrNull { candidate ->
-                        val wanted = normalizeSeriesTitle(series.name)
-                        val found = normalizeSeriesTitle(candidate.title)
-                        (if (wanted == found) 100 else if (found.contains(wanted) || wanted.contains(found)) 50 else 0) +
-                            (if (series.year?.let { candidate.year?.toString() == it.take(4) } == true) 20 else 0) +
-                            (if (candidate.posterUrl != null) 2 else 0)
-                    }
-                    ?.takeIf { candidate ->
-                        val wanted = normalizeSeriesTitle(series.name)
-                        val found = normalizeSeriesTitle(candidate.title)
-                        wanted == found || found.contains(wanted) || wanted.contains(found)
-                    } ?: return@runCatching
-
-                val tmdbDetails = catalogRepository.getDetails(tmdbItem)
-                val enrichedSeasons = providerDetails.seasons.map { providerSeason ->
-                    val tmdbSeason = tmdbDetails.seasons.firstOrNull { it.number == providerSeason.number }
-                    val tmdbEpisodes = if (tmdbSeason != null) {
-                        runCatching {
-                            catalogRepository.getEpisodes(tmdbItem, providerSeason.number)
-                        }.getOrDefault(emptyList())
-                    } else emptyList()
-
-                    val enrichedEpisodes = providerSeason.episodes.map { providerEpisode ->
-                        val metadata = tmdbEpisodes.firstOrNull { it.number == providerEpisode.episode }
-                        providerEpisode.copy(
-                            name = metadata?.title?.takeIf { it.isNotBlank() } ?: providerEpisode.name,
-                            overview = metadata?.overview,
-                            stillUrl = metadata?.stillUrl,
-                            runtimeMinutes = metadata?.runtimeMinutes,
-                            available = true,
-                        )
-                    }
-                    IptvSeason(
-                        providerSeason.number,
-                        tmdbSeason?.name?.takeIf { it.isNotBlank() } ?: providerSeason.name,
-                        enrichedEpisodes,
-                    )
-                }
-                if (requestId != seriesDetailsRequestId) return@runCatching
-                _state.update {
-                    it.copy(
-                        selectedSeriesMetadata = tmdbDetails.item,
-                        selectedSeriesDetails = IptvSeriesDetails(enrichedSeasons),
-                        error = null,
-                    )
-                }
             }
         }
     }
