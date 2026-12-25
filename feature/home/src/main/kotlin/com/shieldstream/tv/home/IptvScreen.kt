@@ -13,6 +13,11 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.TextButton
 import androidx.compose.ui.platform.LocalContext
 
+import androidx.compose.foundation.Image
+import android.graphics.Bitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import com.google.zxing.BarcodeFormat
+import com.google.zxing.qrcode.QRCodeWriter
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -132,6 +137,23 @@ internal fun IptvScreen(
     val context = LocalContext.current
     var showAmigoKikito by remember { mutableStateOf(false) }
     var showPlaylistManager by remember { mutableStateOf(false) }
+    val webManager = remember(context) { LocalIptvWebManager(context) }
+    var webSession by remember { mutableStateOf<LocalIptvWebManager.Session?>(null) }
+    var webManagerError by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(webSession) {
+        while (webSession != null) {
+            kotlinx.coroutines.delay(700)
+            val received = webManager.takePending()
+            if (received != null) {
+                webManager.stop()
+                webSession = null
+                if (received.playlistUrl.isNotBlank()) viewModel.connectPlaylist(received.playlistUrl)
+                else viewModel.connect(received.server, received.username, received.password)
+                showPlaylistManager = true
+            }
+        }
+    }
+    DisposableEffect(webManager) { onDispose { webManager.stop() } }
     val lifecycleOwner = LocalLifecycleOwner.current
     val managementPrefs = remember(context) { context.getSharedPreferences("iptv_ui", Context.MODE_PRIVATE) }
     DisposableEffect(lifecycleOwner, managementPrefs) {
@@ -378,6 +400,11 @@ internal fun IptvScreen(
                             }
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 IptvAction("Importar archivo M3U", onClick = { showPlaylistManager = false; importPlaylistLauncher.launch(arrayOf("application/x-mpegURL", "audio/x-mpegurl", "text/plain", "*/*")) })
+                                IptvAction("Gestión web · QR + PIN", onClick = {
+                                    runCatching { webManager.start() }
+                                        .onSuccess { webSession = it; webManagerError = null }
+                                        .onFailure { webManagerError = it.message ?: "No se pudo iniciar la gestión web." }
+                                })
                                 IptvAction("Elegir reproductor", onClick = { showPlaylistManager = false; pendingChannel = null; showPlayerPicker = true })
                             }
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -433,6 +460,38 @@ internal fun IptvScreen(
             if (playerError != null) {
                 Text(playerError.orEmpty(), color = Color(0xFFFF7777), fontSize = 13.sp,
                     modifier = Modifier.align(Alignment.BottomStart).padding(8.dp))
+            }
+            if (webManagerError != null) {
+                AlertDialog(
+                    onDismissRequest = { webManagerError = null },
+                    title = { Text("Gestión web IPTV") },
+                    text = { Text(webManagerError.orEmpty()) },
+                    confirmButton = { TextButton(onClick = { webManagerError = null }) { Text("Aceptar") } },
+                )
+            }
+            webSession?.let { session ->
+                val qrBitmap = remember(session.url) {
+                    val matrix = QRCodeWriter().encode(session.url, BarcodeFormat.QR_CODE, 420, 420)
+                    Bitmap.createBitmap(420, 420, Bitmap.Config.ARGB_8888).also { bitmap ->
+                        for (y in 0 until 420) for (x in 0 until 420) {
+                            bitmap.setPixel(x, y, if (matrix[x, y]) android.graphics.Color.BLACK else android.graphics.Color.WHITE)
+                        }
+                    }.asImageBitmap()
+                }
+                AlertDialog(
+                    onDismissRequest = { webManager.stop(); webSession = null },
+                    title = { Text("GESTIÓN IPTV DESDE EL MÓVIL") },
+                    text = {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text("Conecta el móvil a la misma Wi-Fi y escanea este QR.", fontSize = 13.sp)
+                            Image(qrBitmap, contentDescription = "Código QR para abrir la gestión IPTV", modifier = Modifier.size(210.dp))
+                            Text(session.url, color = IptvAccent, fontSize = 11.sp)
+                            Text("PIN: " + session.pin, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 20.sp)
+                            Text("El PIN es temporal. La configuración se aplica al enviarla desde el navegador.", color = IptvDim, fontSize = 11.sp)
+                        }
+                    },
+                    confirmButton = { TextButton(onClick = { webManager.stop(); webSession = null }) { Text("Cerrar") } },
+                )
             }
             if (showPlayerPicker) {
                 AlertDialog(
