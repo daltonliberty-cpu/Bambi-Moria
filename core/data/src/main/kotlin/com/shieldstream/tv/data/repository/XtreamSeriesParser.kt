@@ -15,6 +15,8 @@ internal object XtreamSeriesParser {
         val rootObject = runCatching { root.jsonObject }.getOrElse {
             error("Xtream devolvió una respuesta de serie con formato no válido.")
         }
+        // Algunos paneles envuelven la respuesta real dentro de "data".
+        val payload = rootObject["data"]?.let { runCatching { it.jsonObject }.getOrNull() } ?: rootObject
 
         fun scalar(element: JsonElement?): String? =
             runCatching { element?.jsonPrimitive?.contentOrNull }
@@ -24,7 +26,7 @@ internal object XtreamSeriesParser {
 
         fun integer(element: JsonElement?): Int? = scalar(element)?.toIntOrNull()
 
-        val seasonNames = rootObject["seasons"]
+        val seasonNames = payload["seasons"]
             ?.let { runCatching { it.jsonArray }.getOrNull() }
             ?.mapNotNull { season ->
                 val obj = runCatching { season.jsonObject }.getOrNull() ?: return@mapNotNull null
@@ -34,15 +36,20 @@ internal object XtreamSeriesParser {
             ?.toMap()
             .orEmpty()
 
-        val groupedEpisodes: List<Pair<Int, List<JsonElement>>> = when (val episodes = rootObject["episodes"]) {
+        // Xtream estándar usa { "1": [episodios] }. Algunos paneles devuelven
+        // { "1": { "id episodio": {...} } }; admitimos ambos formatos.
+        val groupedEpisodes: List<Pair<Int, List<JsonElement>>> = when (val episodes = payload["episodes"]) {
             null -> emptyList()
             else -> {
                 val objectValue = runCatching { episodes.jsonObject }.getOrNull()
                 if (objectValue != null) {
                     objectValue.entries.mapNotNull { (seasonKey, values) ->
                         val seasonNumber = seasonKey.toIntOrNull() ?: return@mapNotNull null
-                        val episodeArray = runCatching { values.jsonArray }.getOrNull() ?: return@mapNotNull null
-                        seasonNumber to episodeArray.toList()
+                        val episodeArray = runCatching { values.jsonArray.toList() }.getOrNull()
+                        val episodeObjects = episodeArray ?: runCatching {
+                            values.jsonObject.values.toList()
+                        }.getOrNull().orEmpty()
+                        seasonNumber to episodeObjects
                     }
                 } else {
                     val arrayValue = runCatching { episodes.jsonArray }.getOrNull().orEmpty()
@@ -58,7 +65,8 @@ internal object XtreamSeriesParser {
         val seasons = groupedEpisodes.mapNotNull { (seasonNumber, rawEpisodes) ->
             val episodes = rawEpisodes.mapIndexedNotNull { index, element ->
                 val item = runCatching { element.jsonObject }.getOrNull() ?: return@mapIndexedNotNull null
-                val id = scalar(item["id"] ?: item["stream_id"]) ?: return@mapIndexedNotNull null
+                val id = scalar(item["id"] ?: item["stream_id"] ?: item["episode_id"])
+                    ?: return@mapIndexedNotNull null
                 val episodeNumber = integer(item["episode_num"] ?: item["episode_number"] ?: item["episode"])
                     ?: (index + 1)
                 val title = scalar(item["title"] ?: item["name"]) ?: "Episodio $episodeNumber"
