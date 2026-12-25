@@ -174,5 +174,5 @@ small{color:#9bb6ac}
 </form></main><script>
 document.getElementById('f').addEventListener('submit',async e=>{e.preventDefault();let d=Object.fromEntries(new FormData(e.target));let file=document.getElementById('file').files[0];if(file)d.playlistContent=await file.text();if(!d.playlistUrl&&!d.playlistContent){document.getElementById('msg').textContent='Introduce un enlace o selecciona un archivo M3U.';return;}let m=document.getElementById('msg');m.textContent='Enviando…';try{let r=await fetch('/playlist',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(d)});let j=await r.json();m.textContent=j.message||j.error||'Error';}catch(_){m.textContent='No se pudo contactar con el televisor.'}});
 </script></html>
-
+""".trimIndent()
 }
