@@ -63,6 +63,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.layout.ContentScale
@@ -1230,6 +1232,7 @@ private fun IptvIconAction(label: String, selected: Boolean, description: String
                 color = if (focused) IptvSkin.FocusOutline else if (selected) IptvSkin.FocusOutline.copy(alpha = 0.42f) else Color.Transparent,
                 shape = RoundedCornerShape(12.dp),
             )
+            .semantics { contentDescription = description }
             .onFocusChanged { focused = it.isFocused }
             .tvClickable(onClick = onClick),
         contentAlignment = Alignment.Center,
