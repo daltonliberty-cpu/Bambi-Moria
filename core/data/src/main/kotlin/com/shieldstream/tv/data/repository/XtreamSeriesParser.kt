@@ -12,11 +12,11 @@ import kotlinx.serialization.json.jsonPrimitive
 /** Parser tolerante de get_series_info: los capítulos reproducibles siempre proceden de Xtream. */
 internal object XtreamSeriesParser {
     fun parse(root: JsonElement): IptvSeriesDetails {
-        val rootObject = runCatching { root.jsonObject }.getOrElse {
-            error("Xtream devolvió una respuesta de serie con formato no válido.")
-        }
-        // Algunos paneles envuelven la respuesta real dentro de "data".
-        val payload = rootObject["data"]?.let { runCatching { it.jsonObject }.getOrNull() } ?: rootObject
+        fun objectOrNull(value: JsonElement?): Map<String, JsonElement>? =
+            runCatching { value?.jsonObject }.getOrNull()
+
+        fun arrayOrNull(value: JsonElement?): List<JsonElement>? =
+            runCatching { value?.jsonArray?.toList() }.getOrNull()
 
         fun scalar(element: JsonElement?): String? =
             runCatching { element?.jsonPrimitive?.contentOrNull }
@@ -26,45 +26,95 @@ internal object XtreamSeriesParser {
 
         fun integer(element: JsonElement?): Int? = scalar(element)?.toIntOrNull()
 
-        val seasonNames = payload["seasons"]
-            ?.let { runCatching { it.jsonArray }.getOrNull() }
-            ?.mapNotNull { season ->
-                val obj = runCatching { season.jsonObject }.getOrNull() ?: return@mapNotNull null
-                val number = integer(obj["season_number"] ?: obj["season"]) ?: return@mapNotNull null
-                number to (scalar(obj["name"]) ?: "Temporada $number")
-            }
-            ?.toMap()
-            .orEmpty()
+        // Algunos paneles envuelven el resultado en data/result/response.
+        var payload = objectOrNull(root)
+            ?: error("Xtream devolvió una respuesta de serie con formato no válido.")
+        repeat(3) {
+            val nested = listOf("data", "result", "response")
+                .asSequence()
+                .mapNotNull { key -> objectOrNull(payload[key]) }
+                .firstOrNull { it.containsKey("episodes") || it.containsKey("data") || it.containsKey("result") }
+                ?: return@repeat
+            if (nested.containsKey("episodes")) payload = nested
+            else if (nested !== payload) payload = nested
+        }
 
-        // Xtream estándar usa { "1": [episodios] }. Algunos paneles devuelven
-        // { "1": { "id episodio": {...} } }; admitimos ambos formatos.
-        val groupedEpisodes: List<Pair<Int, List<JsonElement>>> = when (val episodes = payload["episodes"]) {
-            null -> emptyList()
-            else -> {
-                val objectValue = runCatching { episodes.jsonObject }.getOrNull()
-                if (objectValue != null) {
-                    objectValue.entries.mapNotNull { (seasonKey, values) ->
-                        val seasonNumber = seasonKey.toIntOrNull() ?: return@mapNotNull null
-                        val episodeArray = runCatching { values.jsonArray.toList() }.getOrNull()
-                        val episodeObjects = episodeArray ?: runCatching {
-                            values.jsonObject.values.toList()
-                        }.getOrNull().orEmpty()
-                        seasonNumber to episodeObjects
-                    }
+        val seasonNames = buildMap<Int, String> {
+            val seasons = payload["seasons"]
+            val seasonEntries = arrayOrNull(seasons)
+                ?: objectOrNull(seasons)?.values?.toList()
+                ?: emptyList()
+            seasonEntries.forEach { season ->
+                val obj = objectOrNull(season) ?: return@forEach
+                val number = integer(obj["season_number"] ?: obj["season"]) ?: return@forEach
+                put(number, scalar(obj["name"]) ?: "Temporada $number")
+            }
+        }
+
+        fun episodeElements(value: JsonElement?, depth: Int = 0): List<JsonElement> {
+            if (value == null || depth > 3) return emptyList()
+            arrayOrNull(value)?.let { return it }
+            val obj = objectOrNull(value) ?: return emptyList()
+
+            // Variantes: {"episodes":[...]}, {"episodes":{"id":{...}}},
+            // o el formato Xtream estándar donde cada temporada es una lista.
+            obj["episodes"]?.let { return episodeElements(it, depth + 1) }
+            obj["data"]?.let { nested ->
+                val nestedEpisodes = objectOrNull(nested)?.get("episodes") ?: nested
+                return episodeElements(nestedEpisodes, depth + 1)
+            }
+
+            val looksLikeEpisode = listOf("id", "stream_id", "episode_id").any(obj::containsKey)
+            if (looksLikeEpisode) return listOf(value)
+            return obj.values.flatMap { child ->
+                val childObject = objectOrNull(child)
+                if (childObject != null && listOf("id", "stream_id", "episode_id").any(childObject::containsKey)) {
+                    listOf(child)
                 } else {
-                    val arrayValue = runCatching { episodes.jsonArray }.getOrNull().orEmpty()
-                    arrayValue.mapNotNull { element ->
-                        val obj = runCatching { element.jsonObject }.getOrNull() ?: return@mapNotNull null
-                        val seasonNumber = integer(obj["season"] ?: obj["season_number"]) ?: return@mapNotNull null
-                        seasonNumber to listOf(element)
-                    }.groupBy({ it.first }, { it.second.single() }).map { (season, values) -> season to values }
+                    episodeElements(child, depth + 1)
                 }
             }
         }
 
-        val seasons = groupedEpisodes.mapNotNull { (seasonNumber, rawEpisodes) ->
-            val episodes = rawEpisodes.mapIndexedNotNull { index, element ->
-                val item = runCatching { element.jsonObject }.getOrNull() ?: return@mapIndexedNotNull null
+        val grouped = linkedMapOf<Int, MutableList<JsonElement>>()
+        fun addFlatEpisode(element: JsonElement) {
+            val item = objectOrNull(element) ?: return
+            val season = integer(item["season"] ?: item["season_number"]) ?: 1
+            grouped.getOrPut(season) { mutableListOf() }.add(element)
+        }
+
+        when (val episodes = payload["episodes"]) {
+            null -> Unit
+            else -> {
+                val objectValue = objectOrNull(episodes)
+                if (objectValue != null) {
+                    objectValue.forEach { (key, value) ->
+                        val seasonNumber = key.toIntOrNull()
+                        val values = episodeElements(value)
+                        if (seasonNumber != null) {
+                            grouped.getOrPut(seasonNumber) { mutableListOf() }.addAll(values)
+                        } else {
+                            values.forEach(::addFlatEpisode)
+                        }
+                    }
+                } else {
+                    episodeElements(episodes).forEach { element ->
+                        val item = objectOrNull(element) ?: return@forEach
+                        val nested = item["episodes"]
+                        if (nested != null) {
+                            val season = integer(item["season_number"] ?: item["season"]) ?: 1
+                            grouped.getOrPut(season) { mutableListOf() }.addAll(episodeElements(nested))
+                        } else {
+                            addFlatEpisode(element)
+                        }
+                    }
+                }
+            }
+        }
+
+        val seasons = grouped.mapNotNull { (seasonNumber, rawEpisodes) ->
+            val episodesForSeason = rawEpisodes.mapIndexedNotNull { index, element ->
+                val item = objectOrNull(element) ?: return@mapIndexedNotNull null
                 val id = scalar(item["id"] ?: item["stream_id"] ?: item["episode_id"])
                     ?: return@mapIndexedNotNull null
                 val episodeNumber = integer(item["episode_num"] ?: item["episode_number"] ?: item["episode"])
@@ -77,10 +127,10 @@ internal object XtreamSeriesParser {
                 IptvEpisode(id, title, seasonNumber, episodeNumber, extension)
             }.distinctBy { it.id }.sortedBy { it.episode }
 
-            if (episodes.isEmpty()) null else IptvSeason(
+            if (episodesForSeason.isEmpty()) null else IptvSeason(
                 seasonNumber,
                 seasonNames[seasonNumber] ?: "Temporada $seasonNumber",
-                episodes,
+                episodesForSeason,
             )
         }.sortedBy { it.number }
 
