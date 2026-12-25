@@ -138,9 +138,24 @@ internal class LocalIptvWebManager(context: Context) {
     private fun localAddress(): String? = runCatching {
         Collections.list(NetworkInterface.getNetworkInterfaces()).asSequence()
             .filter { it.isUp && !it.isLoopback }
+            // Prioriza Wi-Fi/Ethernet frente a interfaces VPN (tun), para que el móvil
+            // pueda abrir la página aunque NordVPN esté instalado en el Fire TV.
+            .sortedBy { network ->
+                when {
+                    network.name.startsWith("wlan", ignoreCase = true) -> 0
+                    network.name.startsWith("eth", ignoreCase = true) -> 1
+                    network.name.startsWith("en", ignoreCase = true) -> 2
+                    else -> 3
+                }
+            }
             .flatMap { Collections.list(it.inetAddresses).asSequence() }
             .filterIsInstance<Inet4Address>()
-            .firstOrNull { !it.isLoopbackAddress && it.hostAddress.startsWith("192.168.") || !it.isLoopbackAddress && it.hostAddress.startsWith("10.") || !it.isLoopbackAddress && it.hostAddress.startsWith("172.") }
+            .firstOrNull { address ->
+                val ip = address.hostAddress
+                !address.isLoopbackAddress &&
+                    (ip.startsWith("192.168.") || ip.startsWith("10.") ||
+                        ip.matches(Regex("172.(1[6-9]|2[0-9]|3[01]).[0-9]{1,3}.[0-9]{1,3}")))
+            }
             ?.hostAddress
     }.getOrNull()
 
