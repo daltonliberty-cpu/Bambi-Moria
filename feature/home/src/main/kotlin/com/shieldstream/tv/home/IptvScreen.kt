@@ -152,6 +152,8 @@ internal fun IptvScreen(
                 webManager.stop()
                 webSession = null
                 when {
+                    received.xtreamServer.isNotBlank() && received.xtreamUsername.isNotBlank() && received.xtreamPassword.isNotBlank() ->
+                        viewModel.connect(received.xtreamServer, received.xtreamUsername, received.xtreamPassword)
                     received.playlistContent.isNotBlank() -> viewModel.importSecondaryPlaylist(received.playlistContent)
                     received.playlistUrl.isNotBlank() -> viewModel.addPlaylistSource("Lista M3U web", received.playlistUrl)
                 }
@@ -451,11 +453,11 @@ internal fun IptvScreen(
                     title = { Text("IMPORTAR LISTA IPTV CON QR") },
                     text = {
                         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text("Conecta el móvil a la misma Wi-Fi y escanea para enviar un enlace o archivo M3U.", fontSize = 13.sp)
-                            Image(qrBitmap, contentDescription = "Código QR para importar una lista M3U", modifier = Modifier.size(210.dp))
+                            Text("Conecta el móvil a la misma Wi-Fi y escanea para importar una lista M3U o configurar Xtream Codes (servidor, usuario y contraseña).", fontSize = 13.sp)
+                            Image(qrBitmap, contentDescription = "Código QR para importar M3U o Xtream Codes", modifier = Modifier.size(210.dp))
                             Text(session.url, color = IptvAccent, fontSize = 11.sp)
                             Text("PIN: " + session.pin, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 20.sp)
-                            Text("El PIN es temporal. Solo permite importar una lista IPTV.", color = IptvDim, fontSize = 11.sp)
+                            Text("El PIN es temporal. Permite importar M3U o enviar credenciales Xtream por la red local.", color = IptvDim, fontSize = 11.sp)
                         }
                     },
                     confirmButton = { TextButton(onClick = { webManager.stop(); webSession = null }) { Text("Cerrar") } },
