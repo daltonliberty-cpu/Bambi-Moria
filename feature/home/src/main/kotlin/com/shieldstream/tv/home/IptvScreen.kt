@@ -263,6 +263,9 @@ internal fun IptvScreen(
         if (activeTab == "HOME" || activeTab == "SERIES") viewModel.refreshSeries()
     }
     LaunchedEffect(visibleCategories) { if (selectedCategoryId !in visibleCategories.map { it.id }) selectedCategoryId = null }
+    LaunchedEffect(activeTab, selectedCategoryId, showFavorites, searchQuery) {
+        if (activeTab == "LIVE") channelListState.animateScrollToItem(0)
+    }
 
     Box(Modifier.fillMaxSize().background(IptvBackground).padding(horizontal = 28.dp, vertical = 5.dp)) {
         if (!state.configured || showSetup) {
@@ -521,7 +524,11 @@ internal fun IptvScreen(
                     },
                 )
             }
-            LaunchedEffect(state.configured, showSetup) { if (!showSetup) runCatching { focusRequester.requestFocus() } }
+            LaunchedEffect(state.configured, showSetup, activeTab) {
+        if (state.configured && !showSetup && activeTab == "LIVE") {
+            runCatching { focusRequester.requestFocus() }
+        }
+    }
         }
     }
 }
