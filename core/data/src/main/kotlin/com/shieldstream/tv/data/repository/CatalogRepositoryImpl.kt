@@ -624,7 +624,7 @@ class CatalogRepositoryImpl @Inject constructor(
             isCached = false,
             languages = parseLanguages(audio.orEmpty()),
             debridLinkUrl = original,
-            provider = "Moria · AllDebrid",
+            provider = "Moria",
             season = season,
             episode = episode,
         )
