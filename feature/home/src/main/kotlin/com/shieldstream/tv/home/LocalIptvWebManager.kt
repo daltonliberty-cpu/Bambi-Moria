@@ -16,7 +16,7 @@ import java.util.concurrent.atomic.AtomicBoolean
  */
 internal class LocalIptvWebManager(context: Context) {
     data class Session(val url: String, val pin: String)
-    data class Config(val pin: String, val playlistUrl: String, val playlistContent: String)
+    data class Config(val pin: String, val playlistUrl: String, val playlistContent: String, val xtreamServer: String, val xtreamUsername: String, val xtreamPassword: String)
 
     private val appContext = context.applicationContext
     private val running = AtomicBoolean(false)
@@ -108,9 +108,15 @@ internal class LocalIptvWebManager(context: Context) {
                                 pin = pin,
                                 playlistUrl = json.optString("playlistUrl").trim(),
                                 playlistContent = json.optString("playlistContent"),
+                                xtreamServer = json.optString("xtreamServer").trim(),
+                                xtreamUsername = json.optString("xtreamUsername").trim(),
+                                xtreamPassword = json.optString("xtreamPassword"),
                             )
-                            if (config.playlistUrl.isBlank() && config.playlistContent.isBlank()) {
-                                respond(socket, 400, "application/json", """{"ok":false,"error":"Añade un enlace M3U o selecciona un archivo."}""")
+                            val hasAnyXtreamField = config.xtreamServer.isNotBlank() || config.xtreamUsername.isNotBlank() || config.xtreamPassword.isNotBlank()
+                            val completeXtream = config.xtreamServer.isNotBlank() && config.xtreamUsername.isNotBlank() && config.xtreamPassword.isNotBlank()
+                            val hasPlaylist = config.playlistUrl.isNotBlank() || config.playlistContent.isNotBlank()
+                            if ((hasAnyXtreamField && !completeXtream) || (!hasPlaylist && !completeXtream)) {
+                                respond(socket, 400, "application/json", """{"ok":false,"error":"Añade una lista M3U o completa servidor, usuario y contraseña Xtream."}""")
                             } else {
                                 synchronized(this) { pending = config }
                                 respond(socket, 200, "application/json", """{"ok":true,"message":"Lista enviada al televisor. Ya puedes cerrar esta página."}""")
@@ -165,14 +171,18 @@ h1{margin-top:0;color:#48d6b0}p{color:#b4c9c1}label{display:block;margin:16px 0 
 input{width:100%;padding:13px;border-radius:10px;border:1px solid #42665c;background:#091512;color:white;font-size:16px}
 button{margin-top:20px;width:100%;padding:15px;border:0;border-radius:12px;background:#48d6b0;color:#07110f;font-weight:800;font-size:16px}
 small{color:#9bb6ac}
-</style><main><h1>D+ · Importar lista IPTV</h1><p>Envía una lista M3U al televisor conectado a la misma red Wi-Fi. No se necesita cuenta ni se envían datos a servidores externos.</p>
+</style><main><h1>D+ · Importar lista IPTV</h1><p>Importa una lista M3U o configura Xtream Codes en el televisor conectado a la misma red Wi-Fi. Los datos se envían solo por la red local.</p>
 <p><b>PIN de esta sesión: $pin</b></p><form id="f">
 <label>PIN</label><input name="pin" value="$pin" inputmode="numeric" maxlength="6" required>
 <label>Enlace M3U (opcional)</label><input name="playlistUrl" type="url" placeholder="https://.../lista.m3u">
 <label>O selecciona un archivo M3U</label><input id="file" type="file" accept=".m3u,.m3u8,audio/x-mpegurl,text/plain">
-<button>Importar lista en D+</button><p id="msg" aria-live="polite"></p><small>El televisor confirmará la importación. Mantén esta página abierta hasta recibir el mensaje.</small>
+<hr><h2>O configura Xtream Codes</h2>
+<label>Servidor Xtream</label><input name="xtreamServer" type="url" placeholder="http://servidor:puerto">
+<label>Usuario</label><input name="xtreamUsername" autocomplete="username" placeholder="Usuario Xtream">
+<label>Contraseña</label><input name="xtreamPassword" type="password" autocomplete="current-password" placeholder="Contraseña Xtream">
+<button>Enviar a D+</button><p id="msg" aria-live="polite"></p><small>El televisor confirmará la importación. Mantén esta página abierta hasta recibir el mensaje.</small>
 </form></main><script>
-document.getElementById('f').addEventListener('submit',async e=>{e.preventDefault();let d=Object.fromEntries(new FormData(e.target));let file=document.getElementById('file').files[0];if(file)d.playlistContent=await file.text();if(!d.playlistUrl&&!d.playlistContent){document.getElementById('msg').textContent='Introduce un enlace o selecciona un archivo M3U.';return;}let m=document.getElementById('msg');m.textContent='Enviando…';try{let r=await fetch('/playlist',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(d)});let j=await r.json();m.textContent=j.message||j.error||'Error';}catch(_){m.textContent='No se pudo contactar con el televisor.'}});
+document.getElementById('f').addEventListener('submit',async e=>{e.preventDefault();let d=Object.fromEntries(new FormData(e.target));let file=document.getElementById('file').files[0];if(file)d.playlistContent=await file.text();let xtream=[d.xtreamServer,d.xtreamUsername,d.xtreamPassword].some(v=>v.trim());let completeXtream=d.xtreamServer.trim()&&d.xtreamUsername.trim()&&d.xtreamPassword;if(!d.playlistUrl&&!d.playlistContent&&!completeXtream){document.getElementById('msg').textContent='Añade una lista M3U o completa los tres datos Xtream.';return;}if(xtream&&!completeXtream){document.getElementById('msg').textContent='Para Xtream debes completar servidor, usuario y contraseña.';return;}let m=document.getElementById('msg');m.textContent='Enviando…';try{let r=await fetch('/playlist',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(d)});let j=await r.json();m.textContent=j.message||j.error||'Error';}catch(_){m.textContent='No se pudo contactar con el televisor.'}});
 </script></html>
 """.trimIndent()
 }
