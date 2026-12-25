@@ -415,6 +415,11 @@ internal fun IptvScreen(
             }
             if (showPlaylistManager) {
                 AlertDialog(
+                    containerColor = IptvSkin.PanelRaised,
+                    titleContentColor = IptvSkin.Text,
+                    textContentColor = IptvSkin.Body,
+                    shape = RoundedCornerShape(22.dp),
+                    tonalElevation = 0.dp,
                     onDismissRequest = { showPlaylistManager = false },
                     title = { Text("CENTRO DE IPTV") },
                     text = {
@@ -471,6 +476,11 @@ internal fun IptvScreen(
             }
             if (webManagerError != null) {
                 AlertDialog(
+                    containerColor = IptvSkin.PanelRaised,
+                    titleContentColor = IptvSkin.Text,
+                    textContentColor = IptvSkin.Body,
+                    shape = RoundedCornerShape(22.dp),
+                    tonalElevation = 0.dp,
                     onDismissRequest = { webManagerError = null },
                     title = { Text("Gestión web IPTV") },
                     text = { Text(webManagerError.orEmpty()) },
@@ -487,6 +497,11 @@ internal fun IptvScreen(
                     }.asImageBitmap()
                 }
                 AlertDialog(
+                    containerColor = IptvSkin.PanelRaised,
+                    titleContentColor = IptvSkin.Text,
+                    textContentColor = IptvSkin.Body,
+                    shape = RoundedCornerShape(22.dp),
+                    tonalElevation = 0.dp,
                     onDismissRequest = { webManager.stop(); webSession = null },
                     title = { Text("IMPORTAR LISTA IPTV CON QR") },
                     text = {
@@ -503,6 +518,11 @@ internal fun IptvScreen(
             }
             if (showPlayerPicker) {
                 AlertDialog(
+                    containerColor = IptvSkin.PanelRaised,
+                    titleContentColor = IptvSkin.Text,
+                    textContentColor = IptvSkin.Body,
+                    shape = RoundedCornerShape(22.dp),
+                    tonalElevation = 0.dp,
                     onDismissRequest = { showPlayerPicker = false; pendingChannel = null },
                     title = { Text("Elegir reproductor para IPTV") },
                     text = {
