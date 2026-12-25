@@ -77,6 +77,52 @@ class XtreamSeriesParserTest {
         assertEquals(listOf(1, 2), result.seasons.single().episodes.map { it.episode })
     }
 
+
+    @Test
+    fun parsesSeasonObjectContainingEpisodesArrayInsideResultWrapper() {
+        val json = Json.parseToJsonElement(
+            """
+            {
+              "result": {
+                "seasons": {"1":{"season_number":1,"name":"Primera"}},
+                "episodes": {
+                  "1": {
+                    "episodes": [
+                      {"id":"7101","episode_num":1,"title":"Capítulo 1","container_extension":"mkv"},
+                      {"id":"7102","episode_num":2,"title":"Capítulo 2","container_extension":"mp4"}
+                    ]
+                  }
+                }
+              }
+            }
+            """.trimIndent()
+        )
+
+        val result = XtreamSeriesParser.parse(json)
+
+        assertEquals("Primera", result.seasons.single().name)
+        assertEquals(listOf("7101", "7102"), result.seasons.single().episodes.map { it.id })
+    }
+
+    @Test
+    fun parsesFlatEpisodeObjectIndexedByEpisodeId() {
+        val json = Json.parseToJsonElement(
+            """
+            {
+              "episodes": {
+                "8201": {"id":"8201","season_number":2,"episode_num":1,"title":"T2 E1"},
+                "8202": {"id":"8202","season_number":2,"episode_num":2,"title":"T2 E2"}
+              }
+            }
+            """.trimIndent()
+        )
+
+        val result = XtreamSeriesParser.parse(json)
+
+        assertEquals(2, result.seasons.single().number)
+        assertEquals(listOf("8201", "8202"), result.seasons.single().episodes.map { it.id })
+    }
+
     @Test
     fun ignoresMalformedEpisodeEntriesWithoutDiscardingValidOnes() {
         val json = Json.parseToJsonElement(
