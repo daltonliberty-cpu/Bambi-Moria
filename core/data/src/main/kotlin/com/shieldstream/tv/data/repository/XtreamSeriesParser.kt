@@ -40,8 +40,10 @@ internal object XtreamSeriesParser {
                 val number = key.toIntOrNull() ?: return@mapNotNull null
                 val episodes = values.jsonArray.mapNotNull { element ->
                     val item = element.jsonObject
-                    val id = scalar(item["id"]) ?: return@mapNotNull null
-                    val title = scalar(item["title"]) ?: "Episodio"
+                    val id = listOf("id", "stream_id", "episode_id")
+                        .firstNotNullOfOrNull { key -> scalar(item[key]) }
+                        ?: return@mapNotNull null
+                    val title = scalar(item["title"] ?: item["name"]) ?: "Episodio"
                     val episodeNumber = integer(item["episode_num"]) ?: 0
                     val extension = scalar(item["container_extension"])
                         ?.lowercase()
