@@ -150,7 +150,6 @@ internal fun IptvScreen(
                 when {
                     received.playlistContent.isNotBlank() -> viewModel.importSecondaryPlaylist(received.playlistContent)
                     received.playlistUrl.isNotBlank() -> viewModel.addPlaylistSource("Lista M3U web", received.playlistUrl)
-                    else -> viewModel.connect(received.server, received.username, received.password)
                 }
                 showPlaylistManager = true
             }
@@ -403,7 +402,7 @@ internal fun IptvScreen(
                             }
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 IptvAction("Importar archivo M3U", onClick = { showPlaylistManager = false; importPlaylistLauncher.launch(arrayOf("application/x-mpegURL", "audio/x-mpegurl", "text/plain", "*/*")) })
-                                IptvAction("Gestión web · QR + PIN", onClick = {
+                                IptvAction("Importar lista con QR", onClick = {
                                     runCatching { webManager.start() }
                                         .onSuccess { webSession = it; webManagerError = null }
                                         .onFailure { webManagerError = it.message ?: "No se pudo iniciar la gestión web." }
@@ -483,14 +482,14 @@ internal fun IptvScreen(
                 }
                 AlertDialog(
                     onDismissRequest = { webManager.stop(); webSession = null },
-                    title = { Text("GESTIÓN IPTV DESDE EL MÓVIL") },
+                    title = { Text("IMPORTAR LISTA IPTV CON QR") },
                     text = {
                         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text("Conecta el móvil a la misma Wi-Fi y escanea este QR.", fontSize = 13.sp)
-                            Image(qrBitmap, contentDescription = "Código QR para abrir la gestión IPTV", modifier = Modifier.size(210.dp))
+                            Text("Conecta el móvil a la misma Wi-Fi y escanea para enviar un enlace o archivo M3U.", fontSize = 13.sp)
+                            Image(qrBitmap, contentDescription = "Código QR para importar una lista M3U", modifier = Modifier.size(210.dp))
                             Text(session.url, color = IptvAccent, fontSize = 11.sp)
                             Text("PIN: " + session.pin, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 20.sp)
-                            Text("El PIN es temporal. La configuración se aplica al enviarla desde el navegador.", color = IptvDim, fontSize = 11.sp)
+                            Text("El PIN es temporal. Solo permite importar una lista IPTV.", color = IptvDim, fontSize = 11.sp)
                         }
                     },
                     confirmButton = { TextButton(onClick = { webManager.stop(); webSession = null }) { Text("Cerrar") } },
