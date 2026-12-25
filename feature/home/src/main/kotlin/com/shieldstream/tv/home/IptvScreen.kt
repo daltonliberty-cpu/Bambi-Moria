@@ -62,6 +62,9 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.KeyboardType
@@ -795,8 +798,22 @@ private fun IptvVodSeriesPanel(
                         }
                     }
                 } else {
-                    Column(Modifier.fillMaxSize()) {
-                        val tmdbItem = state.selectedSeriesMetadata
+                    val tmdbItem = state.selectedSeriesMetadata
+                    Box(Modifier.fillMaxSize()) {
+                        AsyncImage(
+                            tmdbItem?.backdropUrl ?: item.posterUrl,
+                            contentDescription = null,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxWidth().height(250.dp).align(Alignment.TopCenter).alpha(0.24f),
+                        )
+                        Box(
+                            Modifier.fillMaxSize().background(
+                                Brush.verticalGradient(
+                                    listOf(Color(0x6605080A), Color(0xE605080A), Color(0xFF05080A)),
+                                ),
+                            ),
+                        )
+                        Column(Modifier.fillMaxSize().padding(horizontal = 8.dp)) {
                         IptvMetadataHeader(
                             title = tmdbItem?.title ?: item.name,
                             poster = tmdbItem?.posterUrl ?: item.posterUrl,
