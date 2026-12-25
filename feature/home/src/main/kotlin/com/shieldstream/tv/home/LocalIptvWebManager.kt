@@ -16,7 +16,7 @@ import java.util.concurrent.atomic.AtomicBoolean
  */
 internal class LocalIptvWebManager(context: Context) {
     data class Session(val url: String, val pin: String)
-    data class Config(val pin: String, val server: String, val username: String, val password: String, val playlistUrl: String)
+    data class Config(val pin: String, val server: String, val username: String, val password: String, val playlistUrl: String, val playlistContent: String)
 
     private val appContext = context.applicationContext
     private val running = AtomicBoolean(false)
@@ -110,8 +110,9 @@ internal class LocalIptvWebManager(context: Context) {
                                 username = json.optString("username").trim(),
                                 password = json.optString("password"),
                                 playlistUrl = json.optString("playlistUrl").trim(),
+                                playlistContent = json.optString("playlistContent"),
                             )
-                            if (config.playlistUrl.isBlank() && (config.server.isBlank() || config.username.isBlank() || config.password.isBlank())) {
+                            if (config.playlistUrl.isBlank() && config.playlistContent.isBlank() && (config.server.isBlank() || config.username.isBlank() || config.password.isBlank())) {
                                 respond(socket, 400, "application/json", """{"ok":false,"error":"Completa Xtream o una URL M3U"}""")
                             } else {
                                 synchronized(this) { pending = config }
@@ -158,10 +159,10 @@ small{color:#9bb6ac}.split{border-top:1px solid #315148;margin-top:22px;padding-
 <div class="split"><b>Acceso Xtream</b><label>Servidor (URL)</label><input name="server" placeholder="http://servidor:puerto">
 <label>Usuario</label><input name="username" autocomplete="username">
 <label>Contraseña</label><input name="password" type="password" autocomplete="current-password"></div>
-<div class="split"><b>O lista M3U</b><label>URL M3U</label><input name="playlistUrl" placeholder="https://.../lista.m3u"></div>
+<div class="split"><b>O lista M3U</b><label>URL M3U</label><input name="playlistUrl" placeholder="https://.../lista.m3u"><label>O subir archivo M3U</label><input id="file" type="file" accept=".m3u,.m3u8,audio/x-mpegurl,text/plain"></div>
 <button>Enviar al televisor</button><p id="msg" aria-live="polite"></p><small>La configuración solo se aplica cuando el televisor la recibe. Mantén esta pantalla abierta hasta confirmar el envío.</small>
 </form></main><script>
-document.getElementById('f').addEventListener('submit',async e=>{e.preventDefault();let d=Object.fromEntries(new FormData(e.target));let m=document.getElementById('msg');m.textContent='Enviando…';try{let r=await fetch('/config',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(d)});let j=await r.json();m.textContent=j.message||j.error||'Error';}catch(_){m.textContent='No se pudo contactar con el televisor.'}});
+document.getElementById('f').addEventListener('submit',async e=>{e.preventDefault();let d=Object.fromEntries(new FormData(e.target));let file=document.getElementById('file').files[0];if(file)d.playlistContent=await file.text();let m=document.getElementById('msg');m.textContent='Enviando…';try{let r=await fetch('/config',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(d)});let j=await r.json();m.textContent=j.message||j.error||'Error';}catch(_){m.textContent='No se pudo contactar con el televisor.'}});
 </script></html>
 """.trimIndent()
 }
