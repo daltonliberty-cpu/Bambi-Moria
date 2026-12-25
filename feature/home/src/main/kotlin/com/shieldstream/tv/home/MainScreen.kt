@@ -42,6 +42,23 @@ fun MainScreen(
     onSwitchProfile: () -> Unit = {},
 ) {
     var tab by rememberSaveable { mutableStateOf(TopTab.HOME) }
+    var initialIptvVodId by rememberSaveable { mutableStateOf<String?>(null) }
+    var initialIptvSeriesId by rememberSaveable { mutableStateOf<String?>(null) }
+    val onHomeItemClick: (CatalogItem) -> Unit = { item ->
+        when {
+            item.id.startsWith("iptv_vod_") -> {
+                initialIptvVodId = item.id.removePrefix("iptv_vod_")
+                initialIptvSeriesId = null
+                tab = TopTab.IPTV
+            }
+            item.id.startsWith("iptv_series_") -> {
+                initialIptvSeriesId = item.id.removePrefix("iptv_series_")
+                initialIptvVodId = null
+                tab = TopTab.IPTV
+            }
+            else -> onOpenItem(item)
+        }
+    }
     LaunchedEffect(showIptv) {
         // TELEGRAM se conserva en el enum para restaurar estados antiguos, pero ya no es una pestaña.
         if (tab == TopTab.TELEGRAM || (!showIptv && tab == TopTab.IPTV)) tab = TopTab.HOME
@@ -105,7 +122,12 @@ fun MainScreen(
                             SearchScreen(onItemClick = onOpenItem)
                         } else if (tab == TopTab.IPTV) {
                             saveable.SaveableStateProvider("tab_${tab.name}") {
-                                IptvScreen(onOpenChannel = onOpenIptvChannel)
+                                IptvScreen(
+                                onOpenChannel = onOpenIptvChannel,
+                                initialVodId = initialIptvVodId,
+                                initialSeriesId = initialIptvSeriesId,
+                                onInitialItemHandled = { initialIptvVodId = null; initialIptvSeriesId = null },
+                            )
                             }
                         } else {
                             saveable.SaveableStateProvider("tab_${tab.name}") { MyListScreen(onItemClick = onOpenItem) }
@@ -116,7 +138,7 @@ fun MainScreen(
             else -> saveable.SaveableStateProvider("tab_${tab.name}") {
                 HomeScreen(
                     filter = filter,
-                    onItemClick = onOpenItem,
+                    onItemClick = onHomeItemClick,
                     onOpenCategory = { category = it },
                     onOpenPlatform = { watchPlatform = it },
                     topBar = topBar,
