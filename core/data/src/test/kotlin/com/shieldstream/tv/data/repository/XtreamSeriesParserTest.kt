@@ -53,6 +53,31 @@ class XtreamSeriesParserTest {
     }
 
     @Test
+    fun parsesEpisodesNestedAsObjectsAndWrappedInData() {
+        val json = Json.parseToJsonElement(
+            """
+            {
+              "data": {
+                "seasons":[{"season_number":3,"name":"Tercera"}],
+                "episodes":{
+                  "3":{
+                    "9003":{"episode_id":"9003","episode_number":1,"name":"Inicio","extension":"mkv"},
+                    "9004":{"id":"9004","episode_number":2,"title":"Continuación","extension":"mp4"}
+                  }
+                }
+              }
+            }
+            """.trimIndent()
+        )
+
+        val result = XtreamSeriesParser.parse(json)
+
+        assertEquals("Tercera", result.seasons.single().name)
+        assertEquals(listOf("9003", "9004"), result.seasons.single().episodes.map { it.id })
+        assertEquals(listOf(1, 2), result.seasons.single().episodes.map { it.episode })
+    }
+
+    @Test
     fun ignoresMalformedEpisodeEntriesWithoutDiscardingValidOnes() {
         val json = Json.parseToJsonElement(
             """
