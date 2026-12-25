@@ -16,7 +16,7 @@ import java.util.concurrent.atomic.AtomicBoolean
  */
 internal class LocalIptvWebManager(context: Context) {
     data class Session(val url: String, val pin: String)
-    data class Config(val pin: String, val server: String, val username: String, val password: String, val playlistUrl: String, val playlistContent: String)
+    data class Config(val pin: String, val playlistUrl: String, val playlistContent: String)
 
     private val appContext = context.applicationContext
     private val running = AtomicBoolean(false)
@@ -98,7 +98,7 @@ internal class LocalIptvWebManager(context: Context) {
                 }
                 when {
                     method == "GET" && path == "/" -> respond(socket, 200, "text/html; charset=utf-8", page(pin))
-                    method == "POST" && path == "/config" -> {
+                    method == "POST" && path == "/playlist" -> {
                         val json = JSONObject(body.toString(Charsets.UTF_8))
                         val submittedPin = json.optString("pin")
                         if (submittedPin != pin || activePin != pin) {
@@ -106,17 +106,14 @@ internal class LocalIptvWebManager(context: Context) {
                         } else {
                             val config = Config(
                                 pin = pin,
-                                server = json.optString("server").trim(),
-                                username = json.optString("username").trim(),
-                                password = json.optString("password"),
                                 playlistUrl = json.optString("playlistUrl").trim(),
                                 playlistContent = json.optString("playlistContent"),
                             )
-                            if (config.playlistUrl.isBlank() && config.playlistContent.isBlank() && (config.server.isBlank() || config.username.isBlank() || config.password.isBlank())) {
-                                respond(socket, 400, "application/json", """{"ok":false,"error":"Completa Xtream o una URL M3U"}""")
+                            if (config.playlistUrl.isBlank() && config.playlistContent.isBlank()) {
+                                respond(socket, 400, "application/json", """{"ok":false,"error":"Añade un enlace M3U o selecciona un archivo."}""")
                             } else {
                                 synchronized(this) { pending = config }
-                                respond(socket, 200, "application/json", """{"ok":true,"message":"Datos enviados al televisor. Ya puedes cerrar esta página."}""")
+                                respond(socket, 200, "application/json", """{"ok":true,"message":"Lista enviada al televisor. Ya puedes cerrar esta página."}""")
                             }
                         }
                     }
@@ -161,23 +158,21 @@ internal class LocalIptvWebManager(context: Context) {
 
     private fun page(pin: String) = """
 <!doctype html><html lang="es"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>D+ · Gestión IPTV</title><style>
+<title>D+ · Importar lista IPTV</title><style>
 *{box-sizing:border-box}body{margin:0;background:#07110f;color:#eef8f4;font:16px system-ui;padding:24px}
 main{max-width:560px;margin:auto;background:#12201d;border:1px solid #285247;border-radius:20px;padding:24px}
 h1{margin-top:0;color:#48d6b0}p{color:#b4c9c1}label{display:block;margin:16px 0 6px}
 input{width:100%;padding:13px;border-radius:10px;border:1px solid #42665c;background:#091512;color:white;font-size:16px}
 button{margin-top:20px;width:100%;padding:15px;border:0;border-radius:12px;background:#48d6b0;color:#07110f;font-weight:800;font-size:16px}
-small{color:#9bb6ac}.split{border-top:1px solid #315148;margin-top:22px;padding-top:12px}
-</style><main><h1>D+ · Gestión IPTV</h1><p>Conectado directamente al televisor en tu red local. No se envían datos a servidores externos.</p>
+small{color:#9bb6ac}
+</style><main><h1>D+ · Importar lista IPTV</h1><p>Envía una lista M3U al televisor conectado a la misma red Wi-Fi. No se necesita cuenta ni se envían datos a servidores externos.</p>
 <p><b>PIN de esta sesión: $pin</b></p><form id="f">
 <label>PIN</label><input name="pin" value="$pin" inputmode="numeric" maxlength="6" required>
-<div class="split"><b>Acceso Xtream</b><label>Servidor (URL)</label><input name="server" placeholder="http://servidor:puerto">
-<label>Usuario</label><input name="username" autocomplete="username">
-<label>Contraseña</label><input name="password" type="password" autocomplete="current-password"></div>
-<div class="split"><b>O lista M3U</b><label>URL M3U</label><input name="playlistUrl" placeholder="https://.../lista.m3u"><label>O subir archivo M3U</label><input id="file" type="file" accept=".m3u,.m3u8,audio/x-mpegurl,text/plain"></div>
-<button>Enviar al televisor</button><p id="msg" aria-live="polite"></p><small>La configuración solo se aplica cuando el televisor la recibe. Mantén esta pantalla abierta hasta confirmar el envío.</small>
+<label>Enlace M3U (opcional)</label><input name="playlistUrl" type="url" placeholder="https://.../lista.m3u">
+<label>O selecciona un archivo M3U</label><input id="file" type="file" accept=".m3u,.m3u8,audio/x-mpegurl,text/plain">
+<button>Importar lista en D+</button><p id="msg" aria-live="polite"></p><small>El televisor confirmará la importación. Mantén esta página abierta hasta recibir el mensaje.</small>
 </form></main><script>
-document.getElementById('f').addEventListener('submit',async e=>{e.preventDefault();let d=Object.fromEntries(new FormData(e.target));let file=document.getElementById('file').files[0];if(file)d.playlistContent=await file.text();let m=document.getElementById('msg');m.textContent='Enviando…';try{let r=await fetch('/config',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(d)});let j=await r.json();m.textContent=j.message||j.error||'Error';}catch(_){m.textContent='No se pudo contactar con el televisor.'}});
+document.getElementById('f').addEventListener('submit',async e=>{e.preventDefault();let d=Object.fromEntries(new FormData(e.target));let file=document.getElementById('file').files[0];if(file)d.playlistContent=await file.text();if(!d.playlistUrl&&!d.playlistContent){document.getElementById('msg').textContent='Introduce un enlace o selecciona un archivo M3U.';return;}let m=document.getElementById('msg');m.textContent='Enviando…';try{let r=await fetch('/playlist',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(d)});let j=await r.json();m.textContent=j.message||j.error||'Error';}catch(_){m.textContent='No se pudo contactar con el televisor.'}});
 </script></html>
-""".trimIndent()
+
 }
