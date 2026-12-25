@@ -147,8 +147,11 @@ internal fun IptvScreen(
             if (received != null) {
                 webManager.stop()
                 webSession = null
-                if (received.playlistUrl.isNotBlank()) viewModel.connectPlaylist(received.playlistUrl)
-                else viewModel.connect(received.server, received.username, received.password)
+                when {
+                    received.playlistContent.isNotBlank() -> viewModel.importSecondaryPlaylist(received.playlistContent)
+                    received.playlistUrl.isNotBlank() -> viewModel.addPlaylistSource("Lista M3U web", received.playlistUrl)
+                    else -> viewModel.connect(received.server, received.username, received.password)
+                }
                 showPlaylistManager = true
             }
         }
