@@ -1,5 +1,5 @@
 name: Build D+ candidate (sin publicar)
-run-name: D+ candidato sin Release
+run-name: D+ 105 candidato sin Release
 
 on:
   workflow_dispatch:
@@ -7,6 +7,7 @@ on:
     branches:
       - release/dplus73-iptv-final23
       - feature/iptv-home-hub-from-286
+      - fix/pelis-configuracion-por-usuario
   pull_request:
     branches:
       - release/dplus73-iptv-final23
@@ -115,11 +116,11 @@ jobs:
       - name: Upload candidate APK (sin publicar Release)
         uses: actions/upload-artifact@v4
         with:
-          name: D+-candidate-sin-publicar
+          name: D+-105-candidate-sin-publicar
           path: release-apk/D+-candidate.apk
           if-no-files-found: error
 
-      - name: Publish D+ HORIZONTE 104 Release
+      - name: Publish D+ HORIZONTE Release (desactivado para rama candidata)
         if: github.event_name == 'push' && github.ref == 'refs/heads/release/dplus73-iptv-final23'
         env:
           GH_TOKEN: ${{ github.token }}

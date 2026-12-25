@@ -7,6 +7,7 @@ import com.shieldstream.tv.model.MediaType
 import com.shieldstream.tv.network.api.PelisApi
 import com.shieldstream.tv.network.api.TmdbApi
 import com.shieldstream.tv.data.security.TokenStore
+import com.shieldstream.tv.domain.ApiService
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import java.io.IOException
@@ -22,12 +23,14 @@ class PelisCatalogRepositoryImpl @Inject constructor(
 ) : PelisCatalogRepository {
     private val imdbToTmdb = ConcurrentHashMap<String, Long>()
     override suspend fun loadCatalogs(): PelisCatalogSnapshot = coroutineScope {
+        val configId = PelisConfig.configId(store.getSecret(TokenStore.keyNameFor(ApiService.PELIS)).orEmpty())
+            ?: throw IOException("Configura tu URL personal de PeLis en Ajustes")
         val newMovies = Catalog("movie", "new-movies")
         val newSeries = Catalog("series", "new-series")
         val addedMovies = Catalog("movie", "added-movies")
         val addedSeries = Catalog("series", "added-series")
         val catalogs = listOf(newMovies, newSeries, addedMovies, addedSeries)
-        val results = catalogs.map { catalog -> async { runCatching { fetchAll(catalog) } } }.map { it.await() }
+        val results = catalogs.map { catalog -> async { runCatching { fetchAll(configId, catalog) } } }.map { it.await() }
         val successful = results.filter { it.isSuccess }
         val all = successful.flatMap { it.getOrDefault(emptyList()) }.distinctBy { it.key }
         if (all.isEmpty() && successful.isEmpty()) throw IOException("No se pudieron consultar los catálogos de PeLis")
@@ -44,12 +47,12 @@ class PelisCatalogRepositoryImpl @Inject constructor(
      * Recorre páginas Stremio usando skip. Si el addon no admite paginación y
      * devuelve siempre la misma página, se detiene al detectar que no hay IDs nuevos.
      */
-    private suspend fun fetchAll(catalog: Catalog): List<CatalogItem> {
+    private suspend fun fetchAll(configId: String, catalog: Catalog): List<CatalogItem> {
         val collected = linkedMapOf<String, CatalogItem>()
         var skip = 0
         var previousPageSignature: String? = null
         repeat(MAX_PAGES) {
-            val rawPage = api.catalog(CONFIG_ID, catalog.type, catalog.id, skip).metas
+            val rawPage = api.catalog(configId, catalog.type, catalog.id, skip).metas
             if (rawPage.isEmpty()) return collected.values.toList()
             // No cortar solo porque una página no aporte IDs nuevos: puede haber metadatos
             // que aún no podamos mapear a TMDB, o páginas parcialmente solapadas.
@@ -101,7 +104,6 @@ class PelisCatalogRepositoryImpl @Inject constructor(
 
     private data class Catalog(val type: String, val id: String)
     private companion object {
-        const val CONFIG_ID = "ORUxr79P0NDgzbIyp3pveJgC"
         const val MAX_PAGES = 50
     }
 }

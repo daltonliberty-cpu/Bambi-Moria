@@ -75,6 +75,7 @@ class TokenStore @Inject constructor(
             ApiService.TMDB -> TMDB_KEY
             ApiService.SUBDL -> SUBDL_KEY
             ApiService.AIOSTREAMS -> "aiostreams_url"
+            ApiService.PELIS -> "pelis_manifest_url"
             ApiService.TORBOX -> "torbox_key"
             ApiService.PREMIUMIZE -> "premiumize_key"
             ApiService.ALLDEBRID -> "alldebrid_key"

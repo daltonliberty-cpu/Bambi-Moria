@@ -13,6 +13,11 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.TextButton
 import androidx.compose.ui.platform.LocalContext
 
+import androidx.compose.foundation.Image
+import android.graphics.Bitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import com.google.zxing.BarcodeFormat
+import com.google.zxing.qrcode.QRCodeWriter
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -93,11 +98,13 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
-private val IptvBackground = Color(0xFF080C12)
-private val IptvPanel = Color(0xFF151E2A)
-private val IptvFocused = Color(0xFF263F55)
-private val IptvAccent = Color(0xFF72B9D8)
-private val IptvDim = Color(0xFFAAB7C5)
+// D+ adapta el lenguaje visual de OwnTV 5.2.3: negro verdoso, superficies profundas
+// y acento teal. Se conserva la navegación y el foco de mando propios de D+.
+private val IptvBackground = Color(0xFF07110F)
+private val IptvPanel = Color(0xFF12201D)
+private val IptvFocused = Color(0xFF1D3932)
+private val IptvAccent = Color(0xFF48D6B0)
+private val IptvDim = Color(0xFFA4BDB5)
 
 data class IptvUiState(
     val configured: Boolean = false,
@@ -121,12 +128,35 @@ data class IptvUiState(
 @Composable
 internal fun IptvScreen(
     onOpenChannel: (IptvChannel) -> Unit,
+    initialVodId: String? = null,
+    initialSeriesId: String? = null,
+    onInitialItemHandled: () -> Unit = {},
     viewModel: IptvViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
     var showAmigoKikito by remember { mutableStateOf(false) }
     var showPlaylistManager by remember { mutableStateOf(false) }
+    val webManager = remember(context) { LocalIptvWebManager(context) }
+    var webSession by remember { mutableStateOf<LocalIptvWebManager.Session?>(null) }
+    var webManagerError by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(webSession) {
+        while (webSession != null) {
+            kotlinx.coroutines.delay(700)
+            val received = webManager.takePending()
+            if (received != null) {
+                webManager.stop()
+                webSession = null
+                when {
+                    received.playlistContent.isNotBlank() -> viewModel.importSecondaryPlaylist(received.playlistContent)
+                    received.playlistUrl.isNotBlank() -> viewModel.addPlaylistSource("Lista M3U web", received.playlistUrl)
+                    else -> viewModel.connect(received.server, received.username, received.password)
+                }
+                showPlaylistManager = true
+            }
+        }
+    }
+    DisposableEffect(webManager) { onDispose { webManager.stop() } }
     val lifecycleOwner = LocalLifecycleOwner.current
     val managementPrefs = remember(context) { context.getSharedPreferences("iptv_ui", Context.MODE_PRIVATE) }
     DisposableEffect(lifecycleOwner, managementPrefs) {
@@ -228,6 +258,12 @@ internal fun IptvScreen(
     var showFavorites by rememberSaveable { mutableStateOf(false) }
     var activeTab by rememberSaveable { mutableStateOf("HOME") }
     var searchQuery by rememberSaveable { mutableStateOf("") }
+    LaunchedEffect(initialVodId, initialSeriesId) {
+        when {
+            initialSeriesId != null -> activeTab = "SERIES"
+            initialVodId != null -> activeTab = "VOD"
+        }
+    }
     val favoriteIds = state.favoriteIds
     val focusRequester = remember { FocusRequester() }
     val categoryListState = rememberLazyListState()
@@ -269,6 +305,9 @@ internal fun IptvScreen(
                     IptvVodSeriesPanel(
                         tab = activeTab,
                         state = state,
+                        initialVodId = initialVodId,
+                        initialSeriesId = initialSeriesId,
+                        onInitialItemHandled = onInitialItemHandled,
                         onCategorySelected = { categoryId -> if (activeTab == "VOD") viewModel.selectVodCategory(categoryId) else viewModel.selectSeriesCategory(categoryId) },
                         onPlayVod = { viewModel.playVod(it, onOpenChannel) },
                         onSelectSeries = { series -> viewModel.loadSeriesDetails(series) },
@@ -364,6 +403,11 @@ internal fun IptvScreen(
                             }
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 IptvAction("Importar archivo M3U", onClick = { showPlaylistManager = false; importPlaylistLauncher.launch(arrayOf("application/x-mpegURL", "audio/x-mpegurl", "text/plain", "*/*")) })
+                                IptvAction("Gestión web · QR + PIN", onClick = {
+                                    runCatching { webManager.start() }
+                                        .onSuccess { webSession = it; webManagerError = null }
+                                        .onFailure { webManagerError = it.message ?: "No se pudo iniciar la gestión web." }
+                                })
                                 IptvAction("Elegir reproductor", onClick = { showPlaylistManager = false; pendingChannel = null; showPlayerPicker = true })
                             }
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -419,6 +463,38 @@ internal fun IptvScreen(
             if (playerError != null) {
                 Text(playerError.orEmpty(), color = Color(0xFFFF7777), fontSize = 13.sp,
                     modifier = Modifier.align(Alignment.BottomStart).padding(8.dp))
+            }
+            if (webManagerError != null) {
+                AlertDialog(
+                    onDismissRequest = { webManagerError = null },
+                    title = { Text("Gestión web IPTV") },
+                    text = { Text(webManagerError.orEmpty()) },
+                    confirmButton = { TextButton(onClick = { webManagerError = null }) { Text("Aceptar") } },
+                )
+            }
+            webSession?.let { session ->
+                val qrBitmap = remember(session.url) {
+                    val matrix = QRCodeWriter().encode(session.url, BarcodeFormat.QR_CODE, 420, 420)
+                    Bitmap.createBitmap(420, 420, Bitmap.Config.ARGB_8888).also { bitmap ->
+                        for (y in 0 until 420) for (x in 0 until 420) {
+                            bitmap.setPixel(x, y, if (matrix[x, y]) android.graphics.Color.BLACK else android.graphics.Color.WHITE)
+                        }
+                    }.asImageBitmap()
+                }
+                AlertDialog(
+                    onDismissRequest = { webManager.stop(); webSession = null },
+                    title = { Text("GESTIÓN IPTV DESDE EL MÓVIL") },
+                    text = {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text("Conecta el móvil a la misma Wi-Fi y escanea este QR.", fontSize = 13.sp)
+                            Image(qrBitmap, contentDescription = "Código QR para abrir la gestión IPTV", modifier = Modifier.size(210.dp))
+                            Text(session.url, color = IptvAccent, fontSize = 11.sp)
+                            Text("PIN: " + session.pin, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 20.sp)
+                            Text("El PIN es temporal. La configuración se aplica al enviarla desde el navegador.", color = IptvDim, fontSize = 11.sp)
+                        }
+                    },
+                    confirmButton = { TextButton(onClick = { webManager.stop(); webSession = null }) { Text("Cerrar") } },
+                )
             }
             if (showPlayerPicker) {
                 AlertDialog(
@@ -541,7 +617,7 @@ private fun IptvSetupAction(
         horizontalArrangement = Arrangement.Center,
         modifier = Modifier
             .background(
-                color = if (focused) Color(0xFFE7F1F7) else IptvFocused,
+                color = if (focused) Color(0xFF48D6B0) else IptvFocused,
                 shape = RoundedCornerShape(10.dp),
             )
             .border(
@@ -604,7 +680,7 @@ private fun IptvHomeHub(
                     var focused by remember { mutableStateOf(false) }
                     Column(
                         Modifier.width(150.dp)
-                            .background(if (focused) IptvFocused else Color(0xFF101823), RoundedCornerShape(12.dp))
+                            .background(if (focused) IptvFocused else Color(0xFF0D1916), RoundedCornerShape(12.dp))
                             .border(if (focused) 2.dp else 1.dp, if (focused) IptvAccent else Color.White.copy(alpha = 0.08f), RoundedCornerShape(12.dp))
                             .onFocusChanged { focused = it.isFocused }
                             .tvClickable(onClick = { onPlayChannel(channel) }).padding(10.dp),
@@ -647,6 +723,9 @@ private fun IptvHomeHub(
 private fun IptvVodSeriesPanel(
     tab: String,
     state: IptvUiState,
+    initialVodId: String?,
+    initialSeriesId: String?,
+    onInitialItemHandled: () -> Unit,
     onCategorySelected: (String?) -> Unit,
     onPlayVod: (IptvVodItem) -> Unit,
     onSelectSeries: (IptvSeriesItem) -> Unit,
@@ -658,6 +737,21 @@ private fun IptvVodSeriesPanel(
     var selectedSeason by remember(tab) { mutableStateOf<Int?>(null) }
     var selectedVod by remember(tab) { mutableStateOf<IptvVodItem?>(null) }
     var selectedSeries by remember(tab) { mutableStateOf<IptvSeriesItem?>(null) }
+    LaunchedEffect(tab, initialVodId, initialSeriesId, state.vodItems, state.seriesItems) {
+        if (tab == "VOD" && initialVodId != null) {
+            state.vodItems.firstOrNull { it.id == initialVodId }?.let {
+                selectedVod = it
+                onInitialItemHandled()
+            }
+        } else if (tab == "SERIES" && initialSeriesId != null) {
+            state.seriesItems.firstOrNull { it.id == initialSeriesId }?.let {
+                selectedSeries = it
+                selectedSeason = null
+                onSelectSeries(it)
+                onInitialItemHandled()
+            }
+        }
+    }
     val selectedVodItems = state.vodItems.filter { selectedCategory == null || it.categoryId == selectedCategory }
     val selectedSeriesItems = state.seriesItems.filter { selectedCategory == null || it.categoryId == selectedCategory }
     val isLoadingItems = if (tab == "VOD") state.vodItems.isEmpty() else state.seriesItems.isEmpty()
@@ -720,27 +814,36 @@ private fun IptvVodSeriesPanel(
                         } else if (state.error != null && details == null) {
                             Text(state.error, color = IptvDim)
                         } else if (details != null) {
-                            Text("TEMPORADAS Y EPISODIOS", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp, modifier = Modifier.padding(bottom = 7.dp))
-                            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                details.seasons.forEach { season ->
-                                    IptvModeButton(season.name, selectedSeason == season.number || (selectedSeason == null && season.number == details.seasons.firstOrNull()?.number), onClick = { selectedSeason = season.number })
+                            if (details.seasons.isEmpty()) {
+                                Text(
+                                    state.error ?: "El servidor Xtream no ha enviado temporadas ni episodios para esta serie.",
+                                    color = IptvDim,
+                                    fontSize = 12.sp,
+                                    modifier = Modifier.padding(top = 12.dp),
+                                )
+                            } else {
+                                Text("TEMPORADAS Y EPISODIOS", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp, modifier = Modifier.padding(bottom = 7.dp))
+                                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    details.seasons.forEach { season ->
+                                        IptvModeButton(season.name, selectedSeason == season.number || (selectedSeason == null && season.number == details.seasons.firstOrNull()?.number), onClick = { selectedSeason = season.number })
+                                    }
                                 }
-                            }
-                            val activeSeason = selectedSeason ?: details.seasons.firstOrNull()?.number
-                            val episodes = details.seasons.firstOrNull { it.number == activeSeason }?.episodes.orEmpty()
-                            LazyColumn(Modifier.weight(1f).padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                                items(episodes, key = { "${it.season}:${it.episode}" }) { episode ->
-                                    Column(Modifier.fillMaxWidth().background(Color(0xFF101823), RoundedCornerShape(9.dp)).padding(8.dp)) {
-                                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                                            if (episode.stillUrl != null) AsyncImage(episode.stillUrl, contentDescription = episode.name, modifier = Modifier.width(92.dp).height(54.dp))
-                                            Column(Modifier.weight(1f)) {
-                                                Text("E${episode.episode.toString().padStart(2, '0')} · ${episode.name}", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                                                episode.runtimeMinutes?.takeIf { it > 0 }?.let { Text("$it min", color = IptvDim, fontSize = 9.sp) }
+                                val activeSeason = selectedSeason ?: details.seasons.firstOrNull()?.number
+                                val episodes = details.seasons.firstOrNull { it.number == activeSeason }?.episodes.orEmpty()
+                                LazyColumn(Modifier.weight(1f).padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                    items(episodes, key = { "${it.season}:${it.episode}" }) { episode ->
+                                        Column(Modifier.fillMaxWidth().background(Color(0xFF101823), RoundedCornerShape(9.dp)).padding(8.dp)) {
+                                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                                                if (episode.stillUrl != null) AsyncImage(episode.stillUrl, contentDescription = episode.name, modifier = Modifier.width(92.dp).height(54.dp))
+                                                Column(Modifier.weight(1f)) {
+                                                    Text("E${episode.episode.toString().padStart(2, '0')} · ${episode.name}", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                                    episode.runtimeMinutes?.takeIf { it > 0 }?.let { Text("$it min", color = IptvDim, fontSize = 9.sp) }
+                                                }
+                                                if (episode.available) IptvAction("▶", onClick = { onPlayEpisode(episode) })
+                                                else Text("No disponible", color = IptvDim, fontSize = 9.sp)
                                             }
-                                            if (episode.available) IptvAction("▶", onClick = { onPlayEpisode(episode) })
-                                            else Text("No disponible", color = IptvDim, fontSize = 9.sp)
+                                            episode.overview?.takeIf { it.isNotBlank() }?.let { Text(it, color = IptvDim, fontSize = 10.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 5.dp)) }
                                         }
-                                        episode.overview?.takeIf { it.isNotBlank() }?.let { Text(it, color = IptvDim, fontSize = 10.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 5.dp)) }
                                     }
                                 }
                             }
@@ -825,7 +928,7 @@ private fun IptvChannelButton(channel: IptvChannel, favorite: Boolean, selected:
             .tvClickable(onClick = onClick)
             .padding(horizontal = 11.dp, vertical = 8.dp),
     ) {
-        Box(Modifier.size(width = 44.dp, height = 30.dp).background(Color(0xFF0A111C), RoundedCornerShape(9.dp)).padding(5.dp), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(width = 44.dp, height = 30.dp).background(Color(0xFF091512), RoundedCornerShape(9.dp)).padding(5.dp), contentAlignment = Alignment.Center) {
             AsyncImage(channel.iconUrl, contentDescription = null, modifier = Modifier.fillMaxSize())
         }
         Spacer(Modifier.width(10.dp))
@@ -907,63 +1010,92 @@ class IptvViewModel @Inject constructor(
 
     fun loadSeriesDetails(series: IptvSeriesItem) {
         viewModelScope.launch {
-            _state.update { it.copy(loading = true, error = null, selectedSeriesDetails = null, selectedSeriesMetadata = null) }
-            runCatching {
-                // Xtream es la fuente de verdad de los episodios reproducibles.
-                // TMDB solo enriquece sus datos; nunca debe sustituir la lista del proveedor.
-                val providerDetails = repository.getSeriesDetails(series.id)
-                val tmdbItem = runCatching {
-                    catalogRepository.search(series.name)
-                        .asSequence()
-                        .filter { it.type == MediaType.TV }
-                        .maxByOrNull { candidate ->
-                            val wanted = normalizeSeriesTitle(series.name)
-                            val found = normalizeSeriesTitle(candidate.title)
-                            (if (wanted == found) 100 else if (found.contains(wanted) || wanted.contains(found)) 50 else 0) +
-                                (if (series.year?.let { candidate.year?.toString() == it.take(4) } == true) 20 else 0) +
-                                (if (candidate.posterUrl != null) 2 else 0)
-                        }
-                        ?.takeIf { candidate ->
-                            val wanted = normalizeSeriesTitle(series.name)
-                            val found = normalizeSeriesTitle(candidate.title)
-                            wanted == found || found.contains(wanted) || wanted.contains(found)
-                        }
-                }.getOrNull()
-                if (tmdbItem == null) {
-                    Pair(null, providerDetails)
-                } else {
-                    val tmdbDetails = runCatching { catalogRepository.getDetails(tmdbItem) }.getOrNull()
-                    if (tmdbDetails == null) {
-                        Pair(null, providerDetails)
-                    } else {
-                        val seasons = providerDetails.seasons.map { providerSeason ->
-                            val tmdbSeason = tmdbDetails.seasons.firstOrNull { it.number == providerSeason.number }
-                            val tmdbEpisodes = if (tmdbSeason != null) {
-                                runCatching { catalogRepository.getEpisodes(tmdbItem, providerSeason.number) }.getOrDefault(emptyList())
-                            } else emptyList()
-                            val enrichedEpisodes = providerSeason.episodes.map { providerEpisode ->
-                                val metadata = tmdbEpisodes.firstOrNull { it.number == providerEpisode.episode }
-                                providerEpisode.copy(
-                                    name = metadata?.title?.takeIf { it.isNotBlank() } ?: providerEpisode.name,
-                                    overview = metadata?.overview,
-                                    stillUrl = metadata?.stillUrl,
-                                    runtimeMinutes = metadata?.runtimeMinutes,
-                                    available = true,
-                                )
-                            }
-                            IptvSeason(
-                                providerSeason.number,
-                                tmdbSeason?.name?.takeIf { it.isNotBlank() } ?: providerSeason.name,
-                                enrichedEpisodes,
-                            )
-                        }
-                        Pair(tmdbDetails.item, IptvSeriesDetails(seasons))
-                    }
+            _state.update {
+                it.copy(
+                    loading = true,
+                    error = null,
+                    selectedSeriesDetails = null,
+                    selectedSeriesMetadata = null,
+                )
+            }
+
+            // Primero se muestran SIEMPRE las temporadas y episodios que entrega Xtream.
+            // TMDB es opcional: nunca debe retrasar ni bloquear la lista reproducible.
+            val providerDetails = runCatching {
+                repository.getSeriesDetails(series.id)
+            }.getOrElse { error ->
+                _state.update {
+                    it.copy(
+                        loading = false,
+                        error = error.message ?: "No se pudieron cargar los episodios de Xtream.",
+                    )
                 }
-            }.onSuccess { (metadata, details) ->
-                _state.update { it.copy(loading = false, selectedSeriesMetadata = metadata, selectedSeriesDetails = details, error = null) }
-            }.onFailure { e ->
-                _state.update { it.copy(loading = false, error = e.message ?: "No se pudieron cargar los datos de TMDB.") }
+                return@launch
+            }
+
+            _state.update {
+                it.copy(
+                    loading = false,
+                    selectedSeriesDetails = providerDetails,
+                    selectedSeriesMetadata = null,
+                    error = if (providerDetails.seasons.isEmpty()) {
+                        "Xtream no ha devuelto episodios para esta serie."
+                    } else null,
+                )
+            }
+            if (providerDetails.seasons.isEmpty()) return@launch
+
+            // Enriquecimiento secundario. Si TMDB falla o tarda, los episodios de Xtream
+            // permanecen visibles y reproducibles.
+            runCatching {
+                val tmdbItem = catalogRepository.search(series.name)
+                    .asSequence()
+                    .filter { it.type == MediaType.TV }
+                    .maxByOrNull { candidate ->
+                        val wanted = normalizeSeriesTitle(series.name)
+                        val found = normalizeSeriesTitle(candidate.title)
+                        (if (wanted == found) 100 else if (found.contains(wanted) || wanted.contains(found)) 50 else 0) +
+                            (if (series.year?.let { candidate.year?.toString() == it.take(4) } == true) 20 else 0) +
+                            (if (candidate.posterUrl != null) 2 else 0)
+                    }
+                    ?.takeIf { candidate ->
+                        val wanted = normalizeSeriesTitle(series.name)
+                        val found = normalizeSeriesTitle(candidate.title)
+                        wanted == found || found.contains(wanted) || wanted.contains(found)
+                    } ?: return@runCatching
+
+                val tmdbDetails = catalogRepository.getDetails(tmdbItem)
+                val enrichedSeasons = providerDetails.seasons.map { providerSeason ->
+                    val tmdbSeason = tmdbDetails.seasons.firstOrNull { it.number == providerSeason.number }
+                    val tmdbEpisodes = if (tmdbSeason != null) {
+                        runCatching {
+                            catalogRepository.getEpisodes(tmdbItem, providerSeason.number)
+                        }.getOrDefault(emptyList())
+                    } else emptyList()
+
+                    val enrichedEpisodes = providerSeason.episodes.map { providerEpisode ->
+                        val metadata = tmdbEpisodes.firstOrNull { it.number == providerEpisode.episode }
+                        providerEpisode.copy(
+                            name = metadata?.title?.takeIf { it.isNotBlank() } ?: providerEpisode.name,
+                            overview = metadata?.overview,
+                            stillUrl = metadata?.stillUrl,
+                            runtimeMinutes = metadata?.runtimeMinutes,
+                            available = true,
+                        )
+                    }
+                    IptvSeason(
+                        providerSeason.number,
+                        tmdbSeason?.name?.takeIf { it.isNotBlank() } ?: providerSeason.name,
+                        enrichedEpisodes,
+                    )
+                }
+                _state.update {
+                    it.copy(
+                        selectedSeriesMetadata = tmdbDetails.item,
+                        selectedSeriesDetails = IptvSeriesDetails(enrichedSeasons),
+                        error = null,
+                    )
+                }
             }
         }
     }

@@ -58,6 +58,15 @@ enum class ApiService(
         ),
         required = false,
     ),
+    /** Configuración individual de PeLis: URL completa del manifest de cada instalación. */
+    PELIS(
+        title = "PeLis",
+        keyName = tr("URL del manifiesto de PeLis", "PeLis manifest URL"),
+        whereToGet = "pelis-addon.com",
+        url = "https://pelis-addon.com",
+        usedFor = tr("Catálogos y enlaces PeLis propios de este usuario", "This user's own PeLis catalogs and streams"),
+        required = false,
+    ),
     // Debrids a través de Torrentio (ver DebridService).
     TORBOX(
         title = "TorBox",

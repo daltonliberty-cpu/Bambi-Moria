@@ -12,6 +12,7 @@ import com.shieldstream.tv.domain.ContinueWatching
 import com.shieldstream.tv.domain.WatchProgressRepository
 import com.shieldstream.tv.domain.WatchPlatformRepository
 import com.shieldstream.tv.domain.TraktRepository
+import com.shieldstream.tv.domain.IptvRepository
 import com.shieldstream.tv.model.CatalogItem
 import com.shieldstream.tv.model.CatalogRow
 import com.shieldstream.tv.model.ContinueInfo
@@ -54,6 +55,7 @@ class HomeViewModel @Inject constructor(
     settings: SettingsRepository,
     private val watchPlatformRepository: WatchPlatformRepository,
     private val traktRepository: TraktRepository,
+    private val iptvRepository: IptvRepository,
     myList: MyListRepository,
     profiles: com.shieldstream.tv.domain.ProfileRepository,
 ) : ViewModel() {
@@ -213,7 +215,7 @@ class HomeViewModel @Inject constructor(
             if (filter == HomeFilter.ALL) {
                 // Orden de Inicio: Top 10, novedades generales de streaming en España y, al final,
                 // únicamente los dos carruseles de añadidos de PeLis.
-                val (traktTopRows, platformNewRows, pelisAddedRows) = coroutineScope {
+                val (traktTopRows, platformNewRows, pelisAddedRows, iptvRows) = coroutineScope {
                     val trakt = async {
                         withTimeoutOrNull(25_000) {
                             runCatching { traktRepository.getTraktRows().filter { it.style == RowStyle.TOP10 }.take(2) }
@@ -239,9 +241,37 @@ class HomeViewModel @Inject constructor(
                             }
                         }.orEmpty()
                     }
-                    Triple(trakt.await(), platforms.await(), pelis.await())
+                    val iptv = async {
+                        withTimeoutOrNull(35_000) {
+                            coroutineScope {
+                                val vod = async { runCatching { iptvRepository.getVodItems() }.getOrDefault(emptyList()) }
+                                val series = async { runCatching { iptvRepository.getSeriesItems() }.getOrDefault(emptyList()) }
+                                buildList {
+                                    val vodItems = vod.await().take(40).map { item ->
+                                        CatalogItem(
+                                            id = "iptv_vod_${item.id}", imdbId = null, type = MediaType.MOVIE,
+                                            title = item.name, overview = item.plot.orEmpty(), posterUrl = item.posterUrl,
+                                            backdropUrl = null, year = item.year?.take(4)?.toIntOrNull(),
+                                            rating = item.rating?.toFloatOrNull(),
+                                        )
+                                    }
+                                    val seriesItems = series.await().take(40).map { item ->
+                                        CatalogItem(
+                                            id = "iptv_series_${item.id}", imdbId = null, type = MediaType.TV,
+                                            title = item.name, overview = item.plot.orEmpty(), posterUrl = item.posterUrl,
+                                            backdropUrl = null, year = item.year?.take(4)?.toIntOrNull(),
+                                            rating = item.rating?.toFloatOrNull(),
+                                        )
+                                    }
+                                    if (vodItems.isNotEmpty()) add(CatalogRow("iptv_new_movies", "Novedades IPTV · Películas", vodItems))
+                                    if (seriesItems.isNotEmpty()) add(CatalogRow("iptv_new_series", "Novedades IPTV · Series", seriesItems))
+                                }
+                            }
+                        }.orEmpty()
+                    }
+                    listOf(trakt.await(), platforms.await(), pelis.await(), iptv.await())
                 }
-                val homeRows = traktTopRows + platformNewRows + pelisAddedRows
+                val homeRows = traktTopRows + platformNewRows + iptvRows + pelisAddedRows
                 _uiState.value = if (homeRows.isEmpty()) {
                     HomeUiState.Error(tr("No se pudieron cargar los apartados de Inicio.", "Couldn't load the Home sections."))
                 } else {

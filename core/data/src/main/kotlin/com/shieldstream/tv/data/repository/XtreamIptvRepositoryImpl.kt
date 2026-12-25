@@ -273,27 +273,7 @@ class XtreamIptvRepositoryImpl @Inject constructor(
         require(seriesId.matches(Regex("[0-9]+"))) { "Identificador de serie no válido." }
         val c = credentials()
         val root = api.get().seriesInfo(c.apiUrl, c.username, c.password, seriesId = seriesId)
-        val rootObject = root.jsonObject
-        val seasonNames = rootObject["seasons"]?.jsonArray?.mapNotNull { season ->
-            val obj = season.jsonObject
-            val number = obj["season_number"]?.jsonPrimitive?.intOrNull ?: return@mapNotNull null
-            number to (obj["name"]?.jsonPrimitive?.contentOrNull ?: "Temporada $number")
-        }?.toMap().orEmpty()
-        val episodesObject = rootObject["episodes"]?.jsonObject.orEmpty()
-        val seasons = episodesObject.entries.mapNotNull { (key, values) ->
-            val number = key.toIntOrNull() ?: return@mapNotNull null
-            val episodes = values.jsonArray.mapNotNull { element ->
-                val item = element.jsonObject
-                val id = item["id"]?.jsonPrimitive?.contentOrNull ?: return@mapNotNull null
-                val title = item["title"]?.jsonPrimitive?.contentOrNull ?: "Episodio"
-                val episode = item["episode_num"]?.jsonPrimitive?.intOrNull ?: 0
-                val ext = item["container_extension"]?.jsonPrimitive?.contentOrNull
-                    ?.lowercase()?.takeIf { it.matches(Regex("[a-z0-9]{2,5}")) } ?: "mp4"
-                IptvEpisode(id, title, number, episode, ext)
-            }.sortedBy { it.episode }
-            if (episodes.isEmpty()) null else IptvSeason(number, seasonNames[number] ?: "Temporada $number", episodes)
-        }.sortedBy { it.number }
-        com.shieldstream.tv.model.IptvSeriesDetails(seasons)
+        XtreamSeriesParser.parse(root)
     }
 
     override suspend fun getLiveChannels(): List<IptvChannel> = withContext(Dispatchers.IO) {
