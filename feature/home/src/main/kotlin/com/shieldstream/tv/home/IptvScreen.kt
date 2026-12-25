@@ -319,7 +319,7 @@ internal fun IptvScreen(
                     )
                 } else if (showAmigoKikito && state.secondaryChannels.isEmpty() && !state.loading) {
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        Text(state.error ?: "Importa una lista M3U mediante el código QR para cargar sus grupos y canales.", color = Color.White, fontSize = 18.sp)
+                        Text(state.error ?: "Importa una lista IPTV mediante el código QR para cargar sus grupos y canales.", color = Color.White, fontSize = 18.sp)
                     }
                 } else if (activeTab == "LIVE" && (state.loading && state.secondaryChannels.isEmpty() && showAmigoKikito || state.loading && visibleChannels.isEmpty() && !showAmigoKikito)) {
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Color.White) }
@@ -433,9 +433,9 @@ internal fun IptvScreen(
                                 IptvAction("Cambiar acceso", onClick = { showPlaylistManager = false; showSetup = true })
                                 IptvAction("Desconectar", onClick = { showPlaylistManager = false; viewModel.disconnect() })
                             }
-                            Text("LISTAS M3U AÑADIDAS", color = IptvDim, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            Text("LISTAS IPTV AÑADIDAS", color = IptvDim, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                             if (state.playlistSources.isEmpty()) {
-                                Text("Todavía no has añadido listas M3U remotas.", fontSize = 13.sp)
+                                Text("Todavía no has añadido listas IPTV remotas.", fontSize = 13.sp)
                             }
                             state.playlistSources.forEach { source ->
                                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -446,7 +446,7 @@ internal fun IptvScreen(
                                     TextButton(onClick = { viewModel.removePlaylistSource(source.id) }) { Text("Quitar") }
                                 }
                             }
-                            Text("Para añadir una lista nueva, escanea el QR. Las listas ya añadidas se pueden quitar desde aquí.", fontSize = 12.sp)
+                            Text("Para añadir una lista nueva M3U o Xtream Codes, escanea el QR. Las listas ya añadidas se pueden quitar desde aquí.", fontSize = 12.sp)
                             if (state.error != null) Text(state.error.orEmpty(), color = IptvSkin.Error, fontSize = 12.sp)
                         }
                     },
