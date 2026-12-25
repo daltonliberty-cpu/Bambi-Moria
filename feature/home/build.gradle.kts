@@ -41,6 +41,7 @@ dependencies {
     implementation(libs.androidx.hilt.navigation.compose)
     implementation(libs.androidx.activity.compose) // BackHandler del menú lateral
     implementation(libs.coil.compose) // backdrop del hero
+    implementation(libs.zxing.core) // QR de gestión IPTV local
     implementation(libs.kotlinx.coroutines.android)
 
     implementation(libs.hilt.android)
