@@ -171,19 +171,6 @@ internal fun IptvScreen(
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
-    var newPlaylistName by remember { mutableStateOf("") }
-    var newPlaylistUrl by remember { mutableStateOf("") }
-    val importPlaylistLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) {
-            runCatching {
-                context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
-                    ?: error("No se pudo leer el archivo seleccionado.")
-            }.onSuccess { content ->
-                showAmigoKikito = true
-                viewModel.importSecondaryPlaylist(content)
-            }.onFailure { viewModel.reportImportError(it.message ?: "No se pudo importar la lista.") }
-        }
-    }
     val visibleCategories = if (showAmigoKikito) state.secondaryCategories else state.categories
     val visibleChannels = if (showAmigoKikito) state.secondaryChannels else state.channels
     val playerOptions = remember(context) { findCompatibleIptvPlayers(context) }
@@ -318,11 +305,7 @@ internal fun IptvScreen(
                     )
                 } else if (showAmigoKikito && state.secondaryChannels.isEmpty() && !state.loading) {
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(state.error ?: "Importa un archivo M3U para cargar sus grupos y canales.", color = Color.White, fontSize = 18.sp)
-                            Spacer(Modifier.height(14.dp))
-                            IptvAction("Seleccionar archivo M3U", onClick = { importPlaylistLauncher.launch(arrayOf("application/x-mpegURL", "audio/x-mpegurl", "text/plain", "*/*")) })
-                        }
+                        Text(state.error ?: "Importa una lista M3U mediante el código QR para cargar sus grupos y canales.", color = Color.White, fontSize = 18.sp)
                     }
                 } else if (activeTab == "LIVE" && (state.loading && state.secondaryChannels.isEmpty() && showAmigoKikito || state.loading && visibleChannels.isEmpty() && !showAmigoKikito)) {
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Color.White) }
@@ -404,11 +387,10 @@ internal fun IptvScreen(
                                 IptvAction("Actualizar", onClick = { if (showAmigoKikito) viewModel.refreshSecondary() else viewModel.refresh() })
                             }
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                IptvAction("Importar archivo M3U", onClick = { showPlaylistManager = false; importPlaylistLauncher.launch(arrayOf("application/x-mpegURL", "audio/x-mpegurl", "text/plain", "*/*")) })
-                                IptvAction("Importar lista con QR", onClick = {
+                                IptvAction("Añadir lista mediante QR", onClick = {
                                     runCatching { webManager.start() }
                                         .onSuccess { webSession = it; webManagerError = null }
-                                        .onFailure { webManagerError = it.message ?: "No se pudo iniciar la gestión web." }
+                                        .onFailure { webManagerError = it.message ?: "No se pudo iniciar la importación QR." }
                                 })
                                 IptvAction("Elegir reproductor", onClick = { showPlaylistManager = false; pendingChannel = null; showPlayerPicker = true })
                             }
@@ -429,32 +411,12 @@ internal fun IptvScreen(
                                     TextButton(onClick = { viewModel.removePlaylistSource(source.id) }) { Text("Quitar") }
                                 }
                             }
-                            OutlinedTextField(
-                                value = newPlaylistName,
-                                onValueChange = { newPlaylistName = it },
-                                label = { Text("Nombre de la lista") },
-                                singleLine = true,
-                            )
-                            OutlinedTextField(
-                                value = newPlaylistUrl,
-                                onValueChange = { newPlaylistUrl = it },
-                                label = { Text("Enlace M3U o Dropbox") },
-                                singleLine = true,
-                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
-                            )
-                            Text("Se comprobará el enlace antes de guardarlo. Cada lista se podrá quitar sin afectar a las demás.", fontSize = 12.sp)
+                            Text("Para añadir una lista nueva, escanea el QR. Las listas ya añadidas se pueden quitar desde aquí.", fontSize = 12.sp)
                             if (state.error != null) Text(state.error.orEmpty(), color = Color(0xFFFF7777), fontSize = 12.sp)
                         }
                     },
                     confirmButton = {
-                        TextButton(
-                            enabled = !state.loading && newPlaylistName.isNotBlank() && newPlaylistUrl.isNotBlank(),
-                            onClick = {
-                                viewModel.addPlaylistSource(newPlaylistName, newPlaylistUrl)
-                                newPlaylistName = ""
-                                newPlaylistUrl = ""
-                            },
-                        ) { Text(if (state.loading) "Cargando…" else "Añadir lista") }
+                        TextButton(onClick = { showPlaylistManager = false }) { Text("Cerrar") }
                     },
                     dismissButton = {
                         TextButton(onClick = { showPlaylistManager = false }) { Text("Cerrar") }
