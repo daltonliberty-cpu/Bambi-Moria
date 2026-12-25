@@ -270,7 +270,11 @@ class XtreamIptvRepositoryImpl @Inject constructor(
     }
 
     override suspend fun getSeriesDetails(seriesId: String): com.shieldstream.tv.model.IptvSeriesDetails = withContext(Dispatchers.IO) {
-        require(seriesId.matches(Regex("[0-9]+"))) { "Identificador de serie no válido." }
+        // Algunos paneles compatibles usan identificadores alfanuméricos.
+        // Retrofit codifica el valor al enviarlo como query param.
+        require(seriesId.isNotBlank() && seriesId.length <= 128 && seriesId.none(Char::isISOControl)) {
+            "Identificador de serie no válido."
+        }
         val c = credentials()
         val root = api.get().seriesInfo(c.apiUrl, c.username, c.password, seriesId = seriesId)
         XtreamSeriesParser.parse(root)
