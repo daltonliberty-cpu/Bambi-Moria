@@ -121,6 +121,9 @@ data class IptvUiState(
 @Composable
 internal fun IptvScreen(
     onOpenChannel: (IptvChannel) -> Unit,
+    initialVodId: String? = null,
+    initialSeriesId: String? = null,
+    onInitialItemHandled: () -> Unit = {},
     viewModel: IptvViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -228,6 +231,12 @@ internal fun IptvScreen(
     var showFavorites by rememberSaveable { mutableStateOf(false) }
     var activeTab by rememberSaveable { mutableStateOf("HOME") }
     var searchQuery by rememberSaveable { mutableStateOf("") }
+    LaunchedEffect(initialVodId, initialSeriesId) {
+        when {
+            initialSeriesId != null -> activeTab = "SERIES"
+            initialVodId != null -> activeTab = "VOD"
+        }
+    }
     val favoriteIds = state.favoriteIds
     val focusRequester = remember { FocusRequester() }
     val categoryListState = rememberLazyListState()
@@ -269,6 +278,9 @@ internal fun IptvScreen(
                     IptvVodSeriesPanel(
                         tab = activeTab,
                         state = state,
+                        initialVodId = initialVodId,
+                        initialSeriesId = initialSeriesId,
+                        onInitialItemHandled = onInitialItemHandled,
                         onCategorySelected = { categoryId -> if (activeTab == "VOD") viewModel.selectVodCategory(categoryId) else viewModel.selectSeriesCategory(categoryId) },
                         onPlayVod = { viewModel.playVod(it, onOpenChannel) },
                         onSelectSeries = { series -> viewModel.loadSeriesDetails(series) },
@@ -647,6 +659,9 @@ private fun IptvHomeHub(
 private fun IptvVodSeriesPanel(
     tab: String,
     state: IptvUiState,
+    initialVodId: String?,
+    initialSeriesId: String?,
+    onInitialItemHandled: () -> Unit,
     onCategorySelected: (String?) -> Unit,
     onPlayVod: (IptvVodItem) -> Unit,
     onSelectSeries: (IptvSeriesItem) -> Unit,
@@ -658,6 +673,21 @@ private fun IptvVodSeriesPanel(
     var selectedSeason by remember(tab) { mutableStateOf<Int?>(null) }
     var selectedVod by remember(tab) { mutableStateOf<IptvVodItem?>(null) }
     var selectedSeries by remember(tab) { mutableStateOf<IptvSeriesItem?>(null) }
+    LaunchedEffect(tab, initialVodId, initialSeriesId, state.vodItems, state.seriesItems) {
+        if (tab == "VOD" && initialVodId != null) {
+            state.vodItems.firstOrNull { it.id == initialVodId }?.let {
+                selectedVod = it
+                onInitialItemHandled()
+            }
+        } else if (tab == "SERIES" && initialSeriesId != null) {
+            state.seriesItems.firstOrNull { it.id == initialSeriesId }?.let {
+                selectedSeries = it
+                selectedSeason = null
+                onSelectSeries(it)
+                onInitialItemHandled()
+            }
+        }
+    }
     val selectedVodItems = state.vodItems.filter { selectedCategory == null || it.categoryId == selectedCategory }
     val selectedSeriesItems = state.seriesItems.filter { selectedCategory == null || it.categoryId == selectedCategory }
     val isLoadingItems = if (tab == "VOD") state.vodItems.isEmpty() else state.seriesItems.isEmpty()
