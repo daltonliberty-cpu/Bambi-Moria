@@ -380,7 +380,7 @@ internal fun IptvScreen(
                                 }
                                 Text("${visibleChannels.size} CANALES", color = IptvSkin.Accent, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                             }
-                            OutlinedTextField(value = searchQuery, onValueChange = { searchQuery = it }, label = { Text("Buscar canal", fontSize = 12.sp) }, singleLine = true, modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp))
+                            OutlinedTextField(value = searchQuery, onValueChange = { searchQuery = it }, label = { Text("Buscar canal", fontSize = 12.sp) }, singleLine = true, colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(focusedBorderColor = IptvSkin.Accent, unfocusedBorderColor = IptvSkin.Outline, focusedLabelColor = IptvSkin.Accent, unfocusedLabelColor = IptvSkin.Muted, cursorColor = IptvSkin.Accent), modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp))
                             Row(
                                 Modifier.fillMaxWidth().padding(start = 6.dp, end = 6.dp, bottom = 12.dp),
                                 verticalAlignment = Alignment.CenterVertically,
@@ -592,16 +592,16 @@ private fun IptvSetup(
         when (mode) {
             IptvSetupMode.XTREAM -> {
                 Text("Introduce el servidor, usuario y contraseña de tu proveedor.", color = IptvDim, fontSize = 14.sp)
-                OutlinedTextField(server, { server = it }, label = { Text("Servidor (http:// o https://)") }, singleLine = true, modifier = Modifier.fillMaxWidth().focusRequester(first), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri))
+                OutlinedTextField(server, { server = it }, label = { Text("Servidor (http:// o https://)") }, singleLine = true, colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(focusedBorderColor = IptvSkin.Accent, unfocusedBorderColor = IptvSkin.Outline, focusedLabelColor = IptvSkin.Accent, unfocusedLabelColor = IptvSkin.Muted, cursorColor = IptvSkin.Accent), modifier = Modifier.fillMaxWidth().focusRequester(first), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri))
                 if (server.trim().startsWith("http://", ignoreCase = true)) {
                     Text("HTTP no cifra usuario ni contraseña: alguien en la misma red podría verlos. Puedes continuar si confías en tu red; la app los guarda cifrados en este dispositivo.", color = IptvSkin.Info, fontSize = 12.sp)
                 }
-                OutlinedTextField(username, { username = it }, label = { Text("Usuario") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(password, { password = it }, label = { Text("Contraseña") }, singleLine = true, visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(username, { username = it }, label = { Text("Usuario") }, singleLine = true, colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(focusedBorderColor = IptvSkin.Accent, unfocusedBorderColor = IptvSkin.Outline, focusedLabelColor = IptvSkin.Accent, unfocusedLabelColor = IptvSkin.Muted, cursorColor = IptvSkin.Accent), modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(password, { password = it }, label = { Text("Contraseña") }, singleLine = true, visualTransformation = PasswordVisualTransformation(), colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(focusedBorderColor = IptvSkin.Accent, unfocusedBorderColor = IptvSkin.Outline, focusedLabelColor = IptvSkin.Accent, unfocusedLabelColor = IptvSkin.Muted, cursorColor = IptvSkin.Accent), modifier = Modifier.fillMaxWidth())
             }
             IptvSetupMode.PLAYLIST -> {
                 Text("Pega el enlace que te han dado. Admite listas M3U/M3U8 y enlaces compartidos de Dropbox.", color = IptvDim, fontSize = 14.sp)
-                OutlinedTextField(playlistUrl, { playlistUrl = it }, label = { Text("Enlace de lista IPTV") }, singleLine = true, modifier = Modifier.fillMaxWidth().focusRequester(playlist), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri))
+                OutlinedTextField(playlistUrl, { playlistUrl = it }, label = { Text("Enlace de lista IPTV") }, singleLine = true, colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(focusedBorderColor = IptvSkin.Accent, unfocusedBorderColor = IptvSkin.Outline, focusedLabelColor = IptvSkin.Accent, unfocusedLabelColor = IptvSkin.Muted, cursorColor = IptvSkin.Accent), modifier = Modifier.fillMaxWidth().focusRequester(playlist), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri))
                 if (playlistUrl.trim().startsWith("http://", ignoreCase = true)) {
                     Text("HTTP no cifra el enlace; si contiene usuario y contraseña, alguien en la misma red podría verlos. Puedes continuar si confías en tu red.", color = IptvSkin.Info, fontSize = 12.sp)
                 }
