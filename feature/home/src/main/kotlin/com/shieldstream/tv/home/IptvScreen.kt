@@ -875,7 +875,7 @@ private fun IptvVodSeriesPanel(
                                 Text("TEMPORADAS Y EPISODIOS", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp, modifier = Modifier.padding(bottom = 7.dp))
                                 Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                     details.seasons.forEach { season ->
-                                        IptvModeButton(season.name, selectedSeason == season.number || (selectedSeason == null && season.number == details.seasons.firstOrNull()?.number), onClick = { selectedSeason = season.number })
+                                        IptvSeasonButton(season.name, selectedSeason == season.number || (selectedSeason == null && season.number == details.seasons.firstOrNull()?.number), onClick = { selectedSeason = season.number })
                                     }
                                 }
                                 val activeSeason = selectedSeason ?: details.seasons.firstOrNull()?.number
@@ -950,6 +950,39 @@ private fun IptvMetadataHeader(
     }
     Spacer(Modifier.height(10.dp))
 }
+@Composable
+private fun IptvSeasonButton(title: String, selected: Boolean, onClick: () -> Unit) {
+    var focused by remember { mutableStateOf(false) }
+    val shape = RoundedCornerShape(12.dp)
+    Row(
+        Modifier
+            .background(
+                if (focused) IptvSkin.Accent else if (selected) IptvSkin.PanelSelected else IptvSkin.PanelRaised,
+                shape,
+            )
+            .border(
+                if (focused) 2.dp else 1.dp,
+                if (focused) IptvSkin.FocusOutline else if (selected) IptvSkin.Accent.copy(alpha = 0.55f) else IptvSkin.Outline,
+                shape,
+            )
+            .onFocusChanged { focused = it.isFocused }
+            .tvClickable(onClick = onClick)
+            .padding(horizontal = 15.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (selected) {
+            Box(Modifier.size(6.dp).background(if (focused) IptvSkin.FocusText else IptvSkin.Accent, CircleShape))
+            Spacer(Modifier.width(8.dp))
+        }
+        Text(
+            title,
+            color = if (focused) IptvSkin.FocusText else IptvSkin.Text,
+            fontSize = 11.sp,
+            fontWeight = FontWeight.ExtraBold,
+        )
+    }
+}
+
 @Composable
 private fun IptvEpisodeCard(
     episode: IptvEpisode,
