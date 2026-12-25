@@ -88,3 +88,4 @@ jobs:
           retention-days: 30
 
 # Candidate workflow enabled from the default branch; no GitHub Release is created.
+# Build after repairing IPTV screen and QR template Kotlin syntax.
