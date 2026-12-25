@@ -1,5 +1,5 @@
 name: Build D+ candidate (sin publicar)
-run-name: D+ 105 candidato sin Release
+run-name: D+ IPTV OwnTV candidate sin Release
 
 on:
   workflow_dispatch:
@@ -9,6 +9,7 @@ on:
       - feature/iptv-home-hub-from-286
       - fix/pelis-configuracion-por-usuario
       - work/iptv-series-parser-hardening
+      - work/iptv-owntv-redesign
   pull_request:
     branches:
       - release/dplus73-iptv-final23
@@ -79,7 +80,6 @@ jobs:
           PY
 
       - name: Validate TMDB API key
-        shell: bash
         run: |
           set -euo pipefail
           test -n "$TMDB_API_KEY"
@@ -91,7 +91,7 @@ jobs:
           TRAKT_CLIENT_ID: Pzz339fNJlrRAQ_q2txXAq4TpgQYA5fGqfoBDiPHQuk
         run: |
           set -euo pipefail
-          printf 'traktClientId=%s\n' "$TRAKT_CLIENT_ID" >> local.properties
+          printf 'traktClientId=%s\\n' "$TRAKT_CLIENT_ID" >> local.properties
 
       - name: Make Gradle wrapper executable
         run: chmod +x ./gradlew
@@ -121,20 +121,11 @@ jobs:
           path: release-apk/D+-candidate.apk
           if-no-files-found: error
 
-      - name: Publish D+ HORIZONTE Release (desactivado para rama candidata)
+      - name: Publish D+ HORIZONTE Release (solo rama oficial)
         if: github.event_name == 'push' && github.ref == 'refs/heads/release/dplus73-iptv-final23'
         env:
           GH_TOKEN: ${{ github.token }}
         shell: bash
         run: |
           set -euo pipefail
-          gh release create v104 "release-apk/D+-candidate.apk" --title "D+ HORIZONTE 104" --notes "D+ HORIZONTE 104.
-
-          - Portada IPTV renovada con canales más vistos y foco visible.
-          - Fuentes ordenadas: Moria, PeLis, Peerflix y resto.
-          - Carruseles de estrenos de plataformas disponibles en España: Películas nuevas y Series nuevas.
-          - Se mantienen solo Películas añadidas y Series añadidas de PeLis.
-          - applicationId: com.dalton.tv
-          - versionCode/versionName: 104
-          - Firma Ferdinand.
-          - Tests unitarios y verificación de firma completados."
+          gh release create v104 "release-apk/D+-candidate.apk" --title "D+ HORIZONTE 104" --notes "D+ HORIZONTE 104."
