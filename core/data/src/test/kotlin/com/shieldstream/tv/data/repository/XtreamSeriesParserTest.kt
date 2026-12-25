@@ -142,4 +142,24 @@ class XtreamSeriesParserTest {
 
         assertEquals(listOf("100"), result.seasons.single().episodes.map { it.id })
     }
+    @Test
+    fun fallsBackToAlternateEpisodeIdWhenPrimaryIdIsNull() {
+        val json = Json.parseToJsonElement(
+            """
+            {
+              "seasons":[{"season_number":1,"name":"Temporada uno"}],
+              "episodes":{
+                "1":[
+                  {"id":null,"stream_id":"episode-A","episode_num":1,"title":"Primer episodio","container_extension":"mkv"}
+                ]
+              }
+            }
+            """.trimIndent()
+        )
+
+        val result = XtreamSeriesParser.parse(json)
+
+        assertEquals(listOf("episode-A"), result.seasons.single().episodes.map { it.id })
+    }
+
 }
