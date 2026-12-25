@@ -125,6 +125,7 @@ data class IptvUiState(
     val seriesCategories: List<IptvCategory> = emptyList(),
     val seriesItems: List<IptvSeriesItem> = emptyList(),
     val selectedSeriesDetails: IptvSeriesDetails? = null,
+    val seriesDetailsLoading: Boolean = false,
     val selectedSeriesMetadata: CatalogItem? = null,
 )
 
@@ -787,7 +788,7 @@ private fun IptvVodSeriesPanel(
                         )
                         Spacer(Modifier.height(8.dp))
                         val details = state.selectedSeriesDetails
-                        if (state.loading && details == null) {
+                        if (state.seriesDetailsLoading && details == null) {
                             Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = IptvAccent) }
                         } else if (state.error != null && details == null) {
                             Text(state.error, color = IptvDim)
@@ -1012,6 +1013,7 @@ class IptvViewModel @Inject constructor(
 
     private var selectedVodCategory: String? = null
     private var selectedSeriesCategory: String? = null
+    private var seriesDetailsRequestId: Long = 0L
 
     fun selectVodCategory(id: String?) { selectedVodCategory = id }
     fun selectSeriesCategory(id: String?) { selectedSeriesCategory = id }
@@ -1029,20 +1031,25 @@ class IptvViewModel @Inject constructor(
     fun refreshSeries() {
         if (!repository.isConfigured) return
         viewModelScope.launch {
-            _state.update { it.copy(loading = true, error = null, selectedSeriesDetails = null) }
+            _state.update { it.copy(loading = true, error = null) }
             runCatching { repository.getSeriesCategories() to repository.getSeriesItems() }
                 .onSuccess { (categories, items) -> _state.update { it.copy(loading = false, seriesCategories = categories, seriesItems = items, error = null) } }
                 .onFailure { e -> _state.update { it.copy(loading = false, error = e.message ?: "No se pudo cargar el catálogo de series.") } }
         }
     }
 
-    fun clearSeriesDetails() { _state.update { it.copy(selectedSeriesDetails = null, selectedSeriesMetadata = null, error = null) } }
+    fun clearSeriesDetails() {
+        seriesDetailsRequestId++
+        _state.update { it.copy(selectedSeriesDetails = null, seriesDetailsLoading = false, selectedSeriesMetadata = null, error = null) }
+    }
 
     fun loadSeriesDetails(series: IptvSeriesItem) {
+        val requestId = ++seriesDetailsRequestId
         viewModelScope.launch {
             _state.update {
                 it.copy(
                     loading = true,
+                    seriesDetailsLoading = true,
                     error = null,
                     selectedSeriesDetails = null,
                     selectedSeriesMetadata = null,
@@ -1054,18 +1061,22 @@ class IptvViewModel @Inject constructor(
             val providerDetails = runCatching {
                 repository.getSeriesDetails(series.id)
             }.getOrElse { error ->
+                if (requestId != seriesDetailsRequestId) return@launch
                 _state.update {
                     it.copy(
                         loading = false,
+                        seriesDetailsLoading = false,
                         error = error.message ?: "No se pudieron cargar los episodios de Xtream.",
                     )
                 }
                 return@launch
             }
 
+            if (requestId != seriesDetailsRequestId) return@launch
             _state.update {
                 it.copy(
                     loading = false,
+                    seriesDetailsLoading = false,
                     selectedSeriesDetails = providerDetails,
                     selectedSeriesMetadata = null,
                     error = if (providerDetails.seasons.isEmpty()) {
@@ -1119,6 +1130,7 @@ class IptvViewModel @Inject constructor(
                         enrichedEpisodes,
                     )
                 }
+                if (requestId != seriesDetailsRequestId) return@runCatching
                 _state.update {
                     it.copy(
                         selectedSeriesMetadata = tmdbDetails.item,
