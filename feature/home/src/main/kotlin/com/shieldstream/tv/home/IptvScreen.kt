@@ -274,11 +274,27 @@ internal fun IptvScreen(
             )
         } else {
             Column(Modifier.fillMaxSize()) {
-                Row(Modifier.fillMaxWidth().padding(bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    IptvIconAction("INICIO", selected = activeTab == "HOME", description = "Inicio IPTV", onClick = { activeTab = "HOME" })
-                    IptvIconAction("DIRECTOS", selected = activeTab == "LIVE", description = "Canales en directo", onClick = { activeTab = "LIVE" })
-                    IptvIconAction("VOD", selected = activeTab == "VOD", description = "VOD", onClick = { activeTab = "VOD" })
-                    IptvIconAction("SERIES", selected = activeTab == "SERIES", description = "Series", onClick = { activeTab = "SERIES" })
+                Row(
+                    Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, top = 2.dp, bottom = 14.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text("D+  /  IPTV", color = IptvSkin.Text, fontSize = 21.sp, fontWeight = FontWeight.ExtraBold)
+                        Text("STAGE  •  TELEVISIÓN", color = IptvSkin.Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                    }
+                    Row(
+                        Modifier.background(IptvSkin.Panel, RoundedCornerShape(16.dp))
+                            .border(1.dp, IptvSkin.Outline, RoundedCornerShape(16.dp))
+                            .padding(5.dp),
+                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        IptvIconAction("INICIO", selected = activeTab == "HOME", description = "Inicio IPTV", onClick = { activeTab = "HOME" })
+                        IptvIconAction("DIRECTOS", selected = activeTab == "LIVE", description = "Canales en directo", onClick = { activeTab = "LIVE" })
+                        IptvIconAction("VOD", selected = activeTab == "VOD", description = "Películas IPTV", onClick = { activeTab = "VOD" })
+                        IptvIconAction("SERIES", selected = activeTab == "SERIES", description = "Series IPTV", onClick = { activeTab = "SERIES" })
+                    }
                 }
                 if (activeTab == "HOME") {
                     IptvHomeHub(
@@ -951,14 +967,28 @@ private fun IptvChannelButton(channel: IptvChannel, favorite: Boolean, selected:
 @Composable
 private fun IptvIconAction(label: String, selected: Boolean, description: String, onClick: () -> Unit) {
     var focused by remember { mutableStateOf(false) }
+    val active = focused || selected
     Box(
-        Modifier.size(width = 78.dp, height = 32.dp)
-            .background(if (focused || selected) IptvSkin.Accent else IptvPanel, RoundedCornerShape(8.dp))
+        Modifier.size(width = 86.dp, height = 42.dp)
+            .background(
+                if (focused) IptvSkin.Accent else if (selected) IptvSkin.PanelSelected else Color.Transparent,
+                RoundedCornerShape(12.dp),
+            )
+            .border(
+                width = if (focused) 2.dp else if (selected) 1.dp else 1.dp,
+                color = if (focused) IptvSkin.FocusOutline else if (selected) IptvSkin.FocusOutline.copy(alpha = 0.42f) else Color.Transparent,
+                shape = RoundedCornerShape(12.dp),
+            )
             .onFocusChanged { focused = it.isFocused }
             .tvClickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        Text(label, color = if (focused || selected) Color.Black else Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+        Text(
+            label,
+            color = if (focused) IptvSkin.FocusText else if (active) IptvSkin.Accent else IptvSkin.Body,
+            fontSize = 10.sp,
+            fontWeight = FontWeight.ExtraBold,
+        )
     }
 }
 
