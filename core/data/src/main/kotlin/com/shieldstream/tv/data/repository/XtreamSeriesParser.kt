@@ -26,6 +26,39 @@ internal object XtreamSeriesParser {
 
         fun integer(element: JsonElement?): Int? = scalar(element)?.toIntOrNull()
 
+        // Conserva primero, sin reinterpretaciones, el formato Xtream estándar
+        // que utilizaba la APK 286 y que ya estaba probado en el dispositivo.
+        val legacyStandardResult = runCatching {
+            val rootObject = root.jsonObject
+            val legacySeasonNames = rootObject["seasons"]?.jsonArray?.mapNotNull { season ->
+                val item = season.jsonObject
+                val number = integer(item["season_number"]) ?: return@mapNotNull null
+                number to (scalar(item["name"]) ?: "Temporada $number")
+            }?.toMap().orEmpty()
+            val legacyEpisodes = rootObject["episodes"]?.jsonObject.orEmpty()
+            val legacySeasons = legacyEpisodes.entries.mapNotNull { (key, values) ->
+                val number = key.toIntOrNull() ?: return@mapNotNull null
+                val episodes = values.jsonArray.mapNotNull { element ->
+                    val item = element.jsonObject
+                    val id = scalar(item["id"]) ?: return@mapNotNull null
+                    val title = scalar(item["title"]) ?: "Episodio"
+                    val episodeNumber = integer(item["episode_num"]) ?: 0
+                    val extension = scalar(item["container_extension"])
+                        ?.lowercase()
+                        ?.takeIf { it.matches(Regex("[a-z0-9]{2,5}")) }
+                        ?: "mp4"
+                    IptvEpisode(id, title, number, episodeNumber, extension)
+                }.sortedBy { it.episode }
+                if (episodes.isEmpty()) null else IptvSeason(
+                    number,
+                    legacySeasonNames[number] ?: "Temporada $number",
+                    episodes,
+                )
+            }.sortedBy { it.number }
+            IptvSeriesDetails(legacySeasons)
+        }.getOrNull()?.takeIf { it.seasons.isNotEmpty() }
+        if (legacyStandardResult != null) return legacyStandardResult
+
         // Algunos paneles envuelven el resultado en data/result/response.
         var payload = objectOrNull(root)
             ?: error("Xtream devolvió una respuesta de serie con formato no válido.")
