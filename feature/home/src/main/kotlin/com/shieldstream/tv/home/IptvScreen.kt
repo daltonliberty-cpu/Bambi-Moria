@@ -93,11 +93,13 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
-private val IptvBackground = Color(0xFF080C12)
-private val IptvPanel = Color(0xFF151E2A)
-private val IptvFocused = Color(0xFF263F55)
-private val IptvAccent = Color(0xFF72B9D8)
-private val IptvDim = Color(0xFFAAB7C5)
+// D+ adapta el lenguaje visual de OwnTV 5.2.3: negro verdoso, superficies profundas
+// y acento teal. Se conserva la navegación y el foco de mando propios de D+.
+private val IptvBackground = Color(0xFF07110F)
+private val IptvPanel = Color(0xFF12201D)
+private val IptvFocused = Color(0xFF1D3932)
+private val IptvAccent = Color(0xFF48D6B0)
+private val IptvDim = Color(0xFFA4BDB5)
 
 data class IptvUiState(
     val configured: Boolean = false,
@@ -553,7 +555,7 @@ private fun IptvSetupAction(
         horizontalArrangement = Arrangement.Center,
         modifier = Modifier
             .background(
-                color = if (focused) Color(0xFFE7F1F7) else IptvFocused,
+                color = if (focused) Color(0xFF48D6B0) else IptvFocused,
                 shape = RoundedCornerShape(10.dp),
             )
             .border(
@@ -616,7 +618,7 @@ private fun IptvHomeHub(
                     var focused by remember { mutableStateOf(false) }
                     Column(
                         Modifier.width(150.dp)
-                            .background(if (focused) IptvFocused else Color(0xFF101823), RoundedCornerShape(12.dp))
+                            .background(if (focused) IptvFocused else Color(0xFF0D1916), RoundedCornerShape(12.dp))
                             .border(if (focused) 2.dp else 1.dp, if (focused) IptvAccent else Color.White.copy(alpha = 0.08f), RoundedCornerShape(12.dp))
                             .onFocusChanged { focused = it.isFocused }
                             .tvClickable(onClick = { onPlayChannel(channel) }).padding(10.dp),
@@ -855,7 +857,7 @@ private fun IptvChannelButton(channel: IptvChannel, favorite: Boolean, selected:
             .tvClickable(onClick = onClick)
             .padding(horizontal = 11.dp, vertical = 8.dp),
     ) {
-        Box(Modifier.size(width = 44.dp, height = 30.dp).background(Color(0xFF0A111C), RoundedCornerShape(9.dp)).padding(5.dp), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(width = 44.dp, height = 30.dp).background(Color(0xFF091512), RoundedCornerShape(9.dp)).padding(5.dp), contentAlignment = Alignment.Center) {
             AsyncImage(channel.iconUrl, contentDescription = null, modifier = Modifier.fillMaxSize())
         }
         Spacer(Modifier.width(10.dp))
