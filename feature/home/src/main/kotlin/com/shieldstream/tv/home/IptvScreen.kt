@@ -330,8 +330,13 @@ internal fun IptvScreen(
                     }
                 } else {
                     Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Column(Modifier.fillMaxWidth(0.22f).fillMaxHeight().background(IptvSkin.PanelRaised, RoundedCornerShape(18.dp)).border(1.dp, IptvSkin.Outline, RoundedCornerShape(18.dp)).border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(14.dp)).padding(8.dp)) {
-                            Text("GRUPOS", color = IptvDim, fontSize = 9.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 8.dp, top = 7.dp, bottom = 8.dp))
+                        Column(
+                            Modifier.fillMaxWidth(0.24f).fillMaxHeight()
+                                .background(IptvSkin.PanelRaised, RoundedCornerShape(18.dp))
+                                .border(1.dp, IptvSkin.Outline, RoundedCornerShape(18.dp))
+                                .padding(10.dp),
+                        ) {
+                            Text("EXPLORAR", color = IptvSkin.Muted, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(start = 8.dp, top = 7.dp, bottom = 8.dp))
                             LazyColumn(state = categoryListState, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 item(key = "favorite_channels") {
                                     IptvCategoryButton("★ Favoritos", showFavorites, { showFavorites = true; selectedCategoryId = null }, Modifier.focusRequester(focusRequester))
@@ -351,7 +356,23 @@ internal fun IptvScreen(
                                     (searchQuery.isBlank() || channel.name.contains(searchQuery.trim(), ignoreCase = true))
                             }
                         }
-                        Column(Modifier.weight(1f).fillMaxHeight().background(IptvPanel, RoundedCornerShape(14.dp)).padding(10.dp)) {
+                        Column(
+                            Modifier.weight(1f).fillMaxHeight()
+                                .background(IptvSkin.Panel, RoundedCornerShape(18.dp))
+                                .border(1.dp, IptvSkin.Outline, RoundedCornerShape(18.dp))
+                                .padding(14.dp),
+                        ) {
+                            Row(
+                                Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, bottom = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                            ) {
+                                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text("DIRECTOS", color = IptvSkin.Text, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold)
+                                    Text("CANALES EN VIVO", color = IptvSkin.Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                                }
+                                Text("${visibleChannels.size} CANALES", color = IptvSkin.Accent, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                            }
                             OutlinedTextField(value = searchQuery, onValueChange = { searchQuery = it }, label = { Text("Buscar canal", fontSize = 12.sp) }, singleLine = true, modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp))
                             Row(
                                 Modifier.fillMaxWidth().padding(start = 6.dp, end = 6.dp, bottom = 12.dp),
