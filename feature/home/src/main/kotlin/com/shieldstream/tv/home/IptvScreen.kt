@@ -364,7 +364,7 @@ internal fun IptvScreen(
                             }
                         }
                         Column(
-                            Modifier.weight(1f).fillMaxHeight()
+                            Modifier.weight(0.70f).fillMaxHeight()
                                 .background(IptvSkin.Panel, RoundedCornerShape(18.dp))
                                 .border(1.dp, IptvSkin.Outline, RoundedCornerShape(18.dp))
                                 .padding(14.dp),
@@ -408,6 +408,35 @@ internal fun IptvScreen(
                                         IptvChannelButton(channel, favorite = channel.id in favoriteIds, selected = selectedChannelId == channel.id, onFavorite = { viewModel.toggleFavorite(channel.id) }, onClick = { selectedChannelId = channel.id; openChannel(channel) })
                                     }
                                 }
+                            }
+                        }
+                        val selectedLiveChannel = visibleChannels.firstOrNull { it.id == selectedChannelId }
+                        Column(
+                            Modifier.weight(0.30f).fillMaxHeight()
+                                .background(IptvSkin.PanelRaised, RoundedCornerShape(18.dp))
+                                .border(1.dp, IptvSkin.Outline, RoundedCornerShape(18.dp))
+                                .padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            Text("CANAL SELECCIONADO", color = IptvSkin.Muted, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold)
+                            if (selectedLiveChannel == null) {
+                                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                    Text("Selecciona un canal para ver su información.", color = IptvDim, fontSize = 12.sp)
+                                }
+                            } else {
+                                Box(Modifier.fillMaxWidth().height(112.dp)
+                                    .background(IptvSkin.Page, RoundedCornerShape(12.dp)).padding(12.dp),
+                                    contentAlignment = Alignment.Center) {
+                                    AsyncImage(model = selectedLiveChannel.iconUrl, contentDescription = selectedLiveChannel.name,
+                                        contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize())
+                                }
+                                Text(selectedLiveChannel.name, color = IptvSkin.Text, fontSize = 16.sp,
+                                    fontWeight = FontWeight.ExtraBold, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                                Text("TELEVISIÓN EN DIRECTO", color = IptvSkin.Accent, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                                Spacer(Modifier.weight(1f))
+                                IptvAction("▶ REPRODUCIR", onClick = { openChannel(selectedLiveChannel) })
+                                IptvAction(if (selectedLiveChannel.id in favoriteIds) "★ QUITAR FAVORITO" else "☆ AÑADIR FAVORITO",
+                                    onClick = { viewModel.toggleFavorite(selectedLiveChannel.id) })
                             }
                         }
                     }
@@ -816,7 +845,7 @@ private fun IptvVodSeriesPanel(
         }
 
         // Catálogo central persistente: la ficha de una serie ya no reemplaza el catálogo.
-        Column(Modifier.weight(if (isSeries && selectedSeries != null) 0.43f else 0.81f).fillMaxHeight()
+        Column(Modifier.weight(if ((isSeries && selectedSeries != null) || (!isSeries && selectedVod != null)) 0.43f else 0.81f).fillMaxHeight()
             .background(IptvPanel, RoundedCornerShape(15.dp)).border(1.dp, IptvSkin.Outline, RoundedCornerShape(15.dp)).padding(9.dp)) {
             Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -838,20 +867,38 @@ private fun IptvVodSeriesPanel(
                         }, selected = selectedSeries?.id == series.id)
                     }
                 }
-            } else if (selectedVod == null) {
+            } else {
                 LazyVerticalGrid(columns = GridCells.Adaptive(minSize = 112.dp), modifier = Modifier.fillMaxSize(),
                     verticalArrangement = Arrangement.spacedBy(8.dp), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                    gridItems(vodItems, key = { it.id }) { vod -> IptvCompactPosterCard(vod.name, vod.posterUrl, { selectedVod = vod }) }
+                    gridItems(vodItems, key = { it.id }) { vod ->
+                        IptvCompactPosterCard(vod.name, vod.posterUrl, { selectedVod = vod }, selected = selectedVod?.id == vod.id)
+                    }
                 }
-            } else {
-                val item = selectedVod!!
-                IptvMetadataHeader(item.name, item.posterUrl, item.year, item.rating, item.plot, "PELÍCULA",
-                    { selectedVod = null }, "REPRODUCIR", { onPlayVod(item) })
             }
         }
 
         // Panel derecho independiente: ficha compacta arriba y episodios con scroll propio.
-        if (isSeries && selectedSeries != null) {
+        if (!isSeries && selectedVod != null) {
+            val item = selectedVod!!
+            Column(Modifier.weight(0.38f).fillMaxHeight().background(IptvSkin.PanelRaised, RoundedCornerShape(15.dp))
+                .border(1.dp, IptvSkin.Outline, RoundedCornerShape(15.dp)).padding(10.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("PELÍCULA IPTV", color = IptvSkin.Accent, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold)
+                AsyncImage(model = item.posterUrl, contentDescription = item.name, contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxWidth().weight(1f, fill = false).heightIn(max = 220.dp))
+                Text(item.name, color = IptvSkin.Text, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold,
+                    maxLines = 3, overflow = TextOverflow.Ellipsis)
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    item.year?.takeIf { it.isNotBlank() }?.let { Text(it, color = IptvSkin.Muted, fontSize = 10.sp) }
+                    item.rating?.takeIf { it.isNotBlank() && it != "0" }?.let { Text("★ $it", color = IptvSkin.Accent, fontSize = 10.sp) }
+                }
+                Text(item.plot?.takeIf { it.isNotBlank() } ?: "Sin sinopsis disponible.",
+                    color = IptvSkin.Body, fontSize = 10.sp, maxLines = 7, overflow = TextOverflow.Ellipsis)
+                Spacer(Modifier.weight(1f))
+                IptvAction("‹ VOLVER AL CATÁLOGO", onClick = { selectedVod = null })
+                IptvAction("▶ REPRODUCIR", onClick = { onPlayVod(item) })
+            }
+        } else if (isSeries && selectedSeries != null) {
             val series = selectedSeries!!
             Column(Modifier.weight(0.38f).fillMaxHeight().background(IptvSkin.PanelRaised, RoundedCornerShape(15.dp))
                 .border(1.dp, IptvSkin.Outline, RoundedCornerShape(15.dp)).padding(9.dp)) {
