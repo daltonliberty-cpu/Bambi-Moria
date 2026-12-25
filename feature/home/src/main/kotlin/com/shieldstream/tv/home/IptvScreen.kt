@@ -525,10 +525,10 @@ internal fun IptvScreen(
                 )
             }
             LaunchedEffect(state.configured, showSetup, activeTab) {
-        if (state.configured && !showSetup && activeTab == "LIVE") {
-            runCatching { focusRequester.requestFocus() }
-        }
-    }
+                if (state.configured && !showSetup && activeTab == "LIVE") {
+                    runCatching { focusRequester.requestFocus() }
+                }
+            }
         }
     }
 }
