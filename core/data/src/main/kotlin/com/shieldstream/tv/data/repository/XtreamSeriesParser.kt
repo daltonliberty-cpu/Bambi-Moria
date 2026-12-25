@@ -151,7 +151,8 @@ internal object XtreamSeriesParser {
         val seasons = grouped.mapNotNull { (seasonNumber, rawEpisodes) ->
             val episodesForSeason = rawEpisodes.mapIndexedNotNull { index, element ->
                 val item = objectOrNull(element) ?: return@mapIndexedNotNull null
-                val id = scalar(item["id"] ?: item["stream_id"] ?: item["episode_id"])
+                val id = listOf("id", "stream_id", "episode_id")
+                    .firstNotNullOfOrNull { key -> scalar(item[key]) }
                     ?: return@mapIndexedNotNull null
                 val episodeNumber = integer(item["episode_num"] ?: item["episode_number"] ?: item["episode"])
                     ?: (index + 1)
