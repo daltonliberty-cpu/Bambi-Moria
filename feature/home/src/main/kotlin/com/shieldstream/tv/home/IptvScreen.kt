@@ -891,27 +891,49 @@ private fun IptvMetadataHeader(
     title: String, poster: String?, year: String?, rating: String?, plot: String?, kind: String,
     onBack: () -> Unit, actionLabel: String? = null, onAction: (() -> Unit)? = null,
 ) {
-    Row(Modifier.fillMaxWidth().heightIn(min = 190.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-        AsyncImage(poster, contentDescription = title, modifier = Modifier.width(116.dp).height(166.dp))
-        Column(Modifier.weight(1f).fillMaxHeight()) {
-            IptvAction("‹ VOLVER", onClick = onBack)
-            Spacer(Modifier.height(7.dp))
-            Text(kind, color = IptvAccent, fontSize = 9.sp, fontWeight = FontWeight.Bold)
-            Text(title, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(top = 5.dp, bottom = 6.dp)) {
-                year?.takeIf { it.isNotBlank() }?.let { Text(it, color = IptvDim, fontSize = 11.sp) }
-                rating?.takeIf { it.isNotBlank() && it != "0" }?.let { Text("★ $it", color = IptvAccent, fontSize = 11.sp) }
+    val heroShape = RoundedCornerShape(20.dp)
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 218.dp)
+            .background(
+                Brush.horizontalGradient(listOf(IptvSkin.PanelSelected.copy(alpha = 0.72f), IptvSkin.PanelRaised, IptvSkin.Panel)),
+                heroShape,
+            )
+            .border(1.dp, IptvSkin.Outline, heroShape)
+            .padding(16.dp),
+        horizontalArrangement = Arrangement.spacedBy(18.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        AsyncImage(
+            model = poster,
+            contentDescription = title,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.width(132.dp).height(186.dp),
+        )
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            Text(kind, color = IptvSkin.Accent, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold)
+            Text(title, color = IptvSkin.Text, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                year?.takeIf { it.isNotBlank() }?.let { Text(it, color = IptvSkin.Muted, fontSize = 11.sp) }
+                rating?.takeIf { it.isNotBlank() && it != "0" }?.let { Text("★ $it", color = IptvSkin.Accent, fontSize = 11.sp, fontWeight = FontWeight.Bold) }
             }
-            Text(plot?.takeIf { it.isNotBlank() } ?: "Sin sinopsis disponible.", color = Color.White.copy(alpha = 0.88f), fontSize = 11.sp, maxLines = 5, overflow = TextOverflow.Ellipsis)
-            if (actionLabel != null && onAction != null) {
-                Spacer(Modifier.height(8.dp))
-                IptvAction("▶ $actionLabel", onClick = onAction)
+            Text(
+                plot?.takeIf { it.isNotBlank() } ?: "Sin sinopsis disponible.",
+                color = IptvSkin.Body,
+                fontSize = 11.sp,
+                maxLines = 5,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(top = 3.dp),
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 5.dp)) {
+                IptvAction("‹ VOLVER", onClick = onBack)
+                if (actionLabel != null && onAction != null) {
+                    IptvAction("▶ $actionLabel", onClick = onAction)
+                }
             }
         }
     }
-    Spacer(Modifier.height(8.dp))
+    Spacer(Modifier.height(10.dp))
 }
-
 @Composable
 private fun IptvEpisodeCard(
     episode: IptvEpisode,
