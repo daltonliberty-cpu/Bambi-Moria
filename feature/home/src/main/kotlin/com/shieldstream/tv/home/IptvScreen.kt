@@ -1041,25 +1041,84 @@ private fun IptvCategoryButton(name: String, selected: Boolean, onClick: () -> U
 @Composable
 private fun IptvChannelButton(channel: IptvChannel, favorite: Boolean, selected: Boolean, onFavorite: () -> Unit, onClick: () -> Unit) {
     var focused by remember { mutableStateOf(false) }
+    var favoriteFocused by remember { mutableStateOf(false) }
+    val shape = RoundedCornerShape(15.dp)
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier.fillMaxWidth()
-             .background(if (focused || selected) IptvFocused else IptvSkin.PanelRaised, RoundedCornerShape(13.dp))
-            .border(1.dp, if (focused || selected) IptvAccent else Color.White.copy(alpha = 0.07f), RoundedCornerShape(13.dp))
+            .background(
+                if (focused || selected) Brush.horizontalGradient(listOf(IptvSkin.PanelSelected, IptvSkin.PanelRaised))
+                else IptvSkin.PanelRaised,
+                shape,
+            )
+            .border(
+                if (focused) 2.dp else 1.dp,
+                if (focused) IptvSkin.FocusOutline else if (selected) IptvSkin.Accent.copy(alpha = 0.7f) else IptvSkin.Outline,
+                shape,
+            )
             .onFocusChanged { focused = it.isFocused }
             .tvClickable(onClick = onClick)
-            .padding(horizontal = 11.dp, vertical = 8.dp),
+            .padding(horizontal = 12.dp, vertical = 9.dp),
     ) {
-        Box(Modifier.size(width = 44.dp, height = 30.dp).background(IptvSkin.Page, RoundedCornerShape(9.dp)).padding(5.dp), contentAlignment = Alignment.Center) {
-            AsyncImage(channel.iconUrl, contentDescription = null, modifier = Modifier.fillMaxSize())
+        Box(
+            Modifier.size(width = 58.dp, height = 42.dp)
+                .background(IptvSkin.Page, RoundedCornerShape(10.dp))
+                .padding(6.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            AsyncImage(
+                model = channel.iconUrl,
+                contentDescription = null,
+                contentScale = ContentScale.Fit,
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
+        Spacer(Modifier.width(13.dp))
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text(
+                channel.name,
+                color = IptvSkin.Text,
+                fontSize = 13.sp,
+                fontWeight = if (focused) FontWeight.Bold else FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                if (selected) "REPRODUCIENDO" else "CANAL EN DIRECTO",
+                color = if (selected) IptvSkin.Accent else IptvSkin.Muted,
+                fontSize = 8.sp,
+                fontWeight = FontWeight.ExtraBold,
+                letterSpacing = 1.sp,
+            )
+        }
+        Box(
+            Modifier.size(40.dp)
+                .background(
+                    if (favoriteFocused) IptvSkin.PanelSelected else Color.Transparent,
+                    RoundedCornerShape(11.dp),
+                )
+                .border(
+                    if (favoriteFocused) 2.dp else 1.dp,
+                    if (favoriteFocused) IptvSkin.FocusOutline else IptvSkin.Outline,
+                    RoundedCornerShape(11.dp),
+                )
+                .onFocusChanged { favoriteFocused = it.isFocused }
+                .tvClickable(onClick = onFavorite),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                if (favorite) "★" else "☆",
+                color = if (favorite) IptvSkin.Accent else IptvSkin.Muted,
+                fontSize = 19.sp,
+            )
         }
         Spacer(Modifier.width(10.dp))
-        Text(channel.name, color = Color.White, fontSize = 12.sp, fontWeight = if (focused) FontWeight.Bold else FontWeight.Medium,
-            maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-        Text(if (favorite) "★" else "☆", color = if (favorite) IptvAccent else IptvDim, fontSize = 18.sp,
-            modifier = Modifier.tvClickable(onClick = onFavorite).padding(horizontal = 12.dp))
-        Text("VER  ›", color = if (focused) IptvAccent else IptvDim, fontSize = 12.sp, fontWeight = FontWeight.Bold,
-            modifier = Modifier.padding(horizontal = 8.dp))
+        Text(
+            "VER  ›",
+            color = if (focused) IptvSkin.Accent else IptvSkin.Body,
+            fontSize = 10.sp,
+            fontWeight = FontWeight.ExtraBold,
+        )
     }
 }
 
