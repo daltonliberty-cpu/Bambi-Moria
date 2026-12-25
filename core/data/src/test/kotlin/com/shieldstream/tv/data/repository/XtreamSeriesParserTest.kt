@@ -163,3 +163,57 @@ class XtreamSeriesParserTest {
     }
 
 }
+
+
+    @Test
+    fun parsesEpisodesNestedInInfoAndSeasonNamedKeys() {
+        val json = Json.parseToJsonElement(
+            """
+            {
+              "result": {
+                "info": {"name":"Serie"},
+                "episodes": {
+                  "season_2": {
+                    "episodes": [
+                      {"episode_id":"9201","episode_number":"1","episode_name":"Inicio","extension":"mkv"},
+                      {"streamId":"9202","episodeNum":2,"title":"Continuación","container_extension":"mp4"}
+                    ]
+                  }
+                }
+              }
+            }
+            """.trimIndent()
+        )
+
+        val result = XtreamSeriesParser.parse(json)
+
+        assertEquals(1, result.seasons.size)
+        assertEquals(2, result.seasons.single().number)
+        assertEquals(listOf("9201", "9202"), result.seasons.single().episodes.map { it.id })
+        assertEquals(listOf(1, 2), result.seasons.single().episodes.map { it.episode })
+    }
+
+    @Test
+    fun parsesSeasonObjectsWithNestedEpisodeArrays() {
+        val json = Json.parseToJsonElement(
+            """
+            {
+              "episodes": [
+                {
+                  "season_number": 4,
+                  "name": "Cuarta temporada",
+                  "episodes": [
+                    {"id":"9401","episode_num":1,"title":"Uno"},
+                    {"id":"9402","episode_num":2,"title":"Dos"}
+                  ]
+                }
+              ]
+            }
+            """.trimIndent()
+        )
+
+        val result = XtreamSeriesParser.parse(json)
+
+        assertEquals(4, result.seasons.single().number)
+        assertEquals(listOf("9401", "9402"), result.seasons.single().episodes.map { it.id })
+    }
