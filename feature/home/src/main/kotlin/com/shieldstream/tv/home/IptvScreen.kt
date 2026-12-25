@@ -881,13 +881,11 @@ private fun IptvVodSeriesPanel(
                                 }
                                 val activeSeason = selectedSeason ?: details.seasons.firstOrNull()?.number
                                 val episodes = details.seasons.firstOrNull { it.number == activeSeason }?.episodes.orEmpty()
-                                LazyVerticalGrid(
-                                    columns = GridCells.Adaptive(minSize = 228.dp),
+                                LazyColumn(
                                     modifier = Modifier.weight(1f).padding(top = 8.dp),
-                                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                    verticalArrangement = Arrangement.spacedBy(9.dp),
                                 ) {
-                                    gridItems(episodes, key = { "${it.season}:${it.episode}" }) { episode ->
+                                    items(episodes, key = { "${it.season}:${it.episode}" }) { episode ->
                                         IptvEpisodeCard(
                                             episode = episode,
                                             onPlay = { onPlayEpisode(episode) },
@@ -993,6 +991,7 @@ private fun IptvEpisodeCard(
     val episodeShape = RoundedCornerShape(16.dp)
     Row(
         Modifier.fillMaxWidth()
+            .heightIn(min = 76.dp)
             .background(
                 if (focused) Brush.horizontalGradient(listOf(IptvSkin.PanelSelected, IptvSkin.PanelRaised))
                 else Brush.horizontalGradient(listOf(IptvSkin.PanelRaised, IptvSkin.Panel)),
@@ -1001,13 +1000,46 @@ private fun IptvEpisodeCard(
             .border(if (focused) 2.dp else 1.dp, if (focused) IptvSkin.FocusOutline else IptvSkin.Outline, episodeShape)
             .onFocusChanged { focused = it.isFocused }
             .tvClickable(onClick = onPlay)
-            .padding(horizontal = 16.dp, vertical = 18.dp),
+            .padding(horizontal = 15.dp, vertical = 11.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        Text("E${episode.episode.toString().padStart(2, '0')}", color = IptvAccent, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-        Text(episode.name, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-        Text("▶", color = IptvAccent, fontSize = 17.sp)
+        Box(
+            Modifier.size(width = 58.dp, height = 52.dp)
+                .background(if (focused) IptvSkin.Accent else IptvSkin.Page, RoundedCornerShape(11.dp)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                episode.episode.toString().padStart(2, '0'),
+                color = if (focused) IptvSkin.FocusText else IptvSkin.Accent,
+                fontSize = 20.sp,
+                fontWeight = FontWeight.ExtraBold,
+            )
+        }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(
+                "EPISODIO ${episode.episode.toString().padStart(2, '0')}",
+                color = if (focused) IptvSkin.Accent else IptvSkin.Muted,
+                fontSize = 8.sp,
+                fontWeight = FontWeight.ExtraBold,
+                letterSpacing = 1.2.sp,
+            )
+            Text(
+                episode.name,
+                color = IptvSkin.Text,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        Box(
+            Modifier.size(38.dp)
+                .background(if (focused) IptvSkin.FocusText.copy(alpha = 0.12f) else IptvSkin.PanelSelected, RoundedCornerShape(50)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text("▶", color = if (focused) IptvSkin.FocusText else IptvSkin.Accent, fontSize = 15.sp)
+        }
     }
 }
 
