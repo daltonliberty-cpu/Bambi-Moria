@@ -787,7 +787,13 @@ private fun IptvVodSeriesPanel(
             } else if (tab == "VOD") {
                 val item = selectedVod
                 if (item == null) {
-                    Text("${selectedVodItems.size} películas", color = IptvDim, fontSize = 11.sp, modifier = Modifier.padding(bottom = 8.dp))
+                    Row(Modifier.fillMaxWidth().padding(bottom = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text("CINE IPTV", color = IptvSkin.Text, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold)
+                            Text("PELÍCULAS DISPONIBLES", color = IptvSkin.Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                        }
+                        Text("${selectedVodItems.size} TÍTULOS", color = IptvSkin.Accent, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    }
                     LazyVerticalGrid(columns = GridCells.Adaptive(minSize = 112.dp), verticalArrangement = Arrangement.spacedBy(12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         gridItems(selectedVodItems, key = { it.id }) { vod -> IptvPosterCard(vod.name, vod.posterUrl, vod.year, { selectedVod = vod }) }
                     }
@@ -799,7 +805,13 @@ private fun IptvVodSeriesPanel(
             } else {
                 val item = selectedSeries
                 if (item == null) {
-                    Text("${selectedSeriesItems.size} series", color = IptvDim, fontSize = 11.sp, modifier = Modifier.padding(bottom = 8.dp))
+                    Row(Modifier.fillMaxWidth().padding(bottom = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text("SERIES IPTV", color = IptvSkin.Text, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold)
+                            Text("TEMPORADAS Y CAPÍTULOS DEL PROVEEDOR", color = IptvSkin.Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                        }
+                        Text("${selectedSeriesItems.size} TÍTULOS", color = IptvSkin.Accent, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    }
                     LazyVerticalGrid(columns = GridCells.Adaptive(minSize = 112.dp), verticalArrangement = Arrangement.spacedBy(12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         gridItems(selectedSeriesItems, key = { it.id }) { series ->
                             IptvPosterCard(series.name, series.posterUrl, null, {
