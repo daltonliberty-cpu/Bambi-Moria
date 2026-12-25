@@ -1001,63 +1001,91 @@ class IptvViewModel @Inject constructor(
 
     fun loadSeriesDetails(series: IptvSeriesItem) {
         viewModelScope.launch {
-            _state.update { it.copy(loading = true, error = null, selectedSeriesDetails = null, selectedSeriesMetadata = null) }
-            runCatching {
-                // Xtream es la fuente de verdad de los episodios reproducibles.
-                // TMDB solo enriquece sus datos; nunca debe sustituir la lista del proveedor.
-                val providerDetails = repository.getSeriesDetails(series.id)
-                val tmdbItem = runCatching {
-                    catalogRepository.search(series.name)
-                        .asSequence()
-                        .filter { it.type == MediaType.TV }
-                        .maxByOrNull { candidate ->
-                            val wanted = normalizeSeriesTitle(series.name)
-                            val found = normalizeSeriesTitle(candidate.title)
-                            (if (wanted == found) 100 else if (found.contains(wanted) || wanted.contains(found)) 50 else 0) +
-                                (if (series.year?.let { candidate.year?.toString() == it.take(4) } == true) 20 else 0) +
-                                (if (candidate.posterUrl != null) 2 else 0)
-                        }
-                        ?.takeIf { candidate ->
-                            val wanted = normalizeSeriesTitle(series.name)
-                            val found = normalizeSeriesTitle(candidate.title)
-                            wanted == found || found.contains(wanted) || wanted.contains(found)
-                        }
-                }.getOrNull()
-                if (tmdbItem == null) {
-                    Pair(null, providerDetails)
-                } else {
-                    val tmdbDetails = runCatching { catalogRepository.getDetails(tmdbItem) }.getOrNull()
-                    if (tmdbDetails == null) {
-                        Pair(null, providerDetails)
-                    } else {
-                        val seasons = providerDetails.seasons.map { providerSeason ->
-                            val tmdbSeason = tmdbDetails.seasons.firstOrNull { it.number == providerSeason.number }
-                            val tmdbEpisodes = if (tmdbSeason != null) {
-                                runCatching { catalogRepository.getEpisodes(tmdbItem, providerSeason.number) }.getOrDefault(emptyList())
-                            } else emptyList()
-                            val enrichedEpisodes = providerSeason.episodes.map { providerEpisode ->
-                                val metadata = tmdbEpisodes.firstOrNull { it.number == providerEpisode.episode }
-                                providerEpisode.copy(
-                                    name = metadata?.title?.takeIf { it.isNotBlank() } ?: providerEpisode.name,
-                                    overview = metadata?.overview,
-                                    stillUrl = metadata?.stillUrl,
-                                    runtimeMinutes = metadata?.runtimeMinutes,
-                                    available = true,
-                                )
-                            }
-                            IptvSeason(
-                                providerSeason.number,
-                                tmdbSeason?.name?.takeIf { it.isNotBlank() } ?: providerSeason.name,
-                                enrichedEpisodes,
-                            )
-                        }
-                        Pair(tmdbDetails.item, IptvSeriesDetails(seasons))
-                    }
+            _state.update {
+                it.copy(
+                    loading = true,
+                    error = null,
+                    selectedSeriesDetails = null,
+                    selectedSeriesMetadata = null,
+                )
+            }
+
+            // Primero se muestran SIEMPRE las temporadas y episodios que entrega Xtream.
+            // TMDB es opcional: nunca debe retrasar ni bloquear la lista reproducible.
+            val providerDetails = runCatching {
+                repository.getSeriesDetails(series.id)
+            }.getOrElse { error ->
+                _state.update {
+                    it.copy(
+                        loading = false,
+                        error = error.message ?: "No se pudieron cargar los episodios de Xtream.",
+                    )
                 }
-            }.onSuccess { (metadata, details) ->
-                _state.update { it.copy(loading = false, selectedSeriesMetadata = metadata, selectedSeriesDetails = details, error = null) }
-            }.onFailure { e ->
-                _state.update { it.copy(loading = false, error = e.message ?: "No se pudieron cargar los datos de TMDB.") }
+                return@launch
+            }
+
+            _state.update {
+                it.copy(
+                    loading = false,
+                    selectedSeriesDetails = providerDetails,
+                    selectedSeriesMetadata = null,
+                    error = if (providerDetails.seasons.isEmpty()) {
+                        "Xtream no ha devuelto episodios para esta serie."
+                    } else null,
+                )
+            }
+
+            // Enriquecimiento secundario. Si TMDB falla o tarda, los episodios de Xtream
+            // permanecen visibles y reproducibles.
+            runCatching {
+                val tmdbItem = catalogRepository.search(series.name)
+                    .asSequence()
+                    .filter { it.type == MediaType.TV }
+                    .maxByOrNull { candidate ->
+                        val wanted = normalizeSeriesTitle(series.name)
+                        val found = normalizeSeriesTitle(candidate.title)
+                        (if (wanted == found) 100 else if (found.contains(wanted) || wanted.contains(found)) 50 else 0) +
+                            (if (series.year?.let { candidate.year?.toString() == it.take(4) } == true) 20 else 0) +
+                            (if (candidate.posterUrl != null) 2 else 0)
+                    }
+                    ?.takeIf { candidate ->
+                        val wanted = normalizeSeriesTitle(series.name)
+                        val found = normalizeSeriesTitle(candidate.title)
+                        wanted == found || found.contains(wanted) || wanted.contains(found)
+                    } ?: return@runCatching
+
+                val tmdbDetails = catalogRepository.getDetails(tmdbItem)
+                val enrichedSeasons = providerDetails.seasons.map { providerSeason ->
+                    val tmdbSeason = tmdbDetails.seasons.firstOrNull { it.number == providerSeason.number }
+                    val tmdbEpisodes = if (tmdbSeason != null) {
+                        runCatching {
+                            catalogRepository.getEpisodes(tmdbItem, providerSeason.number)
+                        }.getOrDefault(emptyList())
+                    } else emptyList()
+
+                    val enrichedEpisodes = providerSeason.episodes.map { providerEpisode ->
+                        val metadata = tmdbEpisodes.firstOrNull { it.number == providerEpisode.episode }
+                        providerEpisode.copy(
+                            name = metadata?.title?.takeIf { it.isNotBlank() } ?: providerEpisode.name,
+                            overview = metadata?.overview,
+                            stillUrl = metadata?.stillUrl,
+                            runtimeMinutes = metadata?.runtimeMinutes,
+                            available = true,
+                        )
+                    }
+                    IptvSeason(
+                        providerSeason.number,
+                        tmdbSeason?.name?.takeIf { it.isNotBlank() } ?: providerSeason.name,
+                        enrichedEpisodes,
+                    )
+                }
+                _state.update {
+                    it.copy(
+                        selectedSeriesMetadata = tmdbDetails.item,
+                        selectedSeriesDetails = IptvSeriesDetails(enrichedSeasons),
+                        error = null,
+                    )
+                }
             }
         }
     }
