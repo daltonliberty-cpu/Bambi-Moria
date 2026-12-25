@@ -799,7 +799,6 @@ private fun IptvVodSeriesPanel(
                                     gridItems(episodes, key = { "${it.season}:${it.episode}" }) { episode ->
                                         IptvEpisodeCard(
                                             episode = episode,
-                                            fallbackPoster = item.posterUrl,
                                             onPlay = { onPlayEpisode(episode) },
                                         )
                                     }
@@ -842,7 +841,6 @@ private fun IptvMetadataHeader(
 @Composable
 private fun IptvEpisodeCard(
     episode: IptvEpisode,
-    fallbackPoster: String?,
     onPlay: () -> Unit,
 ) {
     var focused by remember { mutableStateOf(false) }
