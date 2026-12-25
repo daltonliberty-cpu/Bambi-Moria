@@ -8,6 +8,7 @@ on:
       - release/dplus73-iptv-final23
       - feature/iptv-home-hub-from-286
       - fix/pelis-configuracion-por-usuario
+      - work/iptv-series-parser-hardening
   pull_request:
     branches:
       - release/dplus73-iptv-final23
