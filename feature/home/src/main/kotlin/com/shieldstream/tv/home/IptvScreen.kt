@@ -814,27 +814,36 @@ private fun IptvVodSeriesPanel(
                         } else if (state.error != null && details == null) {
                             Text(state.error, color = IptvDim)
                         } else if (details != null) {
-                            Text("TEMPORADAS Y EPISODIOS", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp, modifier = Modifier.padding(bottom = 7.dp))
-                            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                details.seasons.forEach { season ->
-                                    IptvModeButton(season.name, selectedSeason == season.number || (selectedSeason == null && season.number == details.seasons.firstOrNull()?.number), onClick = { selectedSeason = season.number })
+                            if (details.seasons.isEmpty()) {
+                                Text(
+                                    state.error ?: "El servidor Xtream no ha enviado temporadas ni episodios para esta serie.",
+                                    color = IptvDim,
+                                    fontSize = 12.sp,
+                                    modifier = Modifier.padding(top = 12.dp),
+                                )
+                            } else {
+                                Text("TEMPORADAS Y EPISODIOS", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp, modifier = Modifier.padding(bottom = 7.dp))
+                                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    details.seasons.forEach { season ->
+                                        IptvModeButton(season.name, selectedSeason == season.number || (selectedSeason == null && season.number == details.seasons.firstOrNull()?.number), onClick = { selectedSeason = season.number })
+                                    }
                                 }
-                            }
-                            val activeSeason = selectedSeason ?: details.seasons.firstOrNull()?.number
-                            val episodes = details.seasons.firstOrNull { it.number == activeSeason }?.episodes.orEmpty()
-                            LazyColumn(Modifier.weight(1f).padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                                items(episodes, key = { "${it.season}:${it.episode}" }) { episode ->
-                                    Column(Modifier.fillMaxWidth().background(Color(0xFF101823), RoundedCornerShape(9.dp)).padding(8.dp)) {
-                                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                                            if (episode.stillUrl != null) AsyncImage(episode.stillUrl, contentDescription = episode.name, modifier = Modifier.width(92.dp).height(54.dp))
-                                            Column(Modifier.weight(1f)) {
-                                                Text("E${episode.episode.toString().padStart(2, '0')} · ${episode.name}", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                                                episode.runtimeMinutes?.takeIf { it > 0 }?.let { Text("$it min", color = IptvDim, fontSize = 9.sp) }
+                                val activeSeason = selectedSeason ?: details.seasons.firstOrNull()?.number
+                                val episodes = details.seasons.firstOrNull { it.number == activeSeason }?.episodes.orEmpty()
+                                LazyColumn(Modifier.weight(1f).padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                    items(episodes, key = { "${it.season}:${it.episode}" }) { episode ->
+                                        Column(Modifier.fillMaxWidth().background(Color(0xFF101823), RoundedCornerShape(9.dp)).padding(8.dp)) {
+                                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                                                if (episode.stillUrl != null) AsyncImage(episode.stillUrl, contentDescription = episode.name, modifier = Modifier.width(92.dp).height(54.dp))
+                                                Column(Modifier.weight(1f)) {
+                                                    Text("E${episode.episode.toString().padStart(2, '0')} · ${episode.name}", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                                    episode.runtimeMinutes?.takeIf { it > 0 }?.let { Text("$it min", color = IptvDim, fontSize = 9.sp) }
+                                                }
+                                                if (episode.available) IptvAction("▶", onClick = { onPlayEpisode(episode) })
+                                                else Text("No disponible", color = IptvDim, fontSize = 9.sp)
                                             }
-                                            if (episode.available) IptvAction("▶", onClick = { onPlayEpisode(episode) })
-                                            else Text("No disponible", color = IptvDim, fontSize = 9.sp)
+                                            episode.overview?.takeIf { it.isNotBlank() }?.let { Text(it, color = IptvDim, fontSize = 10.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 5.dp)) }
                                         }
-                                        episode.overview?.takeIf { it.isNotBlank() }?.let { Text(it, color = IptvDim, fontSize = 10.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 5.dp)) }
                                     }
                                 }
                             }
