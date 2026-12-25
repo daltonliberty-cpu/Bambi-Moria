@@ -726,7 +726,7 @@ private fun IptvHomeHub(
                     Column(
                         Modifier.width(150.dp)
                             .background(
-                                if (focused) Brush.horizontalGradient(listOf(IptvSkin.PanelSelected, IptvSkin.PanelRaised)) else IptvSkin.PanelRaised,
+                                Brush.horizontalGradient(if (focused) listOf(IptvSkin.PanelSelected, IptvSkin.PanelRaised) else listOf(IptvSkin.PanelRaised, IptvSkin.PanelRaised)),
                                 RoundedCornerShape(15.dp),
                             )
                             .border(if (focused) 2.dp else 1.dp, if (focused) IptvSkin.FocusOutline else IptvSkin.Outline, RoundedCornerShape(15.dp))
@@ -1162,8 +1162,8 @@ private fun IptvChannelButton(channel: IptvChannel, favorite: Boolean, selected:
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier.fillMaxWidth()
             .background(
-                if (focused || selected) Brush.horizontalGradient(listOf(IptvSkin.PanelSelected, IptvSkin.PanelRaised))
-                else IptvSkin.PanelRaised,
+                Brush.horizontalGradient(if (focused || selected) listOf(IptvSkin.PanelSelected, IptvSkin.PanelRaised)
+                else listOf(IptvSkin.PanelRaised, IptvSkin.PanelRaised)),
                 shape,
             )
             .border(
