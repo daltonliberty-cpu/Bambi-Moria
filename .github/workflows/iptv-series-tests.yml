@@ -1,4 +1,5 @@
 name: D+ IPTV series tests
+# Re-run after fixing Kotlin source compilation errors.
 
 on:
   push:
