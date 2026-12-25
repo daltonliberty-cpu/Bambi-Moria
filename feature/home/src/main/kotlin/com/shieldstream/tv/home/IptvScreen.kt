@@ -97,13 +97,12 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
-// D+ adapta el lenguaje visual de OwnTV 5.2.3: negro verdoso, superficies profundas
-// y acento teal. Se conserva la navegación y el foco de mando propios de D+.
-private val IptvBackground = Color(0xFF07110F)
-private val IptvPanel = Color(0xFF12201D)
-private val IptvFocused = Color(0xFF1D3932)
-private val IptvAccent = Color(0xFF48D6B0)
-private val IptvDim = Color(0xFFA4BDB5)
+// Tokens aislados: el rediseño afecta únicamente a la sección IPTV.
+private val IptvBackground = IptvSkin.Page
+private val IptvPanel = IptvSkin.Panel
+private val IptvFocused = IptvSkin.PanelSelected
+private val IptvAccent = IptvSkin.Accent
+private val IptvDim = IptvSkin.Muted
 
 data class IptvUiState(
     val configured: Boolean = false,
@@ -410,7 +409,7 @@ internal fun IptvScreen(
                                 }
                             }
                             Text("Para añadir una lista nueva, escanea el QR. Las listas ya añadidas se pueden quitar desde aquí.", fontSize = 12.sp)
-                            if (state.error != null) Text(state.error.orEmpty(), color = Color(0xFFFF7777), fontSize = 12.sp)
+                            if (state.error != null) Text(state.error.orEmpty(), color = IptvSkin.Error, fontSize = 12.sp)
                         }
                     },
                     confirmButton = {
@@ -423,7 +422,7 @@ internal fun IptvScreen(
             }
 
             if (playerError != null) {
-                Text(playerError.orEmpty(), color = Color(0xFFFF7777), fontSize = 13.sp,
+                Text(playerError.orEmpty(), color = IptvSkin.Error, fontSize = 13.sp,
                     modifier = Modifier.align(Alignment.BottomStart).padding(8.dp))
             }
             if (webManagerError != null) {
@@ -527,7 +526,7 @@ private fun IptvSetup(
                 Text("Introduce el servidor, usuario y contraseña de tu proveedor.", color = IptvDim, fontSize = 14.sp)
                 OutlinedTextField(server, { server = it }, label = { Text("Servidor (http:// o https://)") }, singleLine = true, modifier = Modifier.fillMaxWidth().focusRequester(first), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri))
                 if (server.trim().startsWith("http://", ignoreCase = true)) {
-                    Text("HTTP no cifra usuario ni contraseña: alguien en la misma red podría verlos. Puedes continuar si confías en tu red; la app los guarda cifrados en este dispositivo.", color = Color(0xFF72B9D8), fontSize = 12.sp)
+                    Text("HTTP no cifra usuario ni contraseña: alguien en la misma red podría verlos. Puedes continuar si confías en tu red; la app los guarda cifrados en este dispositivo.", color = IptvSkin.Info, fontSize = 12.sp)
                 }
                 OutlinedTextField(username, { username = it }, label = { Text("Usuario") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(password, { password = it }, label = { Text("Contraseña") }, singleLine = true, visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth())
@@ -536,11 +535,11 @@ private fun IptvSetup(
                 Text("Pega el enlace que te han dado. Admite listas M3U/M3U8 y enlaces compartidos de Dropbox.", color = IptvDim, fontSize = 14.sp)
                 OutlinedTextField(playlistUrl, { playlistUrl = it }, label = { Text("Enlace de lista IPTV") }, singleLine = true, modifier = Modifier.fillMaxWidth().focusRequester(playlist), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri))
                 if (playlistUrl.trim().startsWith("http://", ignoreCase = true)) {
-                    Text("HTTP no cifra el enlace; si contiene usuario y contraseña, alguien en la misma red podría verlos. Puedes continuar si confías en tu red.", color = Color(0xFF72B9D8), fontSize = 12.sp)
+                    Text("HTTP no cifra el enlace; si contiene usuario y contraseña, alguien en la misma red podría verlos. Puedes continuar si confías en tu red.", color = IptvSkin.Info, fontSize = 12.sp)
                 }
             }
         }
-        if (error != null) Text(error, color = Color(0xFFFF7777), fontSize = 14.sp)
+        if (error != null) Text(error, color = IptvSkin.Error, fontSize = 14.sp)
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             IptvSetupAction(
                 title = if (mode == IptvSetupMode.PLAYLIST) "Cargar lista" else "Conectar",
@@ -616,7 +615,7 @@ private fun IptvModeButton(title: String, selected: Boolean, onClick: () -> Unit
         color = if (focused) Color.Black else Color.White,
         fontSize = 14.sp,
         fontWeight = FontWeight.SemiBold,
-        modifier = Modifier.background(if (focused) Color(0xFFE7F1F7) else if (selected) IptvFocused else IptvPanel, RoundedCornerShape(9.dp))
+        modifier = Modifier.background(if (focused) IptvSkin.Accent else if (selected) IptvFocused else IptvPanel, RoundedCornerShape(9.dp))
             .onFocusChanged { focused = it.isFocused }
             .tvClickable(onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 9.dp),
@@ -642,7 +641,7 @@ private fun IptvHomeHub(
                     var focused by remember { mutableStateOf(false) }
                     Column(
                         Modifier.width(150.dp)
-                            .background(if (focused) IptvFocused else Color(0xFF0D1916), RoundedCornerShape(12.dp))
+                            .background(if (focused) IptvFocused else IptvSkin.PanelRaised, RoundedCornerShape(12.dp))
                             .border(if (focused) 2.dp else 1.dp, if (focused) IptvAccent else Color.White.copy(alpha = 0.08f), RoundedCornerShape(12.dp))
                             .onFocusChanged { focused = it.isFocused }
                             .tvClickable(onClick = { onPlayChannel(channel) }).padding(10.dp),
@@ -874,7 +873,7 @@ private fun IptvEpisodeCard(
 private fun IptvPosterCard(title: String, poster: String?, year: String?, onClick: () -> Unit) {
     var focused by remember { mutableStateOf(false) }
     Column(
-        Modifier.width(116.dp).background(if (focused) IptvFocused else Color(0xFF101823), RoundedCornerShape(12.dp))
+        Modifier.width(116.dp).background(if (focused) IptvFocused else IptvSkin.PanelRaised, RoundedCornerShape(12.dp))
             .border(1.dp, if (focused) IptvAccent else Color.White.copy(alpha = 0.06f), RoundedCornerShape(12.dp))
             .onFocusChanged { focused = it.isFocused }.tvClickable(onClick = onClick).padding(6.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -911,13 +910,13 @@ private fun IptvChannelButton(channel: IptvChannel, favorite: Boolean, selected:
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier.fillMaxWidth()
-             .background(if (focused || selected) IptvFocused else Color(0xFF101823), RoundedCornerShape(13.dp))
+             .background(if (focused || selected) IptvFocused else IptvSkin.PanelRaised, RoundedCornerShape(13.dp))
             .border(1.dp, if (focused || selected) IptvAccent else Color.White.copy(alpha = 0.07f), RoundedCornerShape(13.dp))
             .onFocusChanged { focused = it.isFocused }
             .tvClickable(onClick = onClick)
             .padding(horizontal = 11.dp, vertical = 8.dp),
     ) {
-        Box(Modifier.size(width = 44.dp, height = 30.dp).background(Color(0xFF091512), RoundedCornerShape(9.dp)).padding(5.dp), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(width = 44.dp, height = 30.dp).background(IptvSkin.Page, RoundedCornerShape(9.dp)).padding(5.dp), contentAlignment = Alignment.Center) {
             AsyncImage(channel.iconUrl, contentDescription = null, modifier = Modifier.fillMaxSize())
         }
         Spacer(Modifier.width(10.dp))
@@ -935,7 +934,7 @@ private fun IptvIconAction(label: String, selected: Boolean, description: String
     var focused by remember { mutableStateOf(false) }
     Box(
         Modifier.size(width = 78.dp, height = 32.dp)
-            .background(if (focused || selected) Color(0xFFE7F1F7) else IptvPanel, RoundedCornerShape(8.dp))
+            .background(if (focused || selected) IptvSkin.Accent else IptvPanel, RoundedCornerShape(8.dp))
             .onFocusChanged { focused = it.isFocused }
             .tvClickable(onClick = onClick),
         contentAlignment = Alignment.Center,
@@ -951,7 +950,7 @@ private fun IptvAction(title: String, onClick: () -> Unit) {
         title,
         color = if (focused) Color.Black else Color.White,
         fontSize = 12.sp,
-        modifier = Modifier.background(if (focused) Color(0xFFE7F1F7) else IptvPanel, RoundedCornerShape(9.dp))
+        modifier = Modifier.background(if (focused) IptvSkin.Accent else IptvPanel, RoundedCornerShape(9.dp))
             .onFocusChanged { focused = it.isFocused }.tvClickable(onClick = onClick).padding(horizontal = 11.dp, vertical = 7.dp),
     )
 }
