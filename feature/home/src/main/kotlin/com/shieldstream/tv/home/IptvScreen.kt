@@ -330,7 +330,7 @@ internal fun IptvScreen(
                     }
                 } else {
                     Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Column(Modifier.fillMaxWidth(0.25f).fillMaxHeight().background(IptvPanel, RoundedCornerShape(14.dp)).border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(14.dp)).padding(8.dp)) {
+                        Column(Modifier.fillMaxWidth(0.22f).fillMaxHeight().background(IptvSkin.PanelRaised, RoundedCornerShape(18.dp)).border(1.dp, IptvSkin.Outline, RoundedCornerShape(18.dp)).border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(14.dp)).padding(8.dp)) {
                             Text("GRUPOS", color = IptvDim, fontSize = 9.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 8.dp, top = 7.dp, bottom = 8.dp))
                             LazyColumn(state = categoryListState, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 item(key = "favorite_channels") {
@@ -639,6 +639,22 @@ private fun IptvModeButton(title: String, selected: Boolean, onClick: () -> Unit
 }
 
 @Composable
+private fun IptvStageSectionHeader(title: String, subtitle: String? = null) {
+    Column(
+        Modifier.fillMaxWidth().padding(top = 5.dp, bottom = 2.dp),
+        verticalArrangement = Arrangement.spacedBy(3.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+            Box(Modifier.width(3.dp).height(17.dp).background(IptvSkin.Accent, RoundedCornerShape(2.dp)))
+            Text(title, color = IptvSkin.Text, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold)
+        }
+        if (!subtitle.isNullOrBlank()) {
+            Text(subtitle, color = IptvSkin.Muted, fontSize = 10.sp, modifier = Modifier.padding(start = 12.dp))
+        }
+    }
+}
+
+@Composable
 private fun IptvHomeHub(
     state: IptvUiState,
     onPlayChannel: (IptvChannel) -> Unit,
@@ -648,7 +664,7 @@ private fun IptvHomeHub(
     val channels = state.channels.sortedByDescending { state.channelPlayCounts[it.id] ?: 0 }
         .filter { (state.channelPlayCounts[it.id] ?: 0) > 0 }.take(12)
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Text("TUS CANALES MÁS VISTOS", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+        IptvStageSectionHeader("MÁS VISTOS", "Tus canales habituales")
         if (channels.isEmpty()) {
             Text("Aún no hay historial de uso. Los canales que reproduzcas aparecerán aquí.", color = IptvDim, fontSize = 12.sp)
         } else {
@@ -670,7 +686,7 @@ private fun IptvHomeHub(
                 }
             }
         }
-        Text("PELÍCULAS VOD", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+        IptvStageSectionHeader("CINE IPTV", "${state.vodItems.size} películas disponibles")
         if (state.vodItems.isEmpty() && state.loading) {
             CircularProgressIndicator(color = IptvAccent)
         } else if (state.vodItems.isEmpty()) {
@@ -682,7 +698,7 @@ private fun IptvHomeHub(
                 }
             }
         }
-        Text("SERIES", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+        IptvStageSectionHeader("SERIES IPTV", "${state.seriesItems.size} series disponibles")
         if (state.seriesItems.isEmpty() && state.loading) {
             CircularProgressIndicator(color = IptvAccent)
         } else if (state.seriesItems.isEmpty()) {
@@ -733,7 +749,7 @@ private fun IptvVodSeriesPanel(
     val selectedSeriesItems = state.seriesItems.filter { selectedCategory == null || it.categoryId == selectedCategory }
     val isLoadingItems = if (tab == "VOD") state.vodItems.isEmpty() else state.seriesItems.isEmpty()
     Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Column(Modifier.fillMaxWidth(0.25f).fillMaxHeight().background(IptvPanel, RoundedCornerShape(14.dp)).padding(8.dp)) {
+        Column(Modifier.fillMaxWidth(0.22f).fillMaxHeight().background(IptvSkin.PanelRaised, RoundedCornerShape(18.dp)).border(1.dp, IptvSkin.Outline, RoundedCornerShape(18.dp)).padding(8.dp)) {
             Text("GRUPOS", color = IptvDim, fontSize = 9.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 8.dp, top = 7.dp, bottom = 8.dp))
             LazyColumn(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 item { IptvCategoryButton("Todos", selectedCategory == null, { selectedCategory = null; onCategorySelected(null) }) }
