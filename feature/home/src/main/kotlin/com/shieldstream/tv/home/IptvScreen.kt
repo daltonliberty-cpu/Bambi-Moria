@@ -767,6 +767,16 @@ private fun IptvVodSeriesPanel(
                                 Text("SERIE IPTV", color = IptvAccent, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                             }
                         }
+                        item.plot?.takeIf { it.isNotBlank() }?.let { synopsis ->
+                            Text(
+                                synopsis,
+                                color = Color.White.copy(alpha = 0.88f),
+                                fontSize = 11.sp,
+                                maxLines = 5,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.padding(top = 4.dp, bottom = 8.dp),
+                            )
+                        }
                         Spacer(Modifier.height(8.dp))
                         val details = state.selectedSeriesDetails
                         if (state.seriesDetailsLoading && details == null) {
