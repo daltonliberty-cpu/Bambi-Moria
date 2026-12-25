@@ -696,15 +696,25 @@ private fun IptvHomeHub(
                     var focused by remember { mutableStateOf(false) }
                     Column(
                         Modifier.width(150.dp)
-                            .background(if (focused) IptvFocused else IptvSkin.PanelRaised, RoundedCornerShape(12.dp))
-                            .border(if (focused) 2.dp else 1.dp, if (focused) IptvAccent else Color.White.copy(alpha = 0.08f), RoundedCornerShape(12.dp))
+                            .background(
+                                if (focused) Brush.horizontalGradient(listOf(IptvSkin.PanelSelected, IptvSkin.PanelRaised)) else IptvSkin.PanelRaised,
+                                RoundedCornerShape(15.dp),
+                            )
+                            .border(if (focused) 2.dp else 1.dp, if (focused) IptvSkin.FocusOutline else IptvSkin.Outline, RoundedCornerShape(15.dp))
                             .onFocusChanged { focused = it.isFocused }
                             .tvClickable(onClick = { onPlayChannel(channel) }).padding(10.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(5.dp),
                     ) {
-                        AsyncImage(channel.iconUrl, contentDescription = channel.name, modifier = Modifier.size(66.dp))
-                        Text(channel.name, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                        Text("${state.channelPlayCounts[channel.id] ?: 0} reproducciones", color = IptvDim, fontSize = 10.sp)
+                        Box(
+                            Modifier.size(width = 92.dp, height = 62.dp)
+                                .background(IptvSkin.Page, RoundedCornerShape(11.dp)).padding(7.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            AsyncImage(channel.iconUrl, contentDescription = channel.name, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize())
+                        }
+                        Text(channel.name, color = IptvSkin.Text, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Text("${state.channelPlayCounts[channel.id] ?: 0} reproducciones", color = IptvSkin.Muted, fontSize = 10.sp)
                     }
                 }
             }
@@ -805,7 +815,7 @@ private fun IptvVodSeriesPanel(
                         }
                         Text("${selectedVodItems.size} TÍTULOS", color = IptvSkin.Accent, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                     }
-                    LazyVerticalGrid(columns = GridCells.Adaptive(minSize = 112.dp), verticalArrangement = Arrangement.spacedBy(12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    LazyVerticalGrid(columns = GridCells.Adaptive(minSize = 142.dp), verticalArrangement = Arrangement.spacedBy(12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         gridItems(selectedVodItems, key = { it.id }) { vod -> IptvPosterCard(vod.name, vod.posterUrl, vod.year, { selectedVod = vod }) }
                     }
                 } else {
@@ -823,7 +833,7 @@ private fun IptvVodSeriesPanel(
                         }
                         Text("${selectedSeriesItems.size} TÍTULOS", color = IptvSkin.Accent, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                     }
-                    LazyVerticalGrid(columns = GridCells.Adaptive(minSize = 112.dp), verticalArrangement = Arrangement.spacedBy(12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    LazyVerticalGrid(columns = GridCells.Adaptive(minSize = 142.dp), verticalArrangement = Arrangement.spacedBy(12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         gridItems(selectedSeriesItems, key = { it.id }) { series ->
                             IptvPosterCard(series.name, series.posterUrl, null, {
                                 selectedSeason = null
