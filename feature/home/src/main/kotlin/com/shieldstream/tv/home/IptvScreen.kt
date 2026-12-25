@@ -1034,6 +1034,7 @@ class IptvViewModel @Inject constructor(
                     } else null,
                 )
             }
+            if (providerDetails.seasons.isEmpty()) return@launch
 
             // Enriquecimiento secundario. Si TMDB falla o tarda, los episodios de Xtream
             // permanecen visibles y reproducibles.
