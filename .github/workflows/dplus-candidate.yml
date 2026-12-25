@@ -1,10 +1,12 @@
 name: Build D+ IPTV candidate (sin publicar)
-run-name: D+ IPTV candidate desde work/iptv-series-parser-hardening
+run-name: D+ IPTV candidate desde ${{ github.ref_name }}
 
 on:
+  workflow_dispatch:
   push:
     branches:
       - work/iptv-series-parser-hardening
+      - work/iptv-owntv-redesign
 
 permissions:
   contents: read
@@ -21,8 +23,10 @@ jobs:
       RELEASE_KEY_PASSWORD: ${{ secrets.FERDINAND_KEY_PASSWORD }}
       RELEASE_KEYSTORE_PATH: app/ferdinand-release.jks
     steps:
-      - name: Checkout rama candidata
+      - name: Checkout rama seleccionada
         uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref }}
       - name: Configurar Java 17
         uses: actions/setup-java@v4
         with:
@@ -61,7 +65,7 @@ jobs:
       - name: Configurar Trakt
         env:
           TRAKT_CLIENT_ID: Pzz339fNJlrRAQ_q2txXAq4TpgQYA5fGqfoBDiPHQuk
-        run: printf 'traktClientId=%s\n' "$TRAKT_CLIENT_ID" >> local.properties
+        run: printf 'traktClientId=%s\\n' "$TRAKT_CLIENT_ID" >> local.properties
       - name: Preparar Gradle
         run: chmod +x ./gradlew
       - name: Ejecutar tests
@@ -86,6 +90,3 @@ jobs:
           path: candidate-apk/D+-IPTV-series-candidate.apk
           if-no-files-found: error
           retention-days: 30
-
-# Candidate workflow enabled from the default branch; no GitHub Release is created.
-# Build after repairing IPTV screen and QR template Kotlin syntax.
