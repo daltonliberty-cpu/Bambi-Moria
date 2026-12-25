@@ -1,5 +1,6 @@
 package com.shieldstream.tv.home
 
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 
@@ -752,6 +753,15 @@ private fun IptvVodSeriesPanel(
     var selectedSeason by remember(tab) { mutableStateOf<Int?>(null) }
     var selectedVod by remember(tab) { mutableStateOf<IptvVodItem?>(null) }
     var selectedSeries by remember(tab) { mutableStateOf<IptvSeriesItem?>(null) }
+    BackHandler(enabled = selectedVod != null || selectedSeries != null) {
+        if (tab == "VOD" && selectedVod != null) {
+            selectedVod = null
+        } else if (tab == "SERIES" && selectedSeries != null) {
+            selectedSeries = null
+            selectedSeason = null
+            onBackToSeries()
+        }
+    }
     LaunchedEffect(tab, initialVodId, initialSeriesId, state.vodItems, state.seriesItems) {
         if (tab == "VOD" && initialVodId != null) {
             state.vodItems.firstOrNull { it.id == initialVodId }?.let {
