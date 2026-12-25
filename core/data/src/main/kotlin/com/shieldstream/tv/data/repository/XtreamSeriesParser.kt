@@ -91,7 +91,7 @@ internal object XtreamSeriesParser {
             // Objetos indexados por número de temporada o por ID de episodio.
             item.forEach { (key, value) ->
                 if (key in setOf("seasons", "info", "metadata")) return@forEach
-                collect(value, keySeason(key) ?: ownSeason, depth + 1)
+                collect(value, ownSeason ?: inheritedSeason ?: keySeason(key), depth + 1)
             }
         }
 
