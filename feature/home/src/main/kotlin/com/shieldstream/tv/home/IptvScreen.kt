@@ -885,13 +885,18 @@ private fun IptvEpisodeCard(
     onPlay: () -> Unit,
 ) {
     var focused by remember { mutableStateOf(false) }
+    val episodeShape = RoundedCornerShape(16.dp)
     Row(
         Modifier.fillMaxWidth()
-            .background(if (focused) IptvFocused else IptvPanel, RoundedCornerShape(13.dp))
-            .border(1.dp, if (focused) IptvAccent else Color.White.copy(alpha = 0.08f), RoundedCornerShape(13.dp))
+            .background(
+                if (focused) Brush.horizontalGradient(listOf(IptvSkin.PanelSelected, IptvSkin.PanelRaised))
+                else Brush.horizontalGradient(listOf(IptvSkin.PanelRaised, IptvSkin.Panel)),
+                episodeShape,
+            )
+            .border(if (focused) 2.dp else 1.dp, if (focused) IptvSkin.FocusOutline else IptvSkin.Outline, episodeShape)
             .onFocusChanged { focused = it.isFocused }
             .tvClickable(onClick = onPlay)
-            .padding(horizontal = 14.dp, vertical = 16.dp),
+            .padding(horizontal = 16.dp, vertical = 18.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -940,11 +945,18 @@ private fun IptvCategoryButton(name: String, selected: Boolean, onClick: () -> U
     var focused by remember { mutableStateOf(false) }
     Row(
         modifier = modifier.fillMaxWidth()
-            .background(if (focused) IptvFocused else if (selected) IptvFocused.copy(alpha = 0.55f) else Color.Transparent, RoundedCornerShape(11.dp))
-             .border(if (focused || selected) 1.dp else 0.dp, if (focused) IptvAccent else Color.White.copy(alpha = 0.08f), RoundedCornerShape(11.dp))
+            .background(
+                if (focused) IptvSkin.PanelSelected else if (selected) IptvSkin.PanelRaised else Color.Transparent,
+                RoundedCornerShape(13.dp),
+            )
+            .border(
+                if (focused) 2.dp else if (selected) 1.dp else 0.dp,
+                if (focused) IptvSkin.FocusOutline else if (selected) IptvSkin.FocusOutline.copy(alpha = 0.35f) else Color.Transparent,
+                RoundedCornerShape(13.dp),
+            )
             .onFocusChanged { focused = it.isFocused }
             .tvClickable(onClick = onClick)
-            .padding(horizontal = 10.dp, vertical = 8.dp),
+            .padding(horizontal = 11.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (selected) Box(Modifier.size(width = 3.dp, height = 18.dp).background(IptvAccent, RoundedCornerShape(3.dp)))
