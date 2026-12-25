@@ -88,7 +88,7 @@ internal class LocalIptvWebManager(context: Context) {
                 val method = first.substringBefore(' ')
                 val path = first.split(' ').getOrNull(1).orEmpty()
                 val length = headers.lineSequence().firstOrNull { it.startsWith("Content-Length:", true) }
-                    ?.substringAfter(':')?.trim()?.toIntOrNull()?.coerceIn(0, 8192) ?: 0
+                    ?.substringAfter(':')?.trim()?.toIntOrNull()?.coerceIn(0, 5 * 1024 * 1024) ?: 0
                 val body = ByteArray(length)
                 var offset = 0
                 while (offset < length) {
