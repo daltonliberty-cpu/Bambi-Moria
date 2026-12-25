@@ -1,0 +1,35 @@
+name: D+ IPTV series tests
+
+on:
+  push:
+    branches:
+      - work/iptv-series-parser-hardening
+  pull_request:
+    branches:
+      - work/iptv-series-parser-hardening
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  parser-tests:
+    name: Xtream series parser unit tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Run data module unit tests
+        run: |
+          chmod +x ./gradlew
+          ./gradlew --no-daemon :core:data:testDebugUnitTest
