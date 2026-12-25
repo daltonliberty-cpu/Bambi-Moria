@@ -823,23 +823,39 @@ private fun IptvVodSeriesPanel(
                     }
                 } else {
                     Column(Modifier.fillMaxSize().padding(horizontal = 8.dp)) {
-                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            AsyncImage(item.posterUrl, contentDescription = item.name, modifier = Modifier.size(width = 64.dp, height = 88.dp))
-                            Column(Modifier.weight(1f)) {
-                                IptvAction("‹ VOLVER", onClick = { selectedSeries = null; selectedSeason = null; onBackToSeries() })
-                                Text(item.name, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                                Text("SERIE IPTV", color = IptvAccent, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                        Row(
+                            Modifier.fillMaxWidth()
+                                .background(
+                                    Brush.horizontalGradient(listOf(IptvSkin.PanelSelected.copy(alpha = 0.72f), IptvSkin.PanelRaised, IptvSkin.Panel)),
+                                    RoundedCornerShape(20.dp),
+                                )
+                                .border(1.dp, IptvSkin.Outline, RoundedCornerShape(20.dp))
+                                .padding(14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(16.dp),
+                        ) {
+                            AsyncImage(
+                                model = item.posterUrl,
+                                contentDescription = item.name,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.width(104.dp).height(142.dp),
+                            )
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                Text("SERIE IPTV", color = IptvSkin.Accent, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold)
+                                Text(item.name, color = IptvSkin.Text, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                IptvAction("‹ VOLVER A SERIES", onClick = { selectedSeries = null; selectedSeason = null; onBackToSeries() })
                             }
                         }
                         item.plot?.takeIf { it.isNotBlank() }?.let { synopsis ->
-                            Text(
-                                synopsis,
-                                color = Color.White.copy(alpha = 0.88f),
-                                fontSize = 11.sp,
-                                maxLines = 5,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.padding(top = 4.dp, bottom = 8.dp),
-                            )
+                            Column(
+                                Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 5.dp)
+                                    .background(IptvSkin.PanelRaised, RoundedCornerShape(14.dp))
+                                    .border(1.dp, IptvSkin.Outline, RoundedCornerShape(14.dp))
+                                    .padding(horizontal = 13.dp, vertical = 10.dp),
+                            ) {
+                                Text("SINOPSIS", color = IptvSkin.Accent, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold)
+                                Text(synopsis, color = IptvSkin.Body, fontSize = 11.sp, maxLines = 5, overflow = TextOverflow.Ellipsis)
+                            }
                         }
                         Spacer(Modifier.height(8.dp))
                         val details = state.selectedSeriesDetails
