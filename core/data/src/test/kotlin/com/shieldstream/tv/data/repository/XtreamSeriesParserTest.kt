@@ -162,8 +162,6 @@ class XtreamSeriesParserTest {
         assertEquals(listOf("episode-A"), result.seasons.single().episodes.map { it.id })
     }
 
-}
-
 
     @Test
     fun parsesEpisodesNestedInInfoAndSeasonNamedKeys() {
@@ -217,3 +215,4 @@ class XtreamSeriesParserTest {
         assertEquals(4, result.seasons.single().number)
         assertEquals(listOf("9401", "9402"), result.seasons.single().episodes.map { it.id })
     }
+}
