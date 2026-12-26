@@ -306,9 +306,9 @@ internal fun IptvScreen(
                 if (activeTab == "HOME") {
                     IptvHomeHub(
                         state = state,
+                        onOpenTab = { activeTab = it },
                         onPlayChannel = { channel -> selectedChannelId = channel.id; openChannel(channel) },
                         onPlayVod = { viewModel.playVod(it, onOpenChannel) },
-                        onSelectSeries = { series -> viewModel.loadSeriesDetails(series) },
                     )
                 } else if (activeTab == "VOD" || activeTab == "SERIES") {
                     IptvVodSeriesPanel(
@@ -738,71 +738,181 @@ private fun IptvStageSectionHeader(title: String, subtitle: String? = null) {
 @Composable
 private fun IptvHomeHub(
     state: IptvUiState,
+    onOpenTab: (String) -> Unit,
     onPlayChannel: (IptvChannel) -> Unit,
     onPlayVod: (IptvVodItem) -> Unit,
-    onSelectSeries: (IptvSeriesItem) -> Unit,
 ) {
     val channels = state.channels.sortedByDescending { state.channelPlayCounts[it.id] ?: 0 }
         .filter { (state.channelPlayCounts[it.id] ?: 0) > 0 }.take(12)
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        IptvStageSectionHeader("MÁS VISTOS", "Tus canales habituales")
+
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(13.dp),
+    ) {
+        // Cabecera principal: la portada IPTV comparte el lenguaje visual de Directos, VOD y Series.
+        Row(
+            Modifier.fillMaxWidth()
+                .background(
+                    Brush.horizontalGradient(listOf(IptvSkin.PanelSelected, IptvSkin.PanelRaised, IptvSkin.Panel)),
+                    RoundedCornerShape(20.dp),
+                )
+                .border(1.dp, IptvSkin.Outline, RoundedCornerShape(20.dp))
+                .padding(horizontal = 20.dp, vertical = 15.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                Text("TU IPTV", color = IptvSkin.Accent, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.5.sp)
+                Text("Todo tu entretenimiento", color = IptvSkin.Text, fontSize = 23.sp, fontWeight = FontWeight.ExtraBold)
+                Text("Canales en directo, cine y series en un mismo lugar.", color = IptvSkin.Body, fontSize = 11.sp)
+            }
+            Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("${state.channels.size}", color = IptvSkin.Text, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
+                Text("CANALES", color = IptvSkin.Muted, fontSize = 8.sp, fontWeight = FontWeight.Bold)
+            }
+        }
+
+        // Accesos principales con contadores reales del catálogo cargado.
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+            IptvHomeShortcut(
+                modifier = Modifier.weight(1f),
+                eyebrow = "TELEVISIÓN",
+                title = "DIRECTOS",
+                detail = "${state.channels.size} canales",
+                action = "ENTRAR  ›",
+                onClick = { onOpenTab("LIVE") },
+            )
+            IptvHomeShortcut(
+                modifier = Modifier.weight(1f),
+                eyebrow = "A LA CARTA",
+                title = "CINE IPTV",
+                detail = "${state.vodItems.size} películas",
+                action = "EXPLORAR  ›",
+                onClick = { onOpenTab("VOD") },
+            )
+            IptvHomeShortcut(
+                modifier = Modifier.weight(1f),
+                eyebrow = "TEMPORADAS",
+                title = "SERIES IPTV",
+                detail = "${state.seriesItems.size} series",
+                action = "EXPLORAR  ›",
+                onClick = { onOpenTab("SERIES") },
+            )
+        }
+
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            IptvStageSectionHeader("TUS CANALES", "Acceso rápido a los que más utilizas")
+            IptvAction("VER TODOS  ›", onClick = { onOpenTab("LIVE") })
+        }
         if (channels.isEmpty()) {
-            Text("Aún no hay historial de uso. Los canales que reproduzcas aparecerán aquí.", color = IptvDim, fontSize = 12.sp)
+            Box(
+                Modifier.fillMaxWidth().background(IptvSkin.Panel, RoundedCornerShape(14.dp))
+                    .border(1.dp, IptvSkin.Outline, RoundedCornerShape(14.dp)).padding(14.dp),
+            ) {
+                Text("Cuando reproduzcas canales, tus favoritos de uso aparecerán aquí.", color = IptvDim, fontSize = 11.sp)
+            }
         } else {
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(channels, key = { "channel-${it.id}" }) { channel ->
                     var focused by remember { mutableStateOf(false) }
                     Column(
-                        Modifier.width(150.dp)
-                            .background(
-                                Brush.horizontalGradient(if (focused) listOf(IptvSkin.PanelSelected, IptvSkin.PanelRaised) else listOf(IptvSkin.PanelRaised, IptvSkin.PanelRaised)),
-                                RoundedCornerShape(15.dp),
-                            )
-                            .border(if (focused) 2.dp else 1.dp, if (focused) IptvSkin.FocusOutline else IptvSkin.Outline, RoundedCornerShape(15.dp))
+                        Modifier.width(145.dp)
+                            .background(IptvSkin.PanelRaised, RoundedCornerShape(14.dp))
+                            .border(if (focused) 2.dp else 1.dp, if (focused) IptvSkin.FocusOutline else IptvSkin.Outline, RoundedCornerShape(14.dp))
                             .onFocusChanged { focused = it.isFocused }
-                            .tvClickable(onClick = { onPlayChannel(channel) }).padding(10.dp),
+                            .tvClickable(onClick = { onPlayChannel(channel) }).padding(9.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(5.dp),
                     ) {
                         Box(
-                            Modifier.size(width = 92.dp, height = 62.dp)
-                                .background(IptvSkin.Page, RoundedCornerShape(11.dp)).padding(7.dp),
+                            Modifier.size(width = 92.dp, height = 58.dp)
+                                .background(IptvSkin.Page, RoundedCornerShape(9.dp)).padding(7.dp),
                             contentAlignment = Alignment.Center,
                         ) {
                             AsyncImage(channel.iconUrl, contentDescription = channel.name, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize())
                         }
-                        Text(channel.name, color = IptvSkin.Text, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                        Text("${state.channelPlayCounts[channel.id] ?: 0} reproducciones", color = IptvSkin.Muted, fontSize = 10.sp)
+                        Text(channel.name, color = IptvSkin.Text, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Text("${state.channelPlayCounts[channel.id] ?: 0} reproducciones", color = IptvSkin.Muted, fontSize = 9.sp)
                     }
                 }
             }
         }
-        IptvStageSectionHeader("CINE IPTV", "${state.vodItems.size} películas disponibles")
+
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            IptvStageSectionHeader("CINE IPTV", "Películas disponibles en tu lista")
+            IptvAction("VER CATÁLOGO  ›", onClick = { onOpenTab("VOD") })
+        }
         if (state.vodItems.isEmpty() && state.loading) {
-            CircularProgressIndicator(color = IptvAccent)
+            Box(Modifier.fillMaxWidth().height(100.dp), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator(color = IptvAccent)
+            }
         } else if (state.vodItems.isEmpty()) {
-            Text("No hay películas VOD disponibles.", color = IptvDim, fontSize = 12.sp)
+            Text("No hay películas VOD disponibles.", color = IptvDim, fontSize = 11.sp)
         } else {
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                items(state.vodItems.take(18), key = { "vod-${it.id}" }) { item ->
-                    IptvPosterCard(item.name, item.posterUrl, item.year, { onPlayVod(item) })
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                items(state.vodItems.take(14), key = { "vod-${it.id}" }) { item ->
+                    IptvCompactPosterCard(item.name, item.posterUrl, { onPlayVod(item) })
                 }
             }
         }
-        IptvStageSectionHeader("SERIES IPTV", "${state.seriesItems.size} series disponibles")
+
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            IptvStageSectionHeader("SERIES IPTV", "Continúa explorando temporadas y capítulos")
+            IptvAction("VER SERIES  ›", onClick = { onOpenTab("SERIES") })
+        }
         if (state.seriesItems.isEmpty() && state.loading) {
-            CircularProgressIndicator(color = IptvAccent)
+            Box(Modifier.fillMaxWidth().height(100.dp), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator(color = IptvAccent)
+            }
         } else if (state.seriesItems.isEmpty()) {
-            Text("No hay series disponibles.", color = IptvDim, fontSize = 12.sp)
+            Text("No hay series disponibles.", color = IptvDim, fontSize = 11.sp)
         } else {
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                items(state.seriesItems.take(18), key = { "series-${it.id}" }) { item ->
-                    IptvPosterCard(item.name, item.posterUrl, null, { onSelectSeries(item) })
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                items(state.seriesItems.take(14), key = { "series-${it.id}" }) { item ->
+                    IptvCompactPosterCard(item.name, item.posterUrl, { onOpenTab("SERIES") })
                 }
             }
         }
     }
 }
+
+@Composable
+private fun IptvHomeShortcut(
+    modifier: Modifier,
+    eyebrow: String,
+    title: String,
+    detail: String,
+    action: String,
+    onClick: () -> Unit,
+) {
+    var focused by remember { mutableStateOf(false) }
+    Column(
+        modifier
+            .background(
+                if (focused) IptvSkin.PanelSelected else IptvSkin.PanelRaised,
+                RoundedCornerShape(15.dp),
+            )
+            .border(
+                if (focused) 2.dp else 1.dp,
+                if (focused) IptvSkin.FocusOutline else IptvSkin.Outline,
+                RoundedCornerShape(15.dp),
+            )
+            .onFocusChanged { focused = it.isFocused }
+            .tvClickable(onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 11.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Text(eyebrow, color = IptvSkin.Muted, fontSize = 8.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp)
+        Text(title, color = IptvSkin.Text, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(detail, color = IptvSkin.Body, fontSize = 10.sp)
+        Text(action, color = IptvSkin.Accent, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(top = 3.dp))
+    }
+}
+
 @Composable
 private fun IptvVodSeriesPanel(
     tab: String, state: IptvUiState, initialVodId: String?, initialSeriesId: String?,
