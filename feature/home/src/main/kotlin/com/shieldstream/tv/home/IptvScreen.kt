@@ -747,7 +747,7 @@ private fun IptvHomeHub(
 
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
-        verticalArrangement = Arrangement.spacedBy(13.dp),
+        verticalArrangement = Arrangement.spacedBy(7.dp),
     ) {
         // Cabecera principal: la portada IPTV comparte el lenguaje visual de Directos, VOD y Series.
         Row(
@@ -806,7 +806,6 @@ private fun IptvHomeHub(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             IptvStageSectionHeader("TUS CANALES", "Acceso rápido a los que más utilizas")
-            IptvAction("VER TODOS  ›", onClick = { onOpenTab("LIVE") })
         }
         if (channels.isEmpty()) {
             Box(
@@ -844,7 +843,6 @@ private fun IptvHomeHub(
 
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             IptvStageSectionHeader("CINE IPTV", "Películas disponibles en tu lista")
-            IptvAction("VER CATÁLOGO  ›", onClick = { onOpenTab("VOD") })
         }
         if (state.vodItems.isEmpty() && state.loading) {
             Box(Modifier.fillMaxWidth().height(100.dp), contentAlignment = Alignment.Center) {
@@ -862,7 +860,6 @@ private fun IptvHomeHub(
 
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             IptvStageSectionHeader("SERIES IPTV", "Continúa explorando temporadas y capítulos")
-            IptvAction("VER SERIES  ›", onClick = { onOpenTab("SERIES") })
         }
         if (state.seriesItems.isEmpty() && state.loading) {
             Box(Modifier.fillMaxWidth().height(100.dp), contentAlignment = Alignment.Center) {
