@@ -153,6 +153,6 @@ class SetupViewModel @Inject constructor(
 @HiltViewModel
 class SetupGateViewModel @Inject constructor(apiKeys: ApiKeysRepository) : ViewModel() {
     val needsSetup: Boolean = apiKeys.keys.value.let { keys ->
-        ApiService.entries.filter { it.isDebrid }.all { keys[it].isNullOrBlank() }
+        ApiService.entries.filter { it.isDebrid && it != ApiService.DEBRID_LINK }.all { keys[it].isNullOrBlank() }
     }
 }
