@@ -889,7 +889,7 @@ class CatalogRepositoryImpl @Inject constructor(
 
     /** Todas las claves Debrid guardadas; no existe proveedor preferido en las búsquedas. */
     private fun configuredDebridKeys(): List<Pair<DebridService, String>> =
-        DebridService.entries.mapNotNull { service ->
+        DebridService.entries.filterNot { it == DebridService.DEBRID_LINK }.mapNotNull { service ->
             store.getSecret(TokenStore.keyNameFor(service.apiService))
                 ?.takeIf { it.isNotBlank() }
                 ?.let { service to it }
