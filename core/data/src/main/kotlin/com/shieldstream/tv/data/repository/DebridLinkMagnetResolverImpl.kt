@@ -9,6 +9,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import okhttp3.FormBody
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONArray
@@ -71,6 +73,34 @@ class DebridLinkMagnetResolverImpl private constructor(
             }
         }
         throw IOException("Debrid-Link sigue descargando. Se agotó el tiempo de espera; vuelve a intentarlo más tarde.")
+    }
+
+    override suspend fun resolveHoster(url: String, source: StreamSource): String = withContext(Dispatchers.IO) {
+        require(url.startsWith("http://") || url.startsWith("https://")) { "Enlace hoster no válido" }
+        val key = apiKeyProvider()?.takeIf(String::isNotBlank)
+            ?: throw IOException("Configura la clave de Debrid-Link en Ajustes")
+        val body = JSONObject().put("url", url).toString()
+            .toRequestBody("application/json; charset=utf-8".toMediaType())
+        val request = Request.Builder().url(baseUrl.trimEnd('/') + "/downloader/add")
+            .header("Authorization", "Bearer " + key)
+            .header("User-Agent", "D+ Android TV")
+            .post(body).build()
+        val response = execute(request)
+        val value = response.opt("value")
+        val files = when (value) {
+            is JSONObject -> listOfNotNull(value.toDownloadFile(0))
+            is JSONArray -> (0 until value.length()).mapNotNull { value.optJSONObject(it)?.toDownloadFile(it) }
+            else -> emptyList()
+        }.filter { it.url.startsWith("http", true) }
+        if (files.isEmpty()) throw IOException("Debrid-Link no devolvió un enlace directo para el hoster")
+        choose(files, source).url
+    }
+
+    private fun JSONObject.toDownloadFile(index: Int): DownloadFile? {
+        val url = optString("downloadUrl").ifBlank { optString("url") }
+        if (!url.startsWith("http", true)) return null
+        val name = optString("name").ifBlank { optString("filename") }
+        return DownloadFile(name, url, optLong("size", 0L), index)
     }
 
     private fun choose(files: List<DownloadFile>, source: StreamSource): DownloadFile {
