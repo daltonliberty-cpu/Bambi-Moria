@@ -58,8 +58,20 @@ class ResolveStreamUseCase(
         }
 
         source.pelisPlayUrl?.let { url ->
-            emit(ResolveState.Progress(tr("Validando enlace de PeLis…", "Validating PeLis link…")))
-            emit(ResolveState.Ready(allDebridMagnets.resolvePelis(url)))
+            when {
+                source.debrid.equals("Real-Debrid", ignoreCase = true) -> {
+                    emit(ResolveState.Progress(tr("Desbloqueando enlace de PeLis con Real-Debrid…", "Unlocking PeLis link with Real-Debrid…")))
+                    emit(ResolveState.Ready(realDebrid.unrestrict(url)))
+                }
+                source.debrid.equals("AllDebrid", ignoreCase = true) || source.debrid.isNullOrBlank() -> {
+                    emit(ResolveState.Progress(tr("Desbloqueando enlace de PeLis con AllDebrid…", "Unlocking PeLis link with AllDebrid…")))
+                    emit(ResolveState.Ready(allDebridMagnets.resolvePelis(url)))
+                }
+                else -> emit(ResolveState.Failed(
+                    tr("No hay un desbloqueador de enlaces PeLis compatible para ${source.debrid}.", "There is no compatible PeLis link unlocker for ${source.debrid}."),
+                    notCached = false,
+                ))
+            }
             return@flow
         }
 
