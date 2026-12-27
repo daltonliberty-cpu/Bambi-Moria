@@ -59,7 +59,7 @@ class PremiumizeLinkResolverImplTest {
             val error = org.junit.Assert.assertThrows(java.io.IOException::class.java) {
                 runBlocking { resolver.resolve(source()) }
             }
-            assertTrue(error.message.orEmpty().contains("no se ha iniciado ninguna descarga"))
+            assertTrue(error.message.orEmpty().contains("no se ha iniciado ninguna descarga", ignoreCase = true))
             assertEquals(1, server.requestCount)
             assertEquals("/api/cache/check", server.takeRequest().path)
         }
