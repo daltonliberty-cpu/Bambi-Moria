@@ -523,7 +523,7 @@ private fun SetupGuideCard(onClick: () -> Unit) {
 /** Servicio debrid en uso: ◀ ▶ (u OK) recorren Real-Debrid, TorBox, Premiumize, AllDebrid, Debrid-Link y Offcloud. */
 @Composable
 internal fun DebridSelectorCard(active: DebridService, onChange: (DebridService) -> Unit, modifier: Modifier = Modifier) {
-    val all = DebridService.entries.filterNot { it == DebridService.DEBRID_LINK }
+    val all = DebridService.entries
     fun shift(delta: Int) = onChange(all[(all.indexOf(active) + delta + all.size) % all.size])
     FocusCard(
         onClick = { shift(1) },
