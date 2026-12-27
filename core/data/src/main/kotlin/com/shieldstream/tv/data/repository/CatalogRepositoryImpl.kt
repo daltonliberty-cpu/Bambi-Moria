@@ -60,6 +60,88 @@ import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import javax.inject.Singleton
 
+/** Aplica la política de caché al conjunto de fuentes devuelto por cada cuenta Debrid. */
+internal fun List<StreamSource>.filterForDebridCachePolicy(service: DebridService): List<StreamSource> = this
+
+/**
+ * Una release encontrada en varias cuentas se muestra una sola vez por hash y archivo.
+ * Se prioriza una cuenta que confirme caché y se conserva su proveedor exacto para resolverla.
+ */
+internal fun mergeDebridDuplicates(sources: List<StreamSource>): List<StreamSource> =
+    sources.groupBy { "${it.infoHash.lowercase()}:${it.fileIdx ?: -1}" }.values.map { matches ->
+        val preferred = matches.maxByOrNull { if (it.isCached) 1 else 0 } ?: matches.first()
+        // No combinar nombres de servicios: el reproductor necesita el proveedor exacto del enlace elegido.
+        preferred.copy(isCached = preferred.isCached)
+    }
+
+/**
+ * Asocia cada magnet encontrado por un scraper con una cuenta Debrid que pueda resolverlo.
+ * Las cachés nativas solo se usan si confirman el hash; Torrentio conserva su resolver exacto.
+ */
+/** Deduplica fuentes sin colapsar las variantes del mismo hoster resueltas por cuentas distintas. */
+internal fun distinctCatalogStreamSources(sources: List<StreamSource>): List<StreamSource> =
+    sources.distinctBy {
+        it.provider + ":" + (it.debrid.orEmpty()) + ":" +
+            if (it.resolveUrl == null) it.infoHash.lowercase() else it.id
+    }
+
+/** Cada enlace de hoster se publica solo para los proveedores con desbloqueo implementado. */
+internal fun hosterDebridVariants(
+    source: StreamSource,
+    configuredServices: List<DebridService>,
+    torboxCacheConfirmed: Boolean = false,
+): List<StreamSource> = configuredServices
+    .filter {
+        it == DebridService.REAL_DEBRID || it == DebridService.ALLDEBRID ||
+            it == DebridService.PREMIUMIZE || it == DebridService.DEBRID_LINK ||
+            it == DebridService.OFFCLOUD || (it == DebridService.TORBOX && torboxCacheConfirmed)
+    }
+    .distinct()
+    .map { service ->
+        source.copy(
+            id = "${source.id}:${service.shortName}",
+            debrid = service.title,
+            isCached = if (service == DebridService.TORBOX) true else source.isCached,
+        )
+    }
+
+internal fun mergeScraperDebridResults(
+    rawSources: List<StreamSource>,
+    bridged: List<StreamSource>,
+    torboxCached: Set<String>,
+    premiumizeCached: Set<String>,
+    offcloudCached: Set<String>,
+    preferredFallback: DebridService,
+    configuredServices: List<DebridService>,
+): List<StreamSource> = rawSources.mapNotNull { raw ->
+    val match = bridged.asSequence()
+        .filter { it.infoHash.equals(raw.infoHash, ignoreCase = true) }
+        .maxByOrNull { if (it.isCached) 1 else 0 }
+    fun preserveScraperMetadata(source: StreamSource) = source.copy(
+        id = raw.id,
+        title = raw.title,
+        quality = raw.quality,
+        hdrType = raw.hdrType,
+        sizeBytes = raw.sizeBytes,
+        seeders = raw.seeders,
+        languages = raw.languages,
+        season = raw.season,
+        episode = raw.episode,
+    )
+    when {
+        match?.isCached == true -> preserveScraperMetadata(match)
+        raw.infoHash.lowercase() in torboxCached -> raw.copy(debrid = DebridService.TORBOX.title, isCached = true)
+        raw.infoHash.lowercase() in premiumizeCached -> raw.copy(debrid = DebridService.PREMIUMIZE.title, isCached = true)
+        raw.infoHash.lowercase() in offcloudCached -> raw.copy(debrid = DebridService.OFFCLOUD.title, isCached = true)
+        match != null -> preserveScraperMetadata(match)
+        else -> {
+            val fallback = configuredServices.firstOrNull { it == preferredFallback }
+                ?: configuredServices.firstOrNull()
+            fallback?.let { raw.copy(debrid = it.title) }
+        }
+    }
+}.distinctBy { "${it.infoHash.lowercase()}:${it.fileIdx ?: -1}" }
+
 @Singleton
 class CatalogRepositoryImpl @Inject constructor(
     private val tmdb: TmdbApi,
@@ -70,6 +152,9 @@ class CatalogRepositoryImpl @Inject constructor(
     private val profiles: com.shieldstream.tv.domain.ProfileRepository,
     private val moria: MoriaDatabaseReader,
     private val pelisApi: PelisApi,
+    private val torbox: com.shieldstream.tv.domain.TorBoxLinkResolver,
+    private val premiumize: com.shieldstream.tv.domain.PremiumizeLinkResolver,
+    private val offcloud: com.shieldstream.tv.domain.OffcloudLinkResolver,
 ) : CatalogRepository {
 
     /** Perfil infantil activo: Inicio, portada y búsqueda solo con contenido para niños. */
@@ -493,13 +578,15 @@ class CatalogRepositoryImpl @Inject constructor(
             ).streams.mapNotNull { stream ->
                 val url = stream.url?.takeIf { it.startsWith("https://pelis-addon.com/") } ?: return@mapNotNull null
                 val label = listOfNotNull(stream.name, stream.description).filter { it.isNotBlank() }.joinToString("\n")
+                // PeLis 3.x gestiona su propia lista de servicios y el failover entre ellos.
+                // D+ conserva su URL /play y no vuelve a desbloquearla con una cuenta distinta.
                 StreamSource(
                     id = "PELIS:${url.hashCode()}", title = label.ifBlank { item.title },
                     infoHash = "pelis:${url.hashCode()}", fileIdx = null, magnet = "",
                     quality = Quality.fromName(label), hdrType = HdrType.fromName(label),
                     sizeBytes = stream.behaviorHints?.videoSize ?: 0L, seeders = null,
                     isCached = stream.name.contains("⚡"), fileName = stream.behaviorHints?.filename,
-                    pelisPlayUrl = url, debrid = "AllDebrid", provider = "PeLis",
+                    pelisPlayUrl = url, provider = "PeLis",
                     season = episode?.season, episode = episode?.number,
                 )
             }
@@ -511,7 +598,13 @@ class CatalogRepositoryImpl @Inject constructor(
 
         // MORIA se consulta por TMDB ID y no necesita IMDb. Se buscan primero sus enlaces para que
         // una ficha sin IMDb (o una caída de la consulta externa) no impida mostrar las fuentes MORIA.
-        val moriaSources = if (!moria.isAvailable() || store.getSecret(TokenStore.keyNameFor(ApiService.ALLDEBRID)).isNullOrBlank()) {
+        // Moria entrega URLs de hosters, no magnets. Publicamos una variante por cada cuenta
+        // con desbloqueo directo: RD, AD, Premiumize, Debrid-Link y Offcloud; TorBox solo si está cacheado.
+        // configuredDebridKeys() solo devuelve los seis proveedores Debrid admitidos.
+        // La función hosterDebridVariants filtra después los que pueden desbloquear hosters;
+        // TorBox requiere además confirmación de caché.
+        val moriaAccounts = configuredDebridKeys()
+        val moriaSources = if (!moria.isAvailable() || moriaAccounts.isEmpty()) {
             emptyList()
         } else {
             runCatching {
@@ -519,7 +612,19 @@ class CatalogRepositoryImpl @Inject constructor(
                     val links = if (item.type == MediaType.TV) {
                         episode?.let { moria.episodeLinks(item.id.toLongOrNull() ?: -1L, it.season, it.number) }.orEmpty()
                     } else moria.movieLinks(item.id.toLongOrNull() ?: -1L)
-                    links.mapNotNull { it.toMoriaHosterSource(item, BuildConfig.MORIA_AES_MATERIAL_B64) }
+                    val baseSources = links.mapNotNull { it.toMoriaHosterSource(item, BuildConfig.MORIA_AES_MATERIAL_B64) }
+                    val torboxCachedHosters = if (moriaAccounts.any { it.first == DebridService.TORBOX }) {
+                        runCatching { torbox.cachedHosterLinks(baseSources.mapNotNull { it.debridLinkUrl }) }
+                            .onFailure { Log.w("Catalog", "TorBox hoster cache check falló: ${it.message}") }
+                            .getOrDefault(emptySet())
+                    } else emptySet()
+                    baseSources.flatMap { source ->
+                        hosterDebridVariants(
+                            source,
+                            moriaAccounts.map { it.first },
+                            torboxCacheConfirmed = source.debridLinkUrl in torboxCachedHosters,
+                        )
+                    }
                 }
             }.onFailure { Log.w("Catalog", "Moria no pudo leer los enlaces: ${it.message}") }.getOrDefault(emptyList())
         }
@@ -560,9 +665,11 @@ class CatalogRepositoryImpl @Inject constructor(
         val lock = Mutex()
         // Orden fijo: Moria, PeLis, Peerflix, Torrentio y después los demás buscadores.
         fun snapshot(): StreamResults {
-            val sources = moriaSources + pelisSources + providers.flatMap { p ->
-                done[p]?.getOrNull().orEmpty().map { it.copy(id = "${p.name}:${it.id}", provider = p.section, sourceProvider = p.name) }
-            }.distinctBy { it.provider + ":" + if (it.resolveUrl == null) it.infoHash.lowercase() else it.id }
+            val sources = distinctCatalogStreamSources(
+                moriaSources + pelisSources + providers.flatMap { p ->
+                    done[p]?.getOrNull().orEmpty().map { it.copy(id = "${p.name}:${it.id}", provider = p.section, sourceProvider = p.name) }
+                },
+            )
             val sections = providers.groupBy { it.section }
             val withSources = sources.map { it.provider }.toSet()
             val pending = sections.filter { (_, ps) -> ps.any { it !in done } }.keys
@@ -651,16 +758,14 @@ class CatalogRepositoryImpl @Inject constructor(
         }
 
     /**
-     * Buscadores propios (como los scrapers de Umbrella en Kodi): piden la lista de torrents a la web y la pasan
-     * al mismo formato que Torrentio ("Release\n👤 seeds 💾 tamaño"), así el resto de Bambi no cambia.
-     * Solo con Real-Debrid: los torrents se resuelven en la Shield. Series: solo el episodio exacto (sin packs,
-     * que no sabrían qué archivo elegir).
+     * Buscadores propios: cada torrent encontrado se contrasta con las resoluciones de Torrentio
+     * para todas las cuentas configuradas. Si Torrentio no conoce el hash, conserva el proveedor
+     * preferido si está configurado; si no, usa la primera cuenta configurada para el fallback nativo.
      */
     private suspend fun scraperStreams(p: SourceProvider, item: CatalogItem, streamId: String): List<StreamSource> {
-        // Peerflix y The Pirate Bay entregan magnets que D+ resuelve directamente con AllDebrid.
-        // Solo se desactivan para servicios distintos de Real-Debrid y AllDebrid.
-        val selectedDebrid = settings.debridService.first()
-        if (selectedDebrid.viaTorrentio && selectedDebrid != DebridService.ALLDEBRID) return emptyList()
+        val configured = configuredDebridKeys()
+        if (configured.isEmpty()) return emptyList()
+
         val parts = streamId.split(':')
         val season = parts.getOrNull(1)?.toIntOrNull()
         val episode = parts.getOrNull(2)?.toIntOrNull()
@@ -758,27 +863,109 @@ class CatalogRepositoryImpl @Inject constructor(
             }
         }
         Log.w("Catalog", "${p.title}: ${found.size} aceptadas de $seen (consultas: $allQueries)")
-        return found.distinctBy { it.infoHash }.mapNotNull { it.toStreamSource(item) }
+        val rawSources = found.distinctBy { it.infoHash }.mapNotNull { it.toStreamSource(item) }
             .map { if (season != null) it.copy(season = season, episode = episode) else it }
             .sortedByDescending { it.seeders ?: 0 }
+        if (rawSources.isEmpty()) return emptyList()
+
+        // Los addons Torrentio requieren IMDb; en búsquedas por título no hay ID válido para /stream.
+        val canBridge = !streamId.startsWith("title-search:", ignoreCase = true)
+        val hashes = rawSources.mapTo(HashSet()) { it.infoHash.lowercase() }
+        val language = if (settings.spanishFirst.first()) "language=spanish" else null
+        // Torrentio y los resolvers nativos consultan todas las cuentas a la vez.
+        // Un fallo individual se aísla y no cancela los demás proveedores.
+        val (bridged, cacheResults) = coroutineScope {
+            val bridgeCheck = async {
+                if (canBridge) coroutineScope {
+                    configured.map { (service, token) ->
+                        async {
+                            runCatching {
+                                val type = if (item.type == MediaType.TV) "series" else "movie"
+                                val config = listOfNotNull(language, torrentioConfig(service, token)).joinToString("|")
+                                torrentio.streamsWithConfig(config, type, streamId).streams
+                                    .mapNotNull { it.toDebridSource(item, service) }
+                                    .filter { it.infoHash.lowercase() in hashes }
+                                    .filterForDebridCachePolicy(service)
+                            }.onFailure { Log.w("Catalog", "Torrentio bridge ${service.title} falló: ${it.message}") }
+                                .getOrDefault(emptyList())
+                        }
+                    }.awaitAll().flatten()
+                } else emptyList()
+            }
+            val hashesToCheck = rawSources.map { it.infoHash }
+            val torboxCheck = async {
+                if (configured.any { it.first == DebridService.TORBOX }) {
+                    runCatching { torbox.cachedHashes(hashesToCheck) }
+                        .onFailure { Log.w("Catalog", "TorBox cache check falló: ${it.message}") }
+                        .getOrDefault(emptySet())
+                } else emptySet()
+            }
+            val premiumizeCheck = async {
+                if (configured.any { it.first == DebridService.PREMIUMIZE }) {
+                    runCatching { premiumize.cachedHashes(hashesToCheck) }
+                        .onFailure { Log.w("Catalog", "Premiumize cache check falló: ${it.message}") }
+                        .getOrDefault(emptySet())
+                } else emptySet()
+            }
+            val offcloudCheck = async {
+                if (configured.any { it.first == DebridService.OFFCLOUD }) {
+                    runCatching { offcloud.cachedHashes(hashesToCheck) }
+                        .onFailure { Log.w("Catalog", "Offcloud cache check falló: ${it.message}") }
+                        .getOrDefault(emptySet())
+                } else emptySet()
+            }
+            Pair(
+                bridgeCheck.await(),
+                Triple(torboxCheck.await(), premiumizeCheck.await(), offcloudCheck.await()),
+            )
+        }
+        val (torboxCached, premiumizeCached, offcloudCached) = cacheResults
+
+        // Peerflix y TPB prefieren AllDebrid; Knaben y Nyaa prefieren Real-Debrid.
+        val preferred = if (p == SourceProvider.PEERFLIX || p == SourceProvider.THEPIRATEBAY)
+            DebridService.ALLDEBRID else DebridService.REAL_DEBRID
+        return mergeScraperDebridResults(
+            rawSources = rawSources,
+            bridged = bridged,
+            torboxCached = torboxCached,
+            premiumizeCached = premiumizeCached,
+            offcloudCached = offcloudCached,
+            preferredFallback = preferred,
+            configuredServices = configured.map { it.first },
+        )
+
     }
 
     /**
-     * Comet como en CocoScrapers: configuración en base64 con tu token de Real-Debrid. Da enlaces de reproducción
-     * de Comet (redirigen al archivo de Real-Debrid): van por resolveUrl como los de AIOStreams.
+     * Comet se consulta una vez por cada Debrid configurado. Cada resultado conserva el proveedor
+     * que lo generó para que la resolución use el servicio correcto.
      */
-    private suspend fun cometStreams(item: CatalogItem, type: String, streamId: String): List<StreamSource> {
-        if (settings.debridService.first().viaTorrentio) return emptyList()
-        val token = store.getSecret(TokenStore.RD_TOKEN)?.takeIf { it.isNotBlank() } ?: return emptyList()
-        val params = org.json.JSONObject()
-            .put("indexers", org.json.JSONArray()).put("maxResults", 0).put("maxSize", 0)
-            .put("resultFormat", org.json.JSONArray().put("All")).put("resolutions", org.json.JSONArray().put("All"))
-            .put("languages", org.json.JSONArray().put("All"))
-            .put("debridService", "realdebrid").put("debridApiKey", token).put("debridStreamProxyPassword", "")
-            .toString()
-        val b64 = android.util.Base64.encodeToString(params.toByteArray(), android.util.Base64.NO_WRAP)
-        return aioStreams("${SourceProvider.COMET.baseUrl}/$b64", item, type, streamId, label = "Comet")
+    private suspend fun cometStreams(item: CatalogItem, type: String, streamId: String): List<StreamSource> = coroutineScope {
+        configuredDebridKeys().map { (service, token) ->
+            async {
+                runCatching {
+                    val params = org.json.JSONObject()
+                        .put("indexers", org.json.JSONArray()).put("maxResults", 0).put("maxSize", 0)
+                        .put("resultFormat", org.json.JSONArray().put("All")).put("resolutions", org.json.JSONArray().put("All"))
+                        .put("languages", org.json.JSONArray().put("All"))
+                        .put("debridService", service.torrentioKey).put("debridApiKey", token).put("debridStreamProxyPassword", "")
+                        .toString()
+                    val b64 = android.util.Base64.encodeToString(params.toByteArray(), android.util.Base64.NO_WRAP)
+                    aioStreams("${SourceProvider.COMET.baseUrl}/$b64", item, type, streamId, label = "Comet · ${service.title}", bridgeRawTorrents = false)
+                        .map { it.copy(debrid = service.title) }
+                        .filterForDebridCachePolicy(service)
+                }.onFailure { Log.w("Catalog", "Comet/${service.title} falló: ${it.message}") }.getOrDefault(emptyList())
+            }
+        }.awaitAll().flatten().let(::mergeDebridDuplicates)
     }
+
+    /** Todas las claves Debrid guardadas, incluida Debrid-Link para el fallback nativo de magnets. */
+    private fun configuredDebridKeys(): List<Pair<DebridService, String>> =
+        DebridService.entries.mapNotNull { service ->
+            store.getSecret(TokenStore.keyNameFor(service.apiService))
+                ?.takeIf { it.isNotBlank() }
+                ?.let { service to it }
+        }
 
     /**
      * Título en inglés de TMDB (las releases van en inglés); si falla, el que se ve en la app.
@@ -845,9 +1032,17 @@ class CatalogRepositoryImpl @Inject constructor(
         if (count <= 1) tr("el addon de Stremio", "the Stremio addon")
         else base.removePrefix("https://").removePrefix("http://").substringBefore('/').substringBefore('.')
 
-    private suspend fun aioStreams(base: String, item: CatalogItem, type: String, streamId: String, label: String = tr("el addon de Stremio", "the Stremio addon")): List<StreamSource> =
-        torrentio.streamsAt("$base/stream/$type/$streamId.json").streams.mapNotNull { s ->
-            // Addon de torrents (sin url, con infoHash): como Torrentio, lo resuelve Real-Debrid.
+    private suspend fun aioStreams(
+        base: String,
+        item: CatalogItem,
+        type: String,
+        streamId: String,
+        label: String = tr("el addon de Stremio", "the Stremio addon"),
+        bridgeRawTorrents: Boolean = true,
+    ): List<StreamSource> {
+        val sources = torrentio.streamsAt("$base/stream/$type/$streamId.json").streams.mapNotNull { s ->
+            // Enlaces ya resueltos por AIOStreams conservan su URL y la configuración propia del addon.
+            // Los torrents sin URL se contrastan abajo con las claves Debrid guardadas en D+.
             val link = s.url?.takeIf { it.startsWith("http") } ?: return@mapNotNull s.toStreamSource(item)
             val hash = s.infoHash ?: "aio%08x".format(link.hashCode())
             s.copy(infoHash = hash).toStreamSource(item)?.copy(
@@ -856,36 +1051,93 @@ class CatalogRepositoryImpl @Inject constructor(
                 isCached = s.name.contains("⚡") || s.name.contains("+]"),
             )
         }
+        if (!bridgeRawTorrents) return sources
+
+        val configured = configuredDebridKeys()
+        if (configured.isEmpty()) return sources
+        val rawSources = sources.filter {
+            it.resolveUrl == null && it.infoHash.matches(Regex("(?i)^[a-f0-9]{40}$"))
+        }
+        if (rawSources.isEmpty()) return sources
+        val hashes = rawSources.mapTo(HashSet()) { it.infoHash.lowercase() }
+        val (bridged, torboxCached, otherCaches) = coroutineScope {
+            val bridge = async {
+                if (streamId.startsWith("title-search:", ignoreCase = true)) emptyList()
+                else configured.map { (service, token) ->
+                    async {
+                        runCatching {
+                            val config = torrentioConfig(service, token)
+                            torrentio.streamsWithConfig(config, type, streamId).streams
+                                .mapNotNull { it.toDebridSource(item, service) }
+                                .filter { it.infoHash.lowercase() in hashes }
+                                .filterForDebridCachePolicy(service)
+                        }.onFailure { Log.w("Catalog", "AIOStreams bridge ${service.title} falló: ${it.message}") }
+                            .getOrDefault(emptyList())
+                    }
+                }.awaitAll().flatten()
+            }
+            val hashList = rawSources.map { it.infoHash }
+            val torboxCheck = async {
+                if (configured.any { it.first == DebridService.TORBOX }) runCatching { torbox.cachedHashes(hashList) }.getOrDefault(emptySet())
+                else emptySet()
+            }
+            val premiumizeCheck = async {
+                if (configured.any { it.first == DebridService.PREMIUMIZE }) runCatching { premiumize.cachedHashes(hashList) }.getOrDefault(emptySet())
+                else emptySet()
+            }
+            val offcloudCheck = async {
+                if (configured.any { it.first == DebridService.OFFCLOUD }) runCatching { offcloud.cachedHashes(hashList) }.getOrDefault(emptySet())
+                else emptySet()
+            }
+            Triple(bridge.await(), torboxCheck.await(), premiumizeCheck.await() to offcloudCheck.await())
+        }
+        val (premiumizeCached, offcloudCached) = otherCaches
+        val bridgedSources = mergeScraperDebridResults(
+            rawSources = rawSources,
+            bridged = bridged,
+            torboxCached = torboxCached,
+            premiumizeCached = premiumizeCached,
+            offcloudCached = offcloudCached,
+            preferredFallback = DebridService.REAL_DEBRID,
+            configuredServices = configured.map { it.first },
+        )
+        return sources.filterNot { it in rawSources } + bridgedSources
+    }
 
     private suspend fun torrentioStreams(p: SourceProvider, item: CatalogItem, type: String, streamId: String): List<StreamSource> {
-        val debrid = settings.debridService.first()
         val base = checkNotNull(p.baseUrl)
-        // "Castellano primero": Torrentio también pone delante las releases en español (opción "language").
         val language = if (settings.spanishFirst.first()) "language=spanish" else null
-        val useDirectAllDebrid = debrid == DebridService.ALLDEBRID &&
-            (p == SourceProvider.PEERFLIX || p == SourceProvider.THEPIRATEBAY)
-        if (!debrid.viaTorrentio || useDirectAllDebrid) {
-            // Real-Debrid y Peerflix/TPB con AllDebrid: buscar sin clave y resolver el magnet en el dispositivo.
-            val streams = when {
-                p != SourceProvider.TORRENTIO -> torrentio.streamsAt("$base/stream/$type/$streamId.json")
-                language != null -> torrentio.streamsWithConfig(language, type, streamId)
-                else -> torrentio.streams(type, streamId)
+
+        // Torrentio admite una configuración por cuenta. Consultamos todos los Debrid activos
+        // en paralelo; el fallo de una clave no cancela los resultados de las demás.
+        if (p == SourceProvider.TORRENTIO) {
+            val configured = configuredDebridKeys()
+            if (configured.isEmpty()) {
+                val streams = if (language != null) torrentio.streamsWithConfig(language, type, streamId)
+                    else torrentio.streams(type, streamId)
+                return streams.streams.mapNotNull { it.toStreamSource(item) }
             }
-            return streams.streams.mapNotNull { it.toStreamSource(item) }
+            return coroutineScope {
+                configured.map { (service, key) ->
+                    async {
+                        runCatching {
+                            val config = listOfNotNull(language, torrentioConfig(service, key)).joinToString("|")
+                            val streams = torrentio.streamsWithConfig(config, type, streamId).streams
+                            val sources = streams.mapNotNull { it.toDebridSource(item, service) }
+                                .filterForDebridCachePolicy(service)
+                            if (sources.isEmpty()) streams.firstOrNull { it.isDebridError() }?.let {
+                                error(debridErrorMessage(it.title, service.title))
+                            }
+                            sources
+                        }.onFailure { Log.w("Catalog", "Torrentio/${service.title} falló: ${it.message}") }
+                            .getOrDefault(emptyList())
+                    }
+                }.awaitAll().flatten().let(::mergeDebridDuplicates)
+            }
         }
-        // Otros debrids: solo los buscadores con la API de Torrentio saben pedir sus enlaces.
-        if (!p.torrentioStyle) return emptyList()
-        // Otros debrids: Torrentio con la clave, que marca la caché y da enlaces /resolve/.
-        val key = store.getSecret(TokenStore.keyNameFor(debrid.apiService))?.takeIf { it.isNotBlank() }
-            ?: error(tr("Falta la clave de ${debrid.title}. Añádela en Ajustes (rueda arriba a la derecha).", "${debrid.title} key missing. Add it in Settings (gear, top right)."))
-        val config = listOfNotNull(language, torrentioConfig(debrid, key)).joinToString("|")
-        val streams = if (p == SourceProvider.TORRENTIO) torrentio.streamsWithConfig(config, type, streamId).streams
-        else torrentio.streamsAt("$base/$config/stream/$type/$streamId.json").streams
-        val sources = streams.mapNotNull { it.toDebridSource(item, debrid) }
-        if (sources.isEmpty()) {
-            streams.firstOrNull { it.isDebridError() }?.let { error(debridErrorMessage(it.title, debrid.title)) }
-        }
-        return sources
+
+        val streams = torrentio.streamsAt("$base/stream/$type/$streamId.json")
+        return streams.streams.mapNotNull { it.toStreamSource(item) }
     }
 
     /** Fuente de Torrentio con debrid: hash y fileIdx salen del enlace /resolve/; "[TB+]" = está en la caché. */
