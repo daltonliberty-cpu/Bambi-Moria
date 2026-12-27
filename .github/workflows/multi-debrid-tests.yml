@@ -8,6 +8,7 @@ on:
   pull_request:
     branches:
       - work/multi-debrid-search
+      - work/dplus-iptv-v108-multidebrid
   workflow_dispatch:
 
 concurrency:
