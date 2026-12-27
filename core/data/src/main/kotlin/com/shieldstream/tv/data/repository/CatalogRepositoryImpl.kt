@@ -67,6 +67,17 @@ internal fun List<StreamSource>.filterForDebridCachePolicy(service: DebridServic
         else -> this
     }
 
+/**
+ * Una release encontrada en varias cuentas se muestra una sola vez por hash y archivo.
+ * Se prioriza una cuenta que confirme caché y se conserva su proveedor exacto para resolverla.
+ */
+internal fun mergeDebridDuplicates(sources: List<StreamSource>): List<StreamSource> =
+    sources.groupBy { "${it.infoHash.lowercase()}:${it.fileIdx ?: -1}" }.values.map { matches ->
+        val preferred = matches.maxByOrNull { if (it.isCached) 1 else 0 } ?: matches.first()
+        // No combinar nombres de servicios: el reproductor necesita el proveedor exacto del enlace elegido.
+        preferred.copy(isCached = preferred.isCached)
+    }
+
 @Singleton
 class CatalogRepositoryImpl @Inject constructor(
     private val tmdb: TmdbApi,
@@ -902,23 +913,6 @@ class CatalogRepositoryImpl @Inject constructor(
             store.getSecret(TokenStore.keyNameFor(service.apiService))
                 ?.takeIf { it.isNotBlank() }
                 ?.let { service to it }
-        }
-
-    /**
-     * Una release encontrada en varias cuentas se muestra una sola vez. Se prioriza la cuenta
-     * que la tiene cacheada y se conserva la lista de proveedores que la ofrecen.
-     */
-    private fun mergeDebridDuplicates(sources: List<StreamSource>): List<StreamSource> =
-        sources.groupBy { "${it.infoHash.lowercase()}:${it.fileIdx ?: -1}" }.values.map { matches ->
-            val preferred = matches.maxByOrNull { if (it.isCached) 1 else 0 } ?: matches.first()
-            // No concatenar nombres de servicios en StreamSource.debrid: ResolveStreamUseCase
-            // necesita el proveedor exacto asociado al resolveUrl elegido. Se conserva el proveedor
-            // del resultado preferido (prioridad a caché) y se unifica solo el indicador de caché.
-            preferred.copy(
-                // La fuente conserva el proveedor del resolveUrl elegido; no marcar como cacheada
-                // una cuenta que no lo está solo porque otra cuenta tenga el mismo hash.
-                isCached = preferred.isCached,
-            )
         }
 
     /**
