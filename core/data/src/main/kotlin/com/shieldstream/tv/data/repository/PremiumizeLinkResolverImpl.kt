@@ -79,10 +79,7 @@ class PremiumizeLinkResolverImpl private constructor(
                 ?: throw IOException("Premiumize ya no muestra la transferencia")
             when (transfer.optString("status").lowercase()) {
                 "error" -> throw IOException(transfer.optString("message").ifBlank { "Premiumize no pudo descargar el torrent" })
-                "finished", "seeding" -> return@repeat
-            }
-            if (transfer.optString("status").lowercase() in setOf("finished", "seeding")) {
-                return@withContext directDownload(key, magnet, source)
+                "finished", "seeding" -> return@withContext directDownload(key, magnet, source)
             }
         }
         throw IOException("Premiumize sigue descargando. Se agotó el tiempo de espera; vuelve a intentarlo más tarde.")
