@@ -52,8 +52,8 @@ interface TorrentioLinkResolver {
 
 /**
  * Buscadores de fuentes (addons de Stremio). Se consultan a la vez los activados en Ajustes y en "Fuentes" sale
- * una sección por buscador. [torrentioStyle]: misma API que Torrentio (sirve con cualquier debrid); los demás solo
- * dan torrents (infoHash) y solo valen con Real-Debrid, que los resuelve desde la Shield.
+ * una sección por buscador. Los que devuelven magnets se contrastan con todas las cuentas Debrid configuradas:
+ * Torrentio genera enlaces específicos por cuenta y los demás usan el resolver nativo del proveedor asignado.
  */
 enum class SourceProvider(val title: String, val baseUrl: String?, val torrentioStyle: Boolean) {
     PEERFLIX("Peerflix", "https://addon.peerflix.mov", false),
@@ -61,7 +61,7 @@ enum class SourceProvider(val title: String, val baseUrl: String?, val torrentio
     /**
      * Addon de Stremio en español: DonTorrent, MejorTorrent, Wolfmax4k… (castellano de verdad) y algo en inglés.
      * Los magnets se contrastan con todas las cuentas Debrid mediante Torrentio; si no hay coincidencia,
-     * AllDebrid conserva la resolución nativa como alternativa.
+     * se asigna una cuenta configurada y se usa su resolver nativo para descargar si hace falta.
      */
     // KnightCrawler (ElfHosted) y ThePirateBay+ se probaron en la Shield (24-oct-2026) y no responden como addon
     // (HTML, dominio inexistente): fuera. Cualquier otro va por el addon propio.
