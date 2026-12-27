@@ -911,8 +911,7 @@ class CatalogRepositoryImpl @Inject constructor(
         val service = if (p == SourceProvider.PEERFLIX || p == SourceProvider.THEPIRATEBAY)
             DebridService.ALLDEBRID else DebridService.REAL_DEBRID
         if (store.getSecret(TokenStore.keyNameFor(service.apiService)).isNullOrBlank()) return emptyList()
-        val streams = if (language != null) torrentio.streamsWithConfig(language, type, streamId)
-            else torrentio.streamsAt("$base/stream/$type/$streamId.json")
+        val streams = torrentio.streamsAt("$base/stream/$type/$streamId.json")
         return streams.streams.mapNotNull { it.toStreamSource(item) }
     }
 
