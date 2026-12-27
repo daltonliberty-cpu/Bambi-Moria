@@ -797,6 +797,19 @@ private fun SourceRow(source: StreamSource, blocked: Boolean, onClick: () -> Uni
             else -> Color.White
         }
         val sub = if (focused) Color.Black.copy(alpha = 0.7f) else Grey.copy(alpha = if (blocked) 0.5f else 1f)
+        val debridLabel = when {
+            source.pelisPlayUrl != null -> tr("Debrid propio de PeLis", "PeLis-managed Debrid")
+            !source.debrid.isNullOrBlank() -> source.debrid.orEmpty()
+            source.provider.contains("AllDebrid", ignoreCase = true) -> "AllDebrid"
+            source.provider.contains("Real-Debrid", ignoreCase = true) -> "Real-Debrid"
+            source.provider.contains("TorBox", ignoreCase = true) -> "TorBox"
+            source.provider.contains("Premiumize", ignoreCase = true) -> "Premiumize"
+            source.provider.contains("Debrid-Link", ignoreCase = true) -> "Debrid-Link"
+            source.provider.contains("Offcloud", ignoreCase = true) -> "Offcloud"
+            source.sourceProvider == "PEERFLIX" || source.sourceProvider == "THEPIRATEBAY" -> "AllDebrid"
+            source.sourceProvider == "AIOSTREAMS" -> tr("Debrid del addon", "Addon-managed Debrid")
+            else -> "Real-Debrid"
+        }
         Box(Modifier.width(26.dp)) {
             if (source.isCached) Icon(AppIcons.Bolt, contentDescription = tr("En tu Real-Debrid", "In your Real-Debrid"), tint = if (focused) Color(0xFF0A8F3C) else Green)
         }
@@ -815,7 +828,7 @@ private fun SourceRow(source: StreamSource, blocked: Boolean, onClick: () -> Uni
                 style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
             )
             Text(
-                text = source.title,
+                text = "${source.title} · $debridLabel",
                 color = sub,
                 style = MaterialTheme.typography.bodySmall,
                 maxLines = 1,
