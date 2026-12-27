@@ -105,7 +105,7 @@ class OffcloudLinkResolverImplTest {
             assertEquals("test-api-key", status.requestUrl?.queryParameter("key"))
             assertEquals("cloud-17", JSONObject(status.body.readUtf8()).getString("requestId"))
             val explore = server.takeRequest()
-            assertEquals("/api/cloud/explore/cloud-17?format=detailed", explore.requestUrl?.encodedPath)
+            assertEquals("/api/cloud/explore/cloud-17", explore.requestUrl?.encodedPath)
             assertEquals("test-api-key", explore.requestUrl?.queryParameter("key"))
             assertEquals(4, server.requestCount)
         }
@@ -134,7 +134,7 @@ class OffcloudLinkResolverImplTest {
             assertEquals("/api/cloud/status", status.requestUrl?.encodedPath)
             assertEquals("cloud-single", JSONObject(status.body.readUtf8()).getString("requestId"))
             val explore = server.takeRequest()
-            assertEquals("/api/cloud/explore/cloud-single?format=detailed", explore.requestUrl?.encodedPath)
+            assertEquals("/api/cloud/explore/cloud-single", explore.requestUrl?.encodedPath)
             assertEquals("test-api-key", explore.requestUrl?.queryParameter("key"))
             assertEquals(4, server.requestCount)
         }
@@ -161,7 +161,7 @@ class OffcloudLinkResolverImplTest {
             assertEquals("/api/cloud", create.requestUrl?.encodedPath)
             assertEquals("https://hoster.example/file", JSONObject(create.body.readUtf8()).getString("url"))
             assertEquals("/api/cloud/status", server.takeRequest().requestUrl?.encodedPath)
-            assertEquals("/api/cloud/explore/hoster-21?format=detailed", server.takeRequest().requestUrl?.encodedPath)
+            assertEquals("/api/cloud/explore/hoster-21", server.takeRequest().requestUrl?.encodedPath)
             assertEquals(3, server.requestCount)
         }
     }
@@ -189,7 +189,7 @@ class OffcloudLinkResolverImplTest {
             )
             assertEquals("/api/cloud", server.takeRequest().requestUrl?.encodedPath)
             assertEquals("/api/cloud/status", server.takeRequest().requestUrl?.encodedPath)
-            assertEquals("/api/cloud/explore/cloud-multi?format=detailed", server.takeRequest().requestUrl?.encodedPath)
+            assertEquals("/api/cloud/explore/cloud-multi", server.takeRequest().requestUrl?.encodedPath)
             assertEquals(3, server.requestCount)
         }
     }
