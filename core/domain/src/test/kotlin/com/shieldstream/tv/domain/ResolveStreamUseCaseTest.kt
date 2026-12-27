@@ -258,4 +258,34 @@ class ResolveStreamUseCaseTest {
         assertEquals(0, rd.calls)
         assertEquals(0, torrentio.calls)
     }
+
+    @Test
+    fun explicitlyTaggedRealDebridUsesRealDebridAndNotAnotherAccount() = runBlocking {
+        val rd = FakeRealDebrid()
+        val torrentio = FakeTorrentio()
+        val allDebrid = FakeAllDebridMagnets()
+        val torbox = FakeTorBox()
+        val premiumize = FakePremiumize()
+        val offcloud = FakeOffcloud()
+
+        val states = useCase(
+            rd = rd,
+            torrentio = torrentio,
+            allDebrid = allDebrid,
+            torbox = torbox,
+            premiumize = premiumize,
+            offcloud = offcloud,
+        ).invoke(source(provider = "KNABEN", debrid = "Real-Debrid")).toList()
+
+        // The fake fails after the Real-Debrid lookup/add path; reaching it proves the provider
+        // tag was not silently redirected to AllDebrid, Torrentio, TorBox, Premiumize or Offcloud.
+        assertTrue(states.last() is ResolveState.Failed)
+        assertEquals(2, rd.calls)
+        assertEquals(0, torrentio.calls)
+        assertEquals(0, allDebrid.calls)
+        assertEquals(0, torbox.calls)
+        assertEquals(0, premiumize.calls)
+        assertEquals(0, offcloud.calls)
+    }
+
 }
