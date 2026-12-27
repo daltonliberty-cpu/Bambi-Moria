@@ -120,7 +120,7 @@ class ResolveStreamUseCaseTest {
 
     @Test
     fun everyExplicitDebridResolveUrlUsesItsOwnProvider() = runBlocking {
-        DebridService.entries.forEach { service ->
+        DebridService.entries.filterNot { it == DebridService.DEBRID_LINK }.forEach { service ->
             val rd = FakeRealDebrid()
             val torrentio = FakeTorrentio()
             val allDebrid = FakeAllDebridMagnets()
@@ -287,5 +287,19 @@ class ResolveStreamUseCaseTest {
         assertEquals(0, premiumize.calls)
         assertEquals(0, offcloud.calls)
     }
+    
+    @Test
+    fun debidLinkIsRejectedEvenWhenTorrentioProvidesResolveUrl() = runBlocking {
+        val rd = FakeRealDebrid()
+        val torrentio = FakeTorrentio()
+        val states = useCase(rd = rd, torrentio = torrentio)
+            .invoke(source(provider = "KNABEN", debrid = "Debrid-Link", resolveUrl = "https://torrentio.example/resolve"))
+            .toList()
+
+        assertTrue(states.last() is ResolveState.Failed)
+        assertEquals(0, torrentio.calls)
+        assertEquals(0, rd.calls)
+    }
+
 
 }
