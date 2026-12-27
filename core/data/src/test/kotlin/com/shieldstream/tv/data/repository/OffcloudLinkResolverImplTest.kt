@@ -35,7 +35,7 @@ class OffcloudLinkResolverImplTest {
             assertEquals(setOf(hashes[0]), resolver.cachedHashes(hashes))
 
             val request = server.takeRequest()
-            assertEquals("/api/cache/info", request.path)
+            assertEquals("/api/cache/info", request.requestUrl?.encodedPath)
             assertEquals("POST", request.method)
             assertEquals("test-api-key", request.requestUrl?.queryParameter("key"))
             val body = JSONObject(request.body.readUtf8())
@@ -66,9 +66,9 @@ class OffcloudLinkResolverImplTest {
             assertEquals("https://cdn.example/episode.mkv", resolver.resolve(source()))
 
             val cacheRequest = server.takeRequest()
-            assertEquals("/api/cache/info", cacheRequest.path)
+            assertEquals("/api/cache/info", cacheRequest.requestUrl?.encodedPath)
             val downloadRequest = server.takeRequest()
-            assertEquals("/api/cache/download", downloadRequest.path)
+            assertEquals("/api/cache/download", downloadRequest.requestUrl?.encodedPath)
             assertEquals("POST", downloadRequest.method)
             assertEquals("test-api-key", downloadRequest.requestUrl?.queryParameter("key"))
             assertEquals(
@@ -94,18 +94,18 @@ class OffcloudLinkResolverImplTest {
 
             assertEquals("https://cdn.example/episode.mkv", resolver.resolve(source()))
 
-            assertEquals("/api/cache/info", server.takeRequest().path)
+            assertEquals("/api/cache/info", server.takeRequest().requestUrl?.encodedPath)
             val create = server.takeRequest()
-            assertEquals("/api/cloud", create.path)
+            assertEquals("/api/cloud", create.requestUrl?.encodedPath)
             assertEquals("POST", create.method)
             assertEquals("test-api-key", create.requestUrl?.queryParameter("key"))
             assertEquals("magnet:?xt=urn:btih:${HASH}", JSONObject(create.body.readUtf8()).getString("url"))
             val status = server.takeRequest()
-            assertEquals("/api/cloud/status", status.path)
+            assertEquals("/api/cloud/status", status.requestUrl?.encodedPath)
             assertEquals("test-api-key", status.requestUrl?.queryParameter("key"))
             assertEquals("cloud-17", JSONObject(status.body.readUtf8()).getString("requestId"))
             val explore = server.takeRequest()
-            assertEquals("/api/cloud/explore/cloud-17?format=detailed", explore.path)
+            assertEquals("/api/cloud/explore/cloud-17?format=detailed", explore.requestUrl?.encodedPath)
             assertEquals("test-api-key", explore.requestUrl?.queryParameter("key"))
             assertEquals(4, server.requestCount)
         }
@@ -125,16 +125,16 @@ class OffcloudLinkResolverImplTest {
 
             assertEquals("https://cdn.example/episode.mkv", resolver.resolve(source()))
 
-            assertEquals("/api/cache/info", server.takeRequest().path)
+            assertEquals("/api/cache/info", server.takeRequest().requestUrl?.encodedPath)
             val create = server.takeRequest()
-            assertEquals("/api/cloud", create.path)
+            assertEquals("/api/cloud", create.requestUrl?.encodedPath)
             assertEquals("test-api-key", create.requestUrl?.queryParameter("key"))
             assertEquals("magnet:?xt=urn:btih:${HASH}", JSONObject(create.body.readUtf8()).getString("url"))
             val status = server.takeRequest()
-            assertEquals("/api/cloud/status", status.path)
+            assertEquals("/api/cloud/status", status.requestUrl?.encodedPath)
             assertEquals("cloud-single", JSONObject(status.body.readUtf8()).getString("requestId"))
             val explore = server.takeRequest()
-            assertEquals("/api/cloud/explore/cloud-single?format=detailed", explore.path)
+            assertEquals("/api/cloud/explore/cloud-single?format=detailed", explore.requestUrl?.encodedPath)
             assertEquals("test-api-key", explore.requestUrl?.queryParameter("key"))
             assertEquals(4, server.requestCount)
         }
@@ -158,10 +158,10 @@ class OffcloudLinkResolverImplTest {
             )
 
             val create = server.takeRequest()
-            assertEquals("/api/cloud", create.path)
+            assertEquals("/api/cloud", create.requestUrl?.encodedPath)
             assertEquals("https://hoster.example/file", JSONObject(create.body.readUtf8()).getString("url"))
-            assertEquals("/api/cloud/status", server.takeRequest().path)
-            assertEquals("/api/cloud/explore/hoster-21?format=detailed", server.takeRequest().path)
+            assertEquals("/api/cloud/status", server.takeRequest().requestUrl?.encodedPath)
+            assertEquals("/api/cloud/explore/hoster-21?format=detailed", server.takeRequest().requestUrl?.encodedPath)
             assertEquals(3, server.requestCount)
         }
     }
@@ -187,9 +187,9 @@ class OffcloudLinkResolverImplTest {
                     source().copy(fileIdx = 2, fileName = "missing.mkv"),
                 ),
             )
-            assertEquals("/api/cloud", server.takeRequest().path)
-            assertEquals("/api/cloud/status", server.takeRequest().path)
-            assertEquals("/api/cloud/explore/cloud-multi?format=detailed", server.takeRequest().path)
+            assertEquals("/api/cloud", server.takeRequest().requestUrl?.encodedPath)
+            assertEquals("/api/cloud/status", server.takeRequest().requestUrl?.encodedPath)
+            assertEquals("/api/cloud/explore/cloud-multi?format=detailed", server.takeRequest().requestUrl?.encodedPath)
             assertEquals(3, server.requestCount)
         }
     }
@@ -205,7 +205,7 @@ class OffcloudLinkResolverImplTest {
             }.exceptionOrNull()
 
             assertTrue(error?.message.orEmpty().contains("no tiene habilitada la descarga Cloud"))
-            assertEquals("/api/cloud", server.takeRequest().path)
+            assertEquals("/api/cloud", server.takeRequest().requestUrl?.encodedPath)
             assertEquals(1, server.requestCount)
         }
     }
@@ -222,8 +222,8 @@ class OffcloudLinkResolverImplTest {
             }.exceptionOrNull()
 
             assertEquals("source unavailable", error?.message)
-            assertEquals("/api/cloud", server.takeRequest().path)
-            assertEquals("/api/cloud/status", server.takeRequest().path)
+            assertEquals("/api/cloud", server.takeRequest().requestUrl?.encodedPath)
+            assertEquals("/api/cloud/status", server.takeRequest().requestUrl?.encodedPath)
             assertEquals(2, server.requestCount)
         }
     }
