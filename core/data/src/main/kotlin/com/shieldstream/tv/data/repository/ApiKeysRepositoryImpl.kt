@@ -36,6 +36,7 @@ class ApiKeysRepositoryImpl @Inject constructor(
     private val http: SubtitleHttp,
     private val torrentioApi: TorrentioApi,
     private val pelisApi: PelisApi,
+    private val debridKeyValidator: DebridAccountKeyValidator,
 ) : ApiKeysRepository {
 
     private val _keys = MutableStateFlow(read())
@@ -74,8 +75,11 @@ class ApiKeysRepositoryImpl @Inject constructor(
                 ApiService.TELEGRAM -> checkTelegram(key)
                 ApiService.AIOSTREAMS -> checkAioStreams(key)
                 ApiService.PELIS -> checkPelis(key)
-                ApiService.TORBOX, ApiService.PREMIUMIZE, ApiService.ALLDEBRID,
-                ApiService.DEBRID_LINK, ApiService.OFFCLOUD -> checkViaTorrentio(service, key)
+                ApiService.TORBOX -> debridKeyValidator.check(service, key)
+                ApiService.PREMIUMIZE -> debridKeyValidator.check(service, key)
+                ApiService.ALLDEBRID -> debridKeyValidator.check(service, key)
+                ApiService.DEBRID_LINK -> debridKeyValidator.check(service, key)
+                ApiService.OFFCLOUD -> debridKeyValidator.check(service, key)
             }
         }.getOrElse { describe(it) }
     }
@@ -95,6 +99,124 @@ class ApiKeysRepositoryImpl @Inject constructor(
      * Debrids vía Torrentio: se piden las fuentes de una película muy conocida (El club de la lucha) con la clave.
      * Clave mala o cuenta caducada → Torrentio devuelve su fuente de error ("Invalid … ApiKey/Token!").
      */
+    /** Comprueba TorBox directamente con su endpoint oficial de datos de usuario. */
+    private suspend fun checkTorBox(key: String): KeyCheck {
+        val request = Request.Builder()
+            .url("https://api.torbox.app/v1/api/user/me")
+            .header("Authorization", "Bearer $key")
+            .header("User-Agent", "D+ Android TV")
+            .get()
+            .build()
+        http.client.newCall(request).execute().use { response ->
+            val raw = response.body?.string().orEmpty()
+            if (!response.isSuccessful) {
+                return KeyCheck.Invalid(
+                    tr("TorBox rechazó la clave (HTTP ${response.code})", "TorBox rejected the key (HTTP ${response.code})"),
+                )
+            }
+            val json = runCatching { org.json.JSONObject(raw) }.getOrNull()
+                ?: return KeyCheck.Invalid(tr("TorBox devolvió una respuesta no válida", "TorBox returned an invalid response"))
+            if (!json.optBoolean("success", false)) {
+                return KeyCheck.Invalid(
+                    json.optString("detail").takeIf { it.isNotBlank() }
+                        ?: json.optString("error").takeIf { it.isNotBlank() }
+                        ?: tr("TorBox no ha validado la clave", "TorBox did not validate the key"),
+                )
+            }
+            return KeyCheck.Valid(tr("Conectado a TorBox", "Connected to TorBox"))
+        }
+    }
+
+    /** Comprueba Premiumize directamente; no depende de que Torrentio devuelva una fuente de prueba cacheada. */
+    private suspend fun checkPremiumize(key: String): KeyCheck {
+        val request = Request.Builder()
+            .url("https://www.premiumize.me/api/account/info")
+            .header("Authorization", "Bearer $key")
+            .header("User-Agent", "D+ Android TV")
+            .get()
+            .build()
+        http.client.newCall(request).execute().use { response ->
+            val raw = response.body?.string().orEmpty()
+            if (!response.isSuccessful) {
+                return KeyCheck.Invalid(
+                    tr("Premiumize rechazó la clave (HTTP ${response.code})", "Premiumize rejected the key (HTTP ${response.code})"),
+                )
+            }
+            val json = runCatching { org.json.JSONObject(raw) }.getOrNull()
+                ?: return KeyCheck.Invalid(tr("Premiumize devolvió una respuesta no válida", "Premiumize returned an invalid response"))
+            if (json.optString("status") != "success") {
+                return KeyCheck.Invalid(
+                    json.optString("message").takeIf { it.isNotBlank() }
+                        ?: tr("Premiumize no ha validado la clave", "Premiumize did not validate the key"),
+                )
+            }
+            return KeyCheck.Valid(
+                json.optString("customer_id").takeIf { it.isNotBlank() }
+                    ?.let { tr("Conectado · cuenta $it", "Connected · account $it") }
+                    ?: tr("Conectado a Premiumize", "Connected to Premiumize"),
+            )
+        }
+    }
+
+    /** Comprueba AllDebrid mediante su endpoint oficial de usuario v4. */
+    private suspend fun checkAllDebrid(key: String): KeyCheck {
+        val request = Request.Builder()
+            .url("https://api.alldebrid.com/v4/user")
+            .header("Authorization", "Bearer $key")
+            .header("User-Agent", "D+ Android TV")
+            .get()
+            .build()
+        http.client.newCall(request).execute().use { response ->
+            val raw = response.body?.string().orEmpty()
+            if (!response.isSuccessful) {
+                return KeyCheck.Invalid(
+                    tr("AllDebrid rechazó la clave (HTTP ${response.code})", "AllDebrid rejected the key (HTTP ${response.code})"),
+                )
+            }
+            val json = runCatching { org.json.JSONObject(raw) }.getOrNull()
+                ?: return KeyCheck.Invalid(tr("AllDebrid devolvió una respuesta no válida", "AllDebrid returned an invalid response"))
+            if (json.optString("status") != "success" || json.optJSONObject("data")?.optJSONObject("user") == null) {
+                val error = json.optJSONObject("error")?.optString("message").orEmpty()
+                return KeyCheck.Invalid(
+                    error.takeIf { it.isNotBlank() }
+                        ?: tr("AllDebrid no ha validado la clave", "AllDebrid did not validate the key"),
+                )
+            }
+            val user = json.getJSONObject("data").getJSONObject("user")
+            val username = user.optString("username")
+            return KeyCheck.Valid(
+                username.takeIf { it.isNotBlank() }?.let { tr("Conectado · $it", "Connected · $it") }
+                    ?: tr("Conectado a AllDebrid", "Connected to AllDebrid"),
+            )
+        }
+    }
+
+    /** Comprueba Offcloud con su endpoint propio de cuenta (API actual, Bearer token). */
+    private suspend fun checkOffcloud(key: String): KeyCheck {
+        val request = Request.Builder()
+            .url("https://offcloud.com/api/account/info")
+            .header("Authorization", "Bearer $key")
+            .header("User-Agent", "D+ Android TV")
+            .get()
+            .build()
+        http.client.newCall(request).execute().use { response ->
+            val raw = response.body?.string().orEmpty()
+            if (!response.isSuccessful) {
+                return KeyCheck.Invalid(
+                    tr("Offcloud rechazó la clave (HTTP ${response.code})", "Offcloud rejected the key (HTTP ${response.code})"),
+                )
+            }
+            val json = runCatching { org.json.JSONObject(raw) }.getOrNull()
+                ?: return KeyCheck.Invalid(tr("Offcloud devolvió una respuesta no válida", "Offcloud returned an invalid response"))
+            val error = json.optString("error")
+            if (error.isNotBlank()) return KeyCheck.Invalid(error)
+            return KeyCheck.Valid(
+                json.optString("email").takeIf { it.isNotBlank() }?.let { tr("Conectado · $it", "Connected · $it") }
+                    ?: tr("Conectado", "Connected"),
+            )
+        }
+    }
+
     private suspend fun checkViaTorrentio(service: ApiService, key: String): KeyCheck {
         val debrid = DebridService.of(service) ?: return KeyCheck.Invalid(tr("Servicio desconocido", "Unknown service"))
         val streams = torrentioApi.streamsWithConfig(torrentioConfig(debrid, key), "movie", "tt0137523").streams
