@@ -7,8 +7,10 @@ import com.shieldstream.tv.domain.MoriaDatabaseManager
 import com.shieldstream.tv.data.repository.TorrentioLinkResolverImpl
 import com.shieldstream.tv.data.repository.AllDebridLinkResolverImpl
 import com.shieldstream.tv.data.repository.AllDebridMagnetResolverImpl
+import com.shieldstream.tv.data.repository.PremiumizeLinkResolverImpl
 import com.shieldstream.tv.domain.AllDebridLinkResolver
 import com.shieldstream.tv.domain.AllDebridMagnetResolver
+import com.shieldstream.tv.domain.PremiumizeLinkResolver
 import com.shieldstream.tv.domain.TorrentioLinkResolver
 import com.shieldstream.tv.data.repository.CatalogRepositoryImpl
 import com.shieldstream.tv.domain.ApiKeysRepository
@@ -64,6 +66,10 @@ abstract class DataModule {
 
     @Binds
     @Singleton
+    abstract fun bindPremiumizeLinkResolver(impl: PremiumizeLinkResolverImpl): PremiumizeLinkResolver
+
+    @Binds
+    @Singleton
     abstract fun bindApiKeysRepository(impl: ApiKeysRepositoryImpl): ApiKeysRepository
 
     @Binds
@@ -76,7 +82,9 @@ abstract class DataModule {
 
     @Binds
     @Singleton
-    abstract fun bindCatalogRepository(impl: CatalogRepositoryImpl): CatalogRepository    @Binds
+    abstract fun bindCatalogRepository(impl: CatalogRepositoryImpl): CatalogRepository
+
+    @Binds
     @Singleton
     abstract fun bindPelisCatalogRepository(impl: PelisCatalogRepositoryImpl): PelisCatalogRepository
 
