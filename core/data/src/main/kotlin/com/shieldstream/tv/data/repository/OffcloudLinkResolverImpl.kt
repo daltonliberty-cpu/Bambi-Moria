@@ -107,8 +107,8 @@ class OffcloudLinkResolverImpl private constructor(
         val requestId = created.optString("requestId").takeIf { it.isNotBlank() }
             ?: throw IOException(created.optString("error").ifBlank { "Offcloud no devolvió el identificador de descarga" })
 
-        repeat(60) { attempt ->
-            if (attempt > 0) kotlinx.coroutines.delay(3_000L)
+        repeat(120) { attempt ->
+            if (attempt > 0) kotlinx.coroutines.delay(5_000L)
             val status = post("/cloud/status", key, JSONObject().put("requestId", requestId)) as? JSONObject
                 ?: throw IOException("Offcloud no devolvió el estado de la descarga")
             when (status.optString("status").lowercase()) {
