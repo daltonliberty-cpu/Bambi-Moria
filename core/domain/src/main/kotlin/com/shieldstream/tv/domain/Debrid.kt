@@ -5,7 +5,7 @@ import com.shieldstream.tv.model.tr
 /**
  * Servicios Debrid que D+ puede utilizar. Las búsquedas de Torrentio y Comet consultan en paralelo
  * todas las cuentas que tengan clave guardada; los buscadores de magnets mantienen sus rutas nativas
- * cuando no ofrecen integración multi-cuenta.
+ * cuando no ofrecen integración multi-cuenta. Los resolvers nativos cubren además TorBox, Premiumize y Offcloud.
  *
  * [torrentioKey] y [shortName] son los identificadores que usan Torrentio y Comet.
  */
@@ -23,7 +23,7 @@ enum class DebridService(
     OFFCLOUD("Offcloud", "offcloud", "OC", ApiService.OFFCLOUD),
     ;
 
-    /** true = se usa a través de Torrentio (todos menos Real-Debrid). */
+    /** true = admite búsquedas configuradas por servicio en Torrentio/Comet (todos menos Real-Debrid). */
     val viaTorrentio: Boolean get() = this != REAL_DEBRID
 
     companion object {
