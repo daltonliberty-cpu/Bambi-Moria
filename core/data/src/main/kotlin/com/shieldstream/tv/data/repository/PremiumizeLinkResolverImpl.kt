@@ -27,6 +27,18 @@ class PremiumizeLinkResolverImpl @Inject constructor(
     private val http: SubtitleHttp,
 ) : PremiumizeLinkResolver {
 
+    override suspend fun cachedHashes(infoHashes: List<String>): Set<String> = withContext(Dispatchers.IO) {
+        val hashes = infoHashes.map { it.lowercase() }.filter { it.matches(Regex("^[a-f0-9]{40}$")) }.distinct()
+        if (hashes.isEmpty()) return@withContext emptySet()
+        val key = store.getSecret(TokenStore.keyNameFor(ApiService.PREMIUMIZE))
+            ?.takeIf { it.isNotBlank() }
+            ?: return@withContext emptySet()
+        val magnets = hashes.map { "magnet:?xt=urn:btih:$it" }
+        val cache = post("/api/cache/check", key, magnets.map { "items[]" to it })
+        val response = cache.optJSONArray("response") ?: return@withContext emptySet()
+        hashes.filterIndexedTo(LinkedHashSet()) { index, _ -> response.optBoolean(index, false) }
+    }
+
     override suspend fun resolve(source: StreamSource): String = withContext(Dispatchers.IO) {
         val key = store.getSecret(TokenStore.keyNameFor(ApiService.PREMIUMIZE))
             ?.takeIf { it.isNotBlank() }
