@@ -7,6 +7,7 @@ import com.shieldstream.tv.domain.SettingsRepository
 import com.shieldstream.tv.domain.TorrentioLinkResolver
 import com.shieldstream.tv.domain.AllDebridLinkResolver
 import com.shieldstream.tv.domain.AllDebridMagnetResolver
+import com.shieldstream.tv.domain.PremiumizeLinkResolver
 import com.shieldstream.tv.domain.ValidateTokenUseCase
 import dagger.Module
 import dagger.Provides
@@ -29,7 +30,8 @@ object UseCaseModule {
         torrentio: TorrentioLinkResolver,
         allDebrid: AllDebridLinkResolver,
         allDebridMagnets: AllDebridMagnetResolver,
-    ): ResolveStreamUseCase = ResolveStreamUseCase(repo, torrentio, allDebrid, allDebridMagnets)
+        premiumize: PremiumizeLinkResolver,
+    ): ResolveStreamUseCase = ResolveStreamUseCase(repo, torrentio, allDebrid, allDebridMagnets, premiumize)
 
     @Provides
     @Singleton
