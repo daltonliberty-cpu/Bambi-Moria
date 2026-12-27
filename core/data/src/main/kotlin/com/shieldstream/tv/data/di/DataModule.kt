@@ -10,11 +10,13 @@ import com.shieldstream.tv.data.repository.AllDebridMagnetResolverImpl
 import com.shieldstream.tv.data.repository.PremiumizeLinkResolverImpl
 import com.shieldstream.tv.data.repository.TorBoxLinkResolverImpl
 import com.shieldstream.tv.data.repository.OffcloudLinkResolverImpl
+import com.shieldstream.tv.data.repository.DebridLinkMagnetResolverImpl
 import com.shieldstream.tv.domain.AllDebridLinkResolver
 import com.shieldstream.tv.domain.AllDebridMagnetResolver
 import com.shieldstream.tv.domain.PremiumizeLinkResolver
 import com.shieldstream.tv.domain.TorBoxLinkResolver
 import com.shieldstream.tv.domain.OffcloudLinkResolver
+import com.shieldstream.tv.domain.DebridLinkMagnetResolver
 import com.shieldstream.tv.domain.TorrentioLinkResolver
 import com.shieldstream.tv.data.repository.CatalogRepositoryImpl
 import com.shieldstream.tv.domain.ApiKeysRepository
@@ -79,6 +81,10 @@ abstract class DataModule {
     @Binds
     @Singleton
     abstract fun bindOffcloudLinkResolver(impl: OffcloudLinkResolverImpl): OffcloudLinkResolver
+
+    @Binds
+    @Singleton
+    abstract fun bindDebridLinkMagnetResolver(impl: DebridLinkMagnetResolverImpl): DebridLinkMagnetResolver
 
     @Binds
     @Singleton
