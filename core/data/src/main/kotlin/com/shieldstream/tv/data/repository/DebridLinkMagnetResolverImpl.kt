@@ -130,9 +130,30 @@ class DebridLinkMagnetResolverImpl private constructor(
         val raw = response.body?.string().orEmpty()
         val json = runCatching { JSONObject(raw) }.getOrElse { throw IOException("Respuesta no válida de Debrid-Link") }
         if (!response.isSuccessful || !json.optBoolean("success", false)) {
-            throw IOException(json.optString("error").takeIf(String::isNotBlank) ?: "Debrid-Link respondió con error HTTP " + response.code)
+            val code = json.optString("error_id")
+                .ifBlank { json.optString("errorId") }
+                .ifBlank { json.optString("error") }
+                .ifBlank { "HTTP ${response.code}" }
+            throw IOException(debridLinkErrorMessage(code, json.optString("error")))
         }
         json
+    }
+
+    private fun debridLinkErrorMessage(code: String, detail: String): String {
+        val normalized = code.trim().lowercase()
+        return when {
+            normalized.contains("flooddetected") ->
+                "Debrid-Link ha limitado temporalmente las peticiones por exceso de solicitudes. No reintentes durante aproximadamente una hora."
+            normalized in setOf("maxlink", "maxlinkhost", "maxdata", "maxdatahost", "maxattempts", "maxtransfer", "maxtorrent") ->
+                "Debrid-Link ha alcanzado el límite de uso de tu cuenta para este tipo de descarga ($code)."
+            normalized in setOf("badtoken", "badsign") ->
+                "La clave API de Debrid-Link no es válida. Revísala en Ajustes."
+            normalized in setOf("servernotallowed", "maintenancehost") ->
+                "Debrid-Link no permite ahora mismo descargar desde ese servidor. Prueba otra fuente más tarde."
+            normalized == "torrenttoobig" ->
+                "Debrid-Link ha rechazado el torrent porque supera sus límites o contiene demasiados archivos."
+            else -> detail.takeIf(String::isNotBlank) ?: "Debrid-Link respondió con error: $code"
+        }
     }
 
     private data class DownloadFile(val path: String, val url: String, val size: Long, val index: Int)
