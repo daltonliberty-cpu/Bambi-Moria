@@ -14,8 +14,8 @@ import kotlinx.coroutines.withContext
 /**
  * Resuelve una fuente a una URL directa para ExoPlayer, emitiendo el progreso.
  *
- * Los proveedores externos se consultan en modo cache-only cuando existe una resolución nativa:
- * Premiumize confirma caché y genera el enlace directo sin crear transferencias.
+ * TorBox, Premiumize y Offcloud consultan sus resolvers nativos solo para contenido ya cacheado;
+ * ninguna de esas rutas encola descargas ni crea transferencias en la nube.
  */
 class ResolveStreamUseCase(
     private val realDebrid: RealDebridRepository,
