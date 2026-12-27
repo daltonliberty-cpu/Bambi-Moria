@@ -797,10 +797,10 @@ class CatalogRepositoryImpl @Inject constructor(
                     episode = raw.episode,
                 )
             } else {
-                // Estos dos proveedores tienen resolver de magnet nativo en D+.
-                // Conserva la ruta histórica de TPB (AllDebrid) y la de Knaben/Nyaa (Real-Debrid),
-                // usando el otro como respaldo si la cuenta preferida no está configurada.
-                val preferred = if (p == SourceProvider.THEPIRATEBAY) DebridService.ALLDEBRID else DebridService.REAL_DEBRID
+                // Peerflix y TPB conservan AllDebrid como resolver nativo preferido;
+                // Knaben y Nyaa conservan Real-Debrid. Si falta la cuenta preferida, se usa la otra.
+                val preferred = if (p == SourceProvider.PEERFLIX || p == SourceProvider.THEPIRATEBAY)
+                    DebridService.ALLDEBRID else DebridService.REAL_DEBRID
                 val fallback = configured.firstOrNull { it.first == preferred }
                     ?: configured.firstOrNull { it.first == DebridService.REAL_DEBRID || it.first == DebridService.ALLDEBRID }
                 fallback?.let { (service, _) -> raw.copy(debrid = service.title) }
