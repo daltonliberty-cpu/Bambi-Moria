@@ -60,12 +60,12 @@ enum class SourceProvider(val title: String, val baseUrl: String?, val torrentio
     TORRENTIO("Torrentio", "https://torrentio.strem.fun", true),
     /**
      * Addon de Stremio en español: DonTorrent, MejorTorrent, Wolfmax4k… (castellano de verdad) y algo en inglés.
-     * Ahora responde en addon.peerflix.mov (26-oct-2026; el 24-oct no). Sin clave: da infoHash y se resuelve con
-     * AllDebrid mediante su API de magnets; no pasa por Real-Debrid.
+     * Los magnets se contrastan con todas las cuentas Debrid mediante Torrentio; si no hay coincidencia,
+     * AllDebrid conserva la resolución nativa como alternativa.
      */
     // KnightCrawler (ElfHosted) y ThePirateBay+ se probaron en la Shield (24-oct-2026) y no responden como addon
     // (HTML, dominio inexistente): fuera. Cualquier otro va por el addon propio.
-    /** Buscadores propios de Bambi (como los scrapers de Kodi): consultan la web directamente. Solo Real-Debrid. */
+    /** Buscadores propios: consultan la web y contrastan los hashes encontrados con todas las cuentas Debrid. */
     /** Metabuscador (1337x, TPB, Nyaa, TorrentGalaxy…): el equivalente a los scrapers de CocoScrapers en uno. */
     KNABEN("Knaben", "https://api.knaben.org", false),
     THEPIRATEBAY("The Pirate Bay", "https://apibay.org", false),
@@ -74,7 +74,7 @@ enum class SourceProvider(val title: String, val baseUrl: String?, val torrentio
     // TorrentGalaxy (ya no pone magnets en la lista) y EZTV (403, Cloudflare) se quitaron el 25-oct-2026.
     /** Solo anime (con otros títulos mezclaba, p. ej., "Lupin III" en "Lupin"). */
     NYAA("Nyaa", "https://nyaa.si", false),
-    /** Como en CocoScrapers: Comet con tu token de Real-Debrid (sale hacia comet.elfhosted.com). */
+    /** Comet se consulta una vez por cada cuenta Debrid configurada. */
     COMET("Comet", "https://comet.elfhosted.com", false),
     /** Addon propio del usuario (AIOStreams, Comet, MediaFusion…): su URL en Ajustes → Otros servicios. */
     AIOSTREAMS(tr("Addon de Stremio", "Stremio addon"), null, false),
