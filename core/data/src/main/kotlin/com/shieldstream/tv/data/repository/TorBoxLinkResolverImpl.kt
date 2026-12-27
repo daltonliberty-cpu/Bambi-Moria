@@ -237,8 +237,9 @@ class TorBoxLinkResolverImpl private constructor(
             return VIDEO_EXTENSIONS.any { name.endsWith(it, true) } || mime.startsWith("video/", true)
         }
 
-        val orderedFiles = (0 until files.length()).mapNotNull { files.optJSONObject(it) }
-        val candidates = orderedFiles.filter(::isVideo)
+        // Mantén las posiciones exactas del array API: mapNotNull desplazaría los índices
+        // si la respuesta contiene una entrada nula o malformada.
+        val candidates = (0 until files.length()).mapNotNull { files.optJSONObject(it) }.filter(::isVideo)
         if (candidates.isEmpty()) return null
         source.fileName?.let { wanted ->
             candidates.firstOrNull { it.optString("name").substringAfterLast('/').equals(wanted.substringAfterLast('/'), true) }
@@ -254,7 +255,7 @@ class TorBoxLinkResolverImpl private constructor(
         // not TorBox's file id. Resolve against the unfiltered API array and then verify
         // that the selected entry is a video; never guess with id == index or index + 1.
         source.fileIdx?.let { index ->
-            orderedFiles.getOrNull(index)?.takeIf(::isVideo)?.let { return it }
+            files.optJSONObject(index)?.takeIf(::isVideo)?.let { return it }
         }
         return candidates.maxByOrNull { it.optLong("size", 0L) }
     }
