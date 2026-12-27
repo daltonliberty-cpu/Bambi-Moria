@@ -66,7 +66,20 @@ class OffcloudLinkResolverImpl @Inject constructor(
         val candidates = buildList {
             for (i in 0 until files.length()) {
                 val file = files.optJSONObject(i) ?: continue
-                val path = file.optString("path").ifBlank { file.optString("name") }
+                val name = file.optString("filename").ifBlank {
+                    file.optString("fileName").ifBlank {
+                        file.optString("serverFileName").ifBlank { file.optString("name") }
+                    }
+                }
+                val folder = file.opt("folder")
+                val folderPath = when (folder) {
+                    is JSONArray -> (0 until folder.length()).mapNotNull { folder.optString(it).takeIf(String::isNotBlank) }.joinToString("/")
+                    is String -> folder
+                    else -> ""
+                }
+                val path = file.optString("path").ifBlank {
+                    listOf(folderPath, name).filter { it.isNotBlank() }.joinToString("/")
+                }
                 val url = file.optString("url").ifBlank {
                     file.optString("link").ifBlank {
                         file.optString("downloadUrl").ifBlank { file.optString("download_url") }
