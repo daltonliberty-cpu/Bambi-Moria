@@ -148,6 +148,7 @@ class TorBoxLinkResolverImplTest {
                         "files", JSONArray()
                             .put(JSONObject().put("id", 91).put("name", "sample.nfo")
                                 .put("mimetype", "text/plain").put("size", 10))
+                            .put(JSONObject.NULL)
                             .put(JSONObject().put("id", 42).put("name", "Episode 02.mkv")
                                 .put("mimetype", "video/x-matroska").put("size", 2048))
                             .put(JSONObject().put("id", 7).put("name", "Episode 03.mkv")
@@ -160,7 +161,7 @@ class TorBoxLinkResolverImplTest {
             server.enqueue(MockResponse().setBody("video"))
 
             val resolver = resolver(server)
-            val requested = source().copy(fileIdx = 1, fileName = null)
+            val requested = source().copy(fileIdx = 2, fileName = null)
             assertEquals(server.url("/cdn/episode-02.mkv").toString(), resolver.resolve(requested))
 
             server.takeRequest()
