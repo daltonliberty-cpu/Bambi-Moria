@@ -15,7 +15,7 @@ enum class ApiService(
     val url: String,
     val usedFor: String,
     val required: Boolean,
-    /** Servicio debrid (solo uno está en uso: ver DebridService y Ajustes). */
+    /** Servicio Debrid; se consulta en paralelo cuando el buscador admite varias cuentas. */
     val isDebrid: Boolean = false,
 ) {
     REAL_DEBRID(
@@ -67,13 +67,13 @@ enum class ApiService(
         usedFor = tr("Catálogos y enlaces PeLis propios de este usuario", "This user's own PeLis catalogs and streams"),
         required = false,
     ),
-    // Debrids a través de Torrentio (ver DebridService).
+    // Proveedores Debrid: las búsquedas compatibles consultan sus cuentas en paralelo.
     TORBOX(
         title = "TorBox",
         keyName = tr("Clave de API", "API key"),
         whereToGet = "torbox.app/settings",
         url = "https://torbox.app/settings",
-        usedFor = tr("Reproduce las fuentes (a través de Torrentio)", "Plays sources (through Torrentio)"),
+        usedFor = tr("Usa la caché y descarga torrents si no están disponibles", "Uses cache and downloads torrents when they are not already available"),
         required = false,
         isDebrid = true,
     ),
@@ -82,7 +82,7 @@ enum class ApiService(
         keyName = tr("Clave de API", "API key"),
         whereToGet = "premiumize.me/account",
         url = "https://www.premiumize.me/account",
-        usedFor = tr("Reproduce las fuentes (a través de Torrentio)", "Plays sources (through Torrentio)"),
+        usedFor = tr("Usa la caché y descarga torrents si no están disponibles", "Uses cache and downloads torrents when they are not already available"),
         required = false,
         isDebrid = true,
     ),
@@ -91,7 +91,7 @@ enum class ApiService(
         keyName = tr("Clave de API", "API key"),
         whereToGet = "alldebrid.com/apikeys",
         url = "https://alldebrid.com/apikeys/",
-        usedFor = tr("Reproduce las fuentes (a través de Torrentio)", "Plays sources (through Torrentio)"),
+        usedFor = tr("Desbloquea enlaces y descarga magnets si hace falta", "Unlocks links and downloads magnets when needed"),
         required = false,
         isDebrid = true,
     ),
@@ -100,7 +100,7 @@ enum class ApiService(
         keyName = tr("Clave de API", "API key"),
         whereToGet = "debrid-link.com/webapp/apikey",
         url = "https://debrid-link.com/webapp/apikey",
-        usedFor = tr("Reproduce las fuentes (a través de Torrentio)", "Plays sources (through Torrentio)"),
+        usedFor = tr("Desbloquea enlaces hoster y descarga torrents en la seedbox", "Unlocks hoster links and downloads torrents to the seedbox"),
         required = false,
         isDebrid = true,
     ),
@@ -117,7 +117,7 @@ enum class ApiService(
         keyName = tr("Clave de API", "API key"),
         whereToGet = tr("offcloud.com (Cuenta → API key)", "offcloud.com (Account → API key)"),
         url = "https://offcloud.com/#/account",
-        usedFor = tr("Reproduce las fuentes (a través de Torrentio)", "Plays sources (through Torrentio)"),
+        usedFor = tr("Usa la caché y descarga torrents o enlaces hoster si hace falta", "Uses cache and downloads torrents or hoster links when needed"),
         required = false,
         isDebrid = true,
     ),
