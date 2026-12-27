@@ -8,6 +8,7 @@ import com.shieldstream.tv.model.StreamSource
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.FormBody
+import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONObject
 import java.io.IOException
@@ -22,17 +23,33 @@ import javax.inject.Singleton
  * Nunca llama a /api/transfer/create, por lo que no inicia descargas ni ocupa la cola del usuario.
  */
 @Singleton
-class PremiumizeLinkResolverImpl @Inject constructor(
-    private val store: TokenStore,
-    private val http: SubtitleHttp,
+class PremiumizeLinkResolverImpl private constructor(
+    private val apiKeyProvider: () -> String,
+    private val client: OkHttpClient,
+    private val baseUrl: String,
 ) : PremiumizeLinkResolver {
+
+    @Inject
+    constructor(store: TokenStore, http: SubtitleHttp) : this(
+        apiKeyProvider = {
+            store.getSecret(TokenStore.keyNameFor(ApiService.PREMIUMIZE))
+                ?.takeIf { it.isNotBlank() }
+                ?: throw IOException("Configura la clave de Premiumize en Ajustes")
+        },
+        client = http.client,
+        baseUrl = "https://www.premiumize.me",
+    )
+
+    internal constructor(apiKey: String, client: OkHttpClient, baseUrl: String) : this(
+        apiKeyProvider = { apiKey },
+        client = client,
+        baseUrl = baseUrl.trimEnd('/'),
+    )
 
     override suspend fun cachedHashes(infoHashes: List<String>): Set<String> = withContext(Dispatchers.IO) {
         val hashes = infoHashes.map { it.lowercase() }.filter { it.matches(Regex("^[a-f0-9]{40}$")) }.distinct()
         if (hashes.isEmpty()) return@withContext emptySet()
-        val key = store.getSecret(TokenStore.keyNameFor(ApiService.PREMIUMIZE))
-            ?.takeIf { it.isNotBlank() }
-            ?: return@withContext emptySet()
+        val key = runCatching { apiKey() }.getOrNull() ?: return@withContext emptySet()
         val magnets = hashes.map { "magnet:?xt=urn:btih:$it" }
         val cache = post("/api/cache/check", key, magnets.map { "items[]" to it })
         val response = cache.optJSONArray("response") ?: return@withContext emptySet()
@@ -40,9 +57,7 @@ class PremiumizeLinkResolverImpl @Inject constructor(
     }
 
     override suspend fun resolve(source: StreamSource): String = withContext(Dispatchers.IO) {
-        val key = store.getSecret(TokenStore.keyNameFor(ApiService.PREMIUMIZE))
-            ?.takeIf { it.isNotBlank() }
-            ?: throw IOException("Configura la clave de Premiumize en Ajustes")
+        val key = apiKey()
         val magnet = source.magnet.takeIf { it.startsWith("magnet:", true) }
             ?: throw IOException("La fuente no contiene un magnet válido")
 
@@ -84,15 +99,17 @@ class PremiumizeLinkResolverImpl @Inject constructor(
         return files.maxByOrNull { it.size } ?: throw IOException("No hay archivos reproducibles")
     }
 
+    private fun apiKey(): String = apiKeyProvider()
+
     private fun post(path: String, key: String, fields: List<Pair<String, String>>): JSONObject {
         val body = FormBody.Builder().apply { fields.forEach { (name, value) -> add(name, value) } }.build()
         val request = Request.Builder()
-            .url("https://www.premiumize.me$path")
+            .url("$baseUrl$path")
             .header("Authorization", "Bearer $key")
             .header("User-Agent", "D+ Android TV")
             .post(body)
             .build()
-        http.client.newCall(request).execute().use { response ->
+        client.newCall(request).execute().use { response ->
             val raw = response.body?.string().orEmpty()
             val json = runCatching { JSONObject(raw) }
                 .getOrElse { throw IOException("Premiumize devolvió una respuesta no válida") }
