@@ -25,9 +25,10 @@ class ResolveStreamUseCaseTest {
 
     private class FakeTorrentio : TorrentioLinkResolver {
         var calls = 0
+        var lastService: String? = null
         override suspend fun resolve(url: String, service: String): DebridLink {
             calls++
-            assertEquals("TorBox", service)
+            lastService = service
             return DebridLink.Ready("https://cdn.example/video.mkv")
         }
     }
@@ -76,8 +77,29 @@ class ResolveStreamUseCaseTest {
 
         assertTrue(states.last() is ResolveState.Ready)
         assertEquals(1, torrentio.calls)
+        assertEquals("TorBox", torrentio.lastService)
         assertEquals(0, allDebrid.calls)
         assertEquals(0, rd.calls)
+    }
+
+    @Test
+    fun everyExplicitDebridResolveUrlUsesItsOwnProvider() = runBlocking {
+        DebridService.entries.forEach { service ->
+            val rd = FakeRealDebrid()
+            val torrentio = FakeTorrentio()
+            val allDebrid = FakeAllDebridMagnets()
+            val useCase = ResolveStreamUseCase(rd, torrentio, FakeAllDebrid(), allDebrid)
+
+            val states = useCase(
+                source(provider = "KNABEN", debrid = service.title, resolveUrl = "https://torrentio.example/resolve"),
+            ).toList()
+
+            assertTrue("${service.title} should resolve", states.last() is ResolveState.Ready)
+            assertEquals(service.title, torrentio.lastService)
+            assertEquals(1, torrentio.calls)
+            assertEquals(0, allDebrid.calls)
+            assertEquals(0, rd.calls)
+        }
     }
 
     @Test
