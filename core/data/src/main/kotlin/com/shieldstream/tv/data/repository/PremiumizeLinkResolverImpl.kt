@@ -24,6 +24,8 @@ class PremiumizeLinkResolverImpl private constructor(
     private val apiKeyProvider: () -> String,
     private val client: OkHttpClient,
     private val baseUrl: String,
+    private val pollDelayMs: Long,
+    private val maxPolls: Int,
 ) : PremiumizeLinkResolver {
 
     @Inject
@@ -35,12 +37,24 @@ class PremiumizeLinkResolverImpl private constructor(
         },
         client = http.client,
         baseUrl = "https://www.premiumize.me",
+        pollDelayMs = 5_000L,
+        maxPolls = 120,
     )
 
     internal constructor(apiKey: String, client: OkHttpClient, baseUrl: String) : this(
         apiKeyProvider = { apiKey },
         client = client,
         baseUrl = baseUrl.trimEnd('/'),
+        pollDelayMs = 5_000L,
+        maxPolls = 120,
+    )
+
+    internal constructor(apiKey: String, client: OkHttpClient, baseUrl: String, pollDelayMs: Long, maxPolls: Int) : this(
+        apiKeyProvider = { apiKey },
+        client = client,
+        baseUrl = baseUrl.trimEnd('/'),
+        pollDelayMs = pollDelayMs,
+        maxPolls = maxPolls,
     )
 
     override suspend fun cachedHashes(infoHashes: List<String>): Set<String> = withContext(Dispatchers.IO) {
@@ -73,20 +87,27 @@ class PremiumizeLinkResolverImpl private constructor(
         val transferId = created.optString("id").takeIf { it.isNotBlank() }
             ?: throw IOException("Premiumize no devolvió el identificador de la transferencia")
 
-        repeat(120) { attempt ->
-            if (attempt > 0) kotlinx.coroutines.delay(5_000L)
-            val listing = get("/api/transfer/list", key)
-            val transfers = listing.optJSONArray("transfers")
-                ?: throw IOException("Premiumize no devolvió el estado de las transferencias")
-            val transfer = (0 until transfers.length()).mapNotNull { transfers.optJSONObject(it) }
-                .firstOrNull { it.optString("id") == transferId }
-                ?: throw IOException("Premiumize ya no muestra la transferencia")
-            when (transfer.optString("status").lowercase()) {
-                "error" -> throw IOException(transfer.optString("message").ifBlank { "Premiumize no pudo descargar la fuente" })
-                "finished", "seeding" -> return directDownload(key, sourceUrl, source)
+        try {
+            repeat(maxPolls) { attempt ->
+                if (attempt > 0) kotlinx.coroutines.delay(pollDelayMs)
+                val listing = get("/api/transfer/list", key)
+                val transfers = listing.optJSONArray("transfers")
+                    ?: throw IOException("Premiumize no devolvió el estado de las transferencias")
+                val transfer = (0 until transfers.length()).mapNotNull { transfers.optJSONObject(it) }
+                    .firstOrNull { it.optString("id") == transferId }
+                    ?: throw IOException("Premiumize ya no muestra la transferencia")
+                when (transfer.optString("status").lowercase()) {
+                    "error" -> throw IOException(transfer.optString("message").ifBlank { "Premiumize no pudo descargar la fuente" })
+                    "finished", "seeding" -> return directDownload(key, sourceUrl, source)
+                }
             }
+            throw IOException("Premiumize sigue descargando. Se agotó el tiempo de espera; vuelve a intentarlo más tarde.")
+        } catch (failure: Throwable) {
+            // Solo elimina el registro de la transferencia creada por esta resolución.
+            // La API oficial documenta POST /api/transfer/delete con su ID.
+            runCatching { deleteTransfer(key, transferId) }
+            throw failure
         }
-        throw IOException("Premiumize sigue descargando. Se agotó el tiempo de espera; vuelve a intentarlo más tarde.")
     }
 
     private fun directDownload(key: String, magnet: String, source: StreamSource): String {
@@ -140,6 +161,10 @@ class PremiumizeLinkResolverImpl private constructor(
             files.firstOrNull { it.index == index }?.let { return it }
         }
         return files.maxByOrNull { it.size } ?: throw IOException("No hay archivos reproducibles")
+    }
+
+    private fun deleteTransfer(key: String, transferId: String) {
+        post("/api/transfer/delete", key, listOf("id" to transferId))
     }
 
     private fun apiKey(): String = apiKeyProvider()
