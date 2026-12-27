@@ -82,7 +82,8 @@ class SettingsRepositoryImpl @Inject constructor(
     }
     private val debridFlow = MutableStateFlow(
         runCatching { DebridService.valueOf(prefs.getString(KEY_DEBRID, null) ?: "") }
-            .getOrDefault(DebridService.REAL_DEBRID),
+            .getOrDefault(DebridService.REAL_DEBRID)
+            .let { if (it == DebridService.DEBRID_LINK) DebridService.REAL_DEBRID else it },
     )
     override val debridService: Flow<DebridService> = debridFlow
 
