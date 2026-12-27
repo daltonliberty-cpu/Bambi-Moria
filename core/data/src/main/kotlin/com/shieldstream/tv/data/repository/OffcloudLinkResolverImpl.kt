@@ -114,14 +114,14 @@ class OffcloudLinkResolverImpl private constructor(
         val created = post("/cloud", key, JSONObject().put("url", magnetOrUrl)) as? JSONObject
             ?: throw IOException("Offcloud no devolvió la transferencia")
         val requestId = created.optString("requestId").takeIf { it.isNotBlank() }
-            ?: throw IOException(created.optString("error").ifBlank { "Offcloud no devolvió el identificador de descarga" })
+            ?: throw IOException(offcloudErrorMessage(created, "Offcloud no devolvió el identificador de descarga"))
 
         repeat(120) { attempt ->
             if (attempt > 0) kotlinx.coroutines.delay(5_000L)
             val status = post("/cloud/status", key, JSONObject().put("requestId", requestId)) as? JSONObject
                 ?: throw IOException("Offcloud no devolvió el estado de la descarga")
             when (status.optString("status").lowercase()) {
-                "error", "failed" -> throw IOException(status.optString("error").ifBlank { "Offcloud no pudo descargar la fuente" })
+                "error", "failed" -> throw IOException(offcloudErrorMessage(status, "Offcloud no pudo descargar la fuente"))
                 "downloaded", "finished", "complete" -> {
                     val explored = runCatching { getJson("/cloud/explore/$requestId?format=detailed", key) }.getOrNull()
                     if (explored != null && OffcloudApiResponseParser.responseArray(explored).length() > 0) {
@@ -154,9 +154,11 @@ class OffcloudLinkResolverImpl private constructor(
         val raw = response.body?.string().orEmpty()
         val data = runCatching { JSONTokener(raw).nextValue() }
             .getOrElse { throw IOException("Offcloud devolvió una respuesta no válida") }
-        val error = (data as? JSONObject)?.optString("error").orEmpty()
-        if (!response.isSuccessful || error.isNotBlank()) {
-            throw IOException(error.ifBlank { "Offcloud respondió con error HTTP ${response.code}" })
+        val json = data as? JSONObject
+        val error = json?.optString("error").orEmpty()
+        if (!response.isSuccessful || error.isNotBlank() || json?.has("not_available") == true) {
+            throw IOException(json?.let { offcloudErrorMessage(it, "Offcloud respondió con error HTTP ${response.code}") }
+                ?: "Offcloud respondió con error HTTP ${response.code}")
         }
         data
     }
@@ -188,13 +190,27 @@ class OffcloudLinkResolverImpl private constructor(
             val raw = response.body?.string().orEmpty()
             val data = runCatching { JSONTokener(raw).nextValue() }
                 .getOrElse { throw IOException("Offcloud devolvió una respuesta no válida") }
-            val error = (data as? JSONObject)?.optString("error").orEmpty()
-            if (!response.isSuccessful || error.isNotBlank()) {
-                throw IOException(error.takeIf { it.isNotBlank() }
+            val json = data as? JSONObject
+            val error = json?.optString("error").orEmpty()
+            if (!response.isSuccessful || error.isNotBlank() || json?.has("not_available") == true) {
+                throw IOException(json?.let { offcloudErrorMessage(it, "Offcloud respondió con error HTTP ${response.code}") }
                     ?: "Offcloud respondió con error HTTP ${response.code}")
             }
             return data
         }
+    }
+
+    private fun offcloudErrorMessage(json: JSONObject, fallback: String): String {
+        val unavailable = json.optString("not_available").lowercase()
+        val message = when (unavailable) {
+            "premium" -> "Offcloud requiere que tu cuenta tenga el complemento Premium para esta descarga."
+            "links" -> "Offcloud ha alcanzado el límite de enlaces de tu cuenta."
+            "proxy" -> "Offcloud requiere un complemento de proxy para esta descarga."
+            "cloud" -> "Tu cuenta de Offcloud no tiene habilitada la descarga Cloud necesaria."
+            "video" -> "Offcloud requiere un complemento de compatibilidad de vídeo para este enlace."
+            else -> json.optString("error").takeIf { it.isNotBlank() } ?: fallback
+        }
+        return message
     }
 
     private fun apiKey(): String = apiKeyProvider()
