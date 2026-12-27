@@ -561,18 +561,21 @@ class CatalogRepositoryImpl @Inject constructor(
                     append("tmdb%3A${item.id}")
                     episode?.let { append("%3A${it.season}%3A${it.number}") }
                 },
-            ).streams.mapNotNull { stream ->
-                val url = stream.url?.takeIf { it.startsWith("https://pelis-addon.com/") } ?: return@mapNotNull null
+            ).streams.flatMap { stream ->
+                val url = stream.url?.takeIf { it.startsWith("https://pelis-addon.com/") } ?: return@flatMap emptyList()
                 val label = listOfNotNull(stream.name, stream.description).filter { it.isNotBlank() }.joinToString("\n")
-                StreamSource(
+                val source = StreamSource(
                     id = "PELIS:${url.hashCode()}", title = label.ifBlank { item.title },
                     infoHash = "pelis:${url.hashCode()}", fileIdx = null, magnet = "",
                     quality = Quality.fromName(label), hdrType = HdrType.fromName(label),
                     sizeBytes = stream.behaviorHints?.videoSize ?: 0L, seeders = null,
                     isCached = stream.name.contains("⚡"), fileName = stream.behaviorHints?.filename,
-                    pelisPlayUrl = url, debrid = "AllDebrid", provider = "PeLis",
+                    pelisPlayUrl = url, provider = "PeLis",
                     season = episode?.season, episode = episode?.number,
                 )
+                // /play/ es un enlace intermedio del addon, no un magnet ni un enlace de descarga.
+                // Probamos únicamente los desbloqueadores hoster que D+ tiene implementados.
+                moriaHosterDebridVariants(source, configuredDebridKeys().map { it.first })
             }
         } }
         val pelisSources = pelisResult.getOrElse {
