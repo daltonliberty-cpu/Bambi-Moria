@@ -46,7 +46,8 @@ class AllDebridMagnetResolverImpl private constructor(
         client: OkHttpClient,
         linkResolver: AllDebridLinkResolver,
         baseUrl: String,
-        pollDelayMs: Long = 0L,
+        pollDelayMs: Long,
+        testMode: Boolean,
     ) : this(apiKeyProvider, client, linkResolver, baseUrl, pollDelayMs)
 
     override suspend fun resolve(source: StreamSource): String = withContext(Dispatchers.IO) {
@@ -126,7 +127,7 @@ class AllDebridMagnetResolverImpl private constructor(
         val body = FormBody.Builder().apply { fields.forEach { (name, value) -> add(name, value) } }.build()
         val request = Request.Builder().url("${baseUrl.trimEnd('/')}$path")
             .header("Authorization", "Bearer $key").header("User-Agent", "D+ Android TV").post(body).build()
-        http.client.newCall(request).execute().use { response ->
+        client.newCall(request).execute().use { response ->
             val raw = response.body?.string().orEmpty()
             val json = runCatching { JSONObject(raw) }.getOrElse { throw IOException("Respuesta no válida de AllDebrid") }
             if (!response.isSuccessful || json.optString("status") != "success") {
