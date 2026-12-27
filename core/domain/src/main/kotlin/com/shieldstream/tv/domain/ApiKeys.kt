@@ -67,7 +67,7 @@ enum class ApiService(
         usedFor = tr("Catálogos y enlaces PeLis propios de este usuario", "This user's own PeLis catalogs and streams"),
         required = false,
     ),
-    // Debrids a través de Torrentio (ver DebridService).
+    // Proveedores Debrid: las búsquedas compatibles consultan sus cuentas en paralelo.
     TORBOX(
         title = "TorBox",
         keyName = tr("Clave de API", "API key"),
