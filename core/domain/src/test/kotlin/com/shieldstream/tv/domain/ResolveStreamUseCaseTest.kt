@@ -27,10 +27,11 @@ class ResolveStreamUseCaseTest {
     private class FakeTorrentio : TorrentioLinkResolver {
         var calls = 0
         var lastService: String? = null
+        var nextResult: DebridLink = DebridLink.Ready("https://cdn.example/video.mkv")
         override suspend fun resolve(url: String, service: String): DebridLink {
             calls++
             lastService = service
-            return DebridLink.Ready("https://cdn.example/video.mkv")
+            return nextResult
         }
     }
 
@@ -153,6 +154,37 @@ class ResolveStreamUseCaseTest {
             assertEquals(0, allDebrid.calls)
             assertEquals(0, rd.calls)
         }
+    }
+
+
+    @Test
+    fun torrentioFailureFallsBackToNativeTorBoxDownload() = runBlocking {
+        val torrentio = FakeTorrentio().apply {
+            nextResult = DebridLink.Problem("not cached", notCached = true)
+        }
+        val torbox = FakeTorBox()
+        val states = useCase(torrentio = torrentio, torbox = torbox)
+            .invoke(source(provider = "KNABEN", debrid = "TorBox", resolveUrl = "https://torrentio.example/resolve").copy(isCached = false))
+            .toList()
+
+        assertTrue(states.last() is ResolveState.Ready)
+        assertEquals(1, torrentio.calls)
+        assertEquals(1, torbox.calls)
+    }
+
+    @Test
+    fun torrentioFailureFallsBackToNativeAllDebridMagnetDownload() = runBlocking {
+        val torrentio = FakeTorrentio().apply {
+            nextResult = DebridLink.Problem("not cached", notCached = true)
+        }
+        val allDebrid = FakeAllDebridMagnets()
+        val states = useCase(torrentio = torrentio, allDebrid = allDebrid)
+            .invoke(source(provider = "KNABEN", debrid = "AllDebrid", resolveUrl = "https://torrentio.example/resolve").copy(isCached = false))
+            .toList()
+
+        assertTrue(states.last() is ResolveState.Ready)
+        assertEquals(1, torrentio.calls)
+        assertEquals(1, allDebrid.calls)
     }
 
     @Test
