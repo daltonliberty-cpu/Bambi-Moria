@@ -83,11 +83,11 @@ jobs:
           cp "$APK" "candidate-apk/D+-multi-Debrid-candidate.apk"
           APK_SIGNER="$(find "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
           test -x "$APK_SIGNER"
-          "$APK_SIGNER" verify --verbose --print-certs "candidate-apk/D+-IPTV-series-candidate.apk"
+          "$APK_SIGNER" verify --verbose --print-certs "candidate-apk/D+-multi-Debrid-candidate.apk"
       - name: Subir APK candidata (sin publicar Release)
         uses: actions/upload-artifact@v4
         with:
           name: D+-multi-Debrid-candidate-sin-publicar
-          path: candidate-apk/D+-IPTV-series-candidate.apk
+          path: candidate-apk/D+-multi-Debrid-candidate.apk
           if-no-files-found: error
           retention-days: 30
