@@ -82,9 +82,6 @@ abstract class DataModule {
 
     @Binds
     @Singleton
-
-    @Binds
-    @Singleton
     abstract fun bindApiKeysRepository(impl: ApiKeysRepositoryImpl): ApiKeysRepository
 
     @Binds
