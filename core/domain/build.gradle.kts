@@ -9,4 +9,5 @@ kotlin {
 dependencies {
     implementation(project(":core:model"))
     implementation(libs.kotlinx.coroutines.core)
+    testImplementation("junit:junit:4.13.2")
 }
