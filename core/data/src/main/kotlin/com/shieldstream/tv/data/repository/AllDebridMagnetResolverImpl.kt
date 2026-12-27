@@ -110,18 +110,25 @@ class AllDebridMagnetResolverImpl private constructor(
             val rx = Regex("(?i)s0*$s\\W?e0*$e(?!\\d)|(?<!\\d)$s[x.]0*$e(?!\\d)")
             files.firstOrNull { rx.containsMatchIn(it.name) }?.let { return it }
         }
+        source.fileIdx?.let { index ->
+            files.firstOrNull { it.index == index }?.let { return it }
+        }
         return files.maxByOrNull { it.size } ?: throw IOException("No hay archivos de vídeo")
     }
 
-    private fun flatten(nodes: JSONArray, parent: String = ""): List<VideoFile> {
+    private fun flatten(
+        nodes: JSONArray,
+        parent: String = "",
+        nextIndex: IntArray = intArrayOf(0),
+    ): List<VideoFile> {
         val result = mutableListOf<VideoFile>()
         for (i in 0 until nodes.length()) {
             val node = nodes.optJSONObject(i) ?: continue
             val name = node.optString("n")
             val path = listOf(parent, name).filter { it.isNotBlank() }.joinToString("/")
             val children = node.optJSONArray("e")
-            if (children != null) result += flatten(children, path)
-            else result += VideoFile(path, node.optLong("s"), node.optString("l"))
+            if (children != null) result += flatten(children, path, nextIndex)
+            else result += VideoFile(path, node.optLong("s"), node.optString("l"), nextIndex[0]++)
         }
         return result
     }
@@ -141,7 +148,7 @@ class AllDebridMagnetResolverImpl private constructor(
         }
     }
 
-    private data class VideoFile(val name: String, val size: Long, val url: String)
+    private data class VideoFile(val name: String, val size: Long, val url: String, val index: Int)
     private companion object {
         val VIDEO_EXTENSIONS = setOf(".mkv", ".mp4", ".avi", ".mov", ".m4v", ".wmv", ".ts", ".webm", ".mpg", ".mpeg")
     }
