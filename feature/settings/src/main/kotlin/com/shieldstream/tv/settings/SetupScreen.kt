@@ -119,7 +119,11 @@ fun SetupScreen(
                         viewModel.setLanguage(other) { restartApp(context) }
                     },
                 )
-                SetupStep.DEBRID -> DebridChoiceStep(onChoose = viewModel::chooseDebrid)
+                SetupStep.DEBRID -> DebridChoiceStep(
+                    state = s,
+                    onChoose = viewModel::chooseDebrid,
+                    onContinue = viewModel::continueDebrid,
+                )
                 SetupStep.DEBRID_KEY -> KeyStep(
                     state = s,
                     service = s.debrid.apiService,
@@ -129,7 +133,7 @@ fun SetupScreen(
                     steps = debridSteps(s.debrid),
                     required = true,
                     onSubmit = { viewModel.submitKey(s.debrid.apiService, it) },
-                    onNext = viewModel::next,
+                    onNext = viewModel::backToDebrid,
                     onTyping = viewModel::clearError,
                 )
                 SetupStep.SUBDL -> KeyStep(
@@ -155,7 +159,11 @@ fun SetupScreen(
 }
 
 @Composable
-private fun ColumnScope.DebridChoiceStep(onChoose: (DebridService) -> Unit) {
+private fun ColumnScope.DebridChoiceStep(
+    state: SetupUiState.Ready,
+    onChoose: (DebridService) -> Unit,
+    onContinue: () -> Unit,
+) {
     val firstRequester = remember { FocusRequester() }
     LaunchedEffect(Unit) {
         withFrameNanos { }
@@ -166,20 +174,20 @@ private fun ColumnScope.DebridChoiceStep(onChoose: (DebridService) -> Unit) {
         verticalArrangement = Arrangement.Center,
         modifier = Modifier.fillMaxWidth().weight(1f),
     ) {
-        Text(tr("ELIGE TU SERVICIO DEBRID", "CHOOSE YOUR DEBRID SERVICE"), fontFamily = DisplayFont, fontSize = 38.sp, color = Color.White)
+        Text(tr("CONFIGURA TUS SERVICIOS DEBRID", "CONFIGURE YOUR DEBRID SERVICES"), fontFamily = DisplayFont, fontSize = 38.sp, color = Color.White)
         Spacer(Modifier.height(8.dp))
         Text(
-            tr("No hay ninguno seleccionado por defecto. Elige uno y en la siguiente pantalla te pediremos solo su clave.", "Nothing is selected by default. Choose one and the next screen will ask only for its key."),
+            tr("Puedes añadir todos los proveedores que tengas contratados. Torrentio y Comet consultarán en paralelo las cuentas configuradas; otros buscadores usarán su ruta compatible. Selecciona uno para introducir su clave.", "Add every provider you subscribe to. D+ will search all configured accounts in parallel. Select one to enter its API key."),
             style = MaterialTheme.typography.bodyLarge,
             color = Muted,
             textAlign = TextAlign.Center,
         )
         Spacer(Modifier.height(24.dp))
-        DebridService.entries.chunked(3).forEachIndexed { rowIndex, services ->
+        DebridService.entries.filterNot { it == DebridService.DEBRID_LINK }.chunked(3).forEachIndexed { rowIndex, services ->
             Row(horizontalArrangement = Arrangement.spacedBy(14.dp), modifier = Modifier.padding(vertical = 7.dp)) {
                 services.forEachIndexed { index, service ->
                     TvButton(
-                        text = service.title,
+                        text = (if (state.has(service.apiService)) "✓ " else "") + service.title,
                         onClick = { onChoose(service) },
                         modifier = Modifier.width(220.dp).then(
                             if (rowIndex == 0 && index == 0) Modifier.focusRequester(firstRequester) else Modifier,
@@ -188,6 +196,11 @@ private fun ColumnScope.DebridChoiceStep(onChoose: (DebridService) -> Unit) {
                 }
             }
         }
+        Spacer(Modifier.height(18.dp))
+        TvButton(
+            text = tr("Continuar a subtítulos", "Continue to subtitles"),
+            onClick = onContinue,
+        )
     }
 }
 
@@ -213,9 +226,7 @@ private fun debridSteps(debrid: DebridService): List<String> = when (debrid) {
         tr("Cópiala y escríbela aquí.", "Copy it and type it here."),
     )
     DebridService.DEBRID_LINK -> listOf(
-        tr("Entra en debrid-link.com con tu cuenta.", "Sign in at debrid-link.com."),
-        tr("Abre la página de la clave de API (debrid-link.com/webapp/apikey).", "Open the API key page (debrid-link.com/webapp/apikey)."),
-        tr("Cópiala y escríbela aquí.", "Copy it and type it here."),
+        tr("Debrid-Link no está habilitado como proveedor en D+.", "Debrid-Link is not enabled as a provider in D+."),
     )
     DebridService.OFFCLOUD -> listOf(
         tr("Entra en offcloud.com con tu cuenta.", "Sign in at offcloud.com."),
@@ -266,15 +277,15 @@ private fun ColumnScope.WelcomeStep(onStart: () -> Unit, onLater: () -> Unit, on
         Spacer(Modifier.height(16.dp))
         Text(tr("Vamos a dejar Dalton+ listo", "Let's get Dalton+ ready"), fontFamily = DisplayFont, fontSize = 44.sp, color = Color.White)
         Text(
-            tr("Son 3 pasos y solo se hace una vez. Primero eliges tu servicio Debrid y después introduces solo su clave.", "It takes 3 steps and you only do it once. First choose your Debrid service, then enter only its key."),
+            tr("Son 3 pasos y solo se hace una vez. Puedes configurar uno o varios servicios Debrid; D+ aprovechará las cuentas en los buscadores compatibles.", "It takes 3 steps and you only do it once. You can configure one or more Debrid services; D+ will use all their keys."),
             style = MaterialTheme.typography.bodyLarge,
             color = Muted,
             textAlign = TextAlign.Center,
         )
         Spacer(Modifier.height(24.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            WelcomeTile("1", "Debrid", tr("Elige proveedor", "Choose provider"))
-            WelcomeTile("2", tr("Clave", "Key"), tr("Solo la del elegido", "Only the selected one"))
+            WelcomeTile("1", "Debrid", tr("Añade varios", "Add multiple"))
+            WelcomeTile("2", tr("Claves API", "API keys"), tr("Una por servicio", "One per service"))
             WelcomeTile("3", tr("Subtítulos", "Subtitles"), tr("Opcional (SubDL)", "Optional (SubDL)"))
         }
         Spacer(Modifier.height(28.dp))
