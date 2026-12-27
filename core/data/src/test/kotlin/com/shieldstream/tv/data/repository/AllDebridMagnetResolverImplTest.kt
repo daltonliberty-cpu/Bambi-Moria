@@ -63,6 +63,37 @@ class AllDebridMagnetResolverImplTest {
     }
 
     @Test
+    fun waitsBeyondPreviousNinetySecondWindowForUncachedDownload() = runBlocking {
+        val server = MockWebServer()
+        server.start()
+        try {
+            server.enqueue(MockResponse().setBody("""{"status":"success","data":{"magnets":[{"id":789,"ready":false}]}}"""))
+            repeat(61) {
+                server.enqueue(MockResponse().setBody("""{"status":"success","data":{"magnets":[{"statusCode":1,"status":"Downloading"}]}}"""))
+            }
+            server.enqueue(MockResponse().setBody("""{"status":"success","data":{"magnets":[{"statusCode":4,"status":"Ready"}]}}"""))
+            server.enqueue(MockResponse().setBody("""{"status":"success","data":{"magnets":[{"files":[{"n":"Movie.mkv","s":1000,"l":"https://download.example/movie"}]}]}}"""))
+            val resolver = AllDebridMagnetResolverImpl(
+                { "test-api-key" },
+                OkHttpClient(),
+                object : AllDebridLinkResolver {
+                    override suspend fun resolve(url: String): String = "https://cdn.example/movie"
+                },
+                server.url("/").toString().removeSuffix("/"),
+                0L,
+                true,
+            )
+
+            assertEquals("https://cdn.example/movie", resolver.resolve(source()))
+            assertEquals("/v4/magnet/upload", server.takeRequest().path)
+            repeat(62) { assertEquals("/v4.1/magnet/status", server.takeRequest().path) }
+            assertEquals("/v4/magnet/files", server.takeRequest().path)
+        } finally {
+            server.shutdown()
+        }
+    }
+
+    @Test
     fun rejectsUnavailableMagnetAndDeletesFailedAttempt() = runBlocking {
         val server = MockWebServer()
         server.start()
