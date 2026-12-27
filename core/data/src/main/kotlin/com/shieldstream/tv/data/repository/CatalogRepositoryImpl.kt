@@ -765,10 +765,6 @@ class CatalogRepositoryImpl @Inject constructor(
     }
 
     /**
-     * Comet como en CocoScrapers: configuración en base64 con tu token de Real-Debrid. Da enlaces de reproducción
-     * de Comet (redirigen al archivo de Real-Debrid): van por resolveUrl como los de AIOStreams.
-     */
-    /**
      * Comet se consulta una vez por cada Debrid configurado. Cada resultado conserva el proveedor
      * que lo generó para que la resolución use el servicio correcto.
      */
@@ -916,7 +912,7 @@ class CatalogRepositoryImpl @Inject constructor(
                         }.onFailure { Log.w("Catalog", "Torrentio/${service.title} falló: ${it.message}") }
                             .getOrDefault(emptyList())
                     }
-                }.awaitAll().flatten().distinctBy { "${it.infoHash}:${it.fileIdx}:${it.debrid}" }
+                }.awaitAll().flatten().let(::mergeDebridDuplicates)
             }
         }
 
