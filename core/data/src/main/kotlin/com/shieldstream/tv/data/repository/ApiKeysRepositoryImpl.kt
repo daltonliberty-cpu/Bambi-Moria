@@ -36,6 +36,7 @@ class ApiKeysRepositoryImpl @Inject constructor(
     private val http: SubtitleHttp,
     private val torrentioApi: TorrentioApi,
     private val pelisApi: PelisApi,
+    private val debridKeyValidator: DebridAccountKeyValidator,
 ) : ApiKeysRepository {
 
     private val _keys = MutableStateFlow(read())
@@ -74,11 +75,11 @@ class ApiKeysRepositoryImpl @Inject constructor(
                 ApiService.TELEGRAM -> checkTelegram(key)
                 ApiService.AIOSTREAMS -> checkAioStreams(key)
                 ApiService.PELIS -> checkPelis(key)
-                ApiService.TORBOX -> checkTorBox(key)
-                ApiService.PREMIUMIZE -> checkPremiumize(key)
-                ApiService.ALLDEBRID -> checkAllDebrid(key)
+                ApiService.TORBOX -> debridKeyValidator.check(service, key)
+                ApiService.PREMIUMIZE -> debridKeyValidator.check(service, key)
+                ApiService.ALLDEBRID -> debridKeyValidator.check(service, key)
                 ApiService.DEBRID_LINK -> checkViaTorrentio(service, key)
-                ApiService.OFFCLOUD -> checkOffcloud(key)
+                ApiService.OFFCLOUD -> debridKeyValidator.check(service, key)
             }
         }.getOrElse { describe(it) }
     }
