@@ -102,6 +102,38 @@ class TorBoxLinkResolverImplTest {
     }
 
     @Test
+    fun deletesNewTorrentWhenTorBoxReportsStalledDownload() = runBlocking {
+        MockWebServer().use { server ->
+            server.start()
+            server.enqueue(MockResponse().setBody(
+                JSONObject().put("success", true).put(
+                    "data", JSONObject().put("details", JSONObject().put("id", 42)),
+                ).toString(),
+            ))
+            server.enqueue(MockResponse().setBody(
+                JSONObject().put("success", true).put(
+                    "data", JSONObject().put("id", 42).put("download_state", "stalled"),
+                ).toString(),
+            ))
+            server.enqueue(MockResponse().setBody("""{"success":true,"data":true}"""))
+
+            val resolver = resolver(server)
+            val error = runCatching { resolver.resolve(source()) }.exceptionOrNull()
+            assertTrue(error?.message.orEmpty().contains("stalled"))
+
+            server.takeRequest()
+            server.takeRequest()
+            val cleanup = server.takeRequest()
+            assertEquals("/v1/api/torrents/controltorrent", cleanup.path)
+            assertEquals("Bearer test-api-key", cleanup.getHeader("Authorization"))
+            val body = JSONObject(cleanup.body.readUtf8())
+            assertEquals(42, body.getInt("torrent_id"))
+            assertEquals("delete", body.getString("operation"))
+            assertEquals(3, server.requestCount)
+        }
+    }
+
+    @Test
     fun fileIdxUsesOriginalTorrentFileOrderNotTorBoxFileIdsOrFilteredVideoOrder() = runBlocking {
         MockWebServer().use { server ->
             server.start()
