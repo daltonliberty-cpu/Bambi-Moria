@@ -16,11 +16,8 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
- * Resolución nativa Premiumize en modo estrictamente cache-only:
- * 1) /api/cache/check confirma que el magnet ya está disponible.
- * 2) /api/transfer/directdl genera enlaces directos sin guardar una transferencia en la nube.
- *
- * Nunca llama a /api/transfer/create, por lo que no inicia descargas ni ocupa la cola del usuario.
+ * Resolución nativa Premiumize: usa directdl si el magnet está disponible; si no,
+ * crea una transferencia en la nube y espera a que termine antes de obtener el enlace.
  */
 @Singleton
 class PremiumizeLinkResolverImpl private constructor(
@@ -69,8 +66,8 @@ class PremiumizeLinkResolverImpl private constructor(
         val transferId = created.optString("id").takeIf { it.isNotBlank() }
             ?: throw IOException("Premiumize no devolvió el identificador de la transferencia")
 
-        repeat(60) { attempt ->
-            if (attempt > 0) kotlinx.coroutines.delay(3_000L)
+        repeat(120) { attempt ->
+            if (attempt > 0) kotlinx.coroutines.delay(5_000L)
             val listing = get("/api/transfer/list", key)
             val transfers = listing.optJSONArray("transfers")
                 ?: throw IOException("Premiumize no devolvió el estado de las transferencias")
