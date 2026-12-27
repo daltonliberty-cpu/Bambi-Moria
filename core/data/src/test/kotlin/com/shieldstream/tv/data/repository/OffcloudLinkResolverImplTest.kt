@@ -140,6 +140,32 @@ class OffcloudLinkResolverImplTest {
         }
     }
 
+    @Test
+    fun resolveHosterQueuesDirectUrlInCloudAndReturnsItsDownloadLink() = runBlocking {
+        MockWebServer().use { server ->
+            server.enqueue(MockResponse().setBody("""{"requestId":"hoster-21","status":"created","fileName":"Film.mkv"}"""))
+            server.enqueue(MockResponse().setBody("""{"requestId":"hoster-21","status":"downloaded"}"""))
+            server.enqueue(MockResponse().setBody(
+                JSONArray().put(JSONObject().put("path", "Film.mkv")
+                    .put("url", "https://cdn.example/film.mkv").put("size", 2048)).toString(),
+            ))
+            server.start()
+            val resolver = resolver(server)
+
+            assertEquals(
+                "https://cdn.example/film.mkv",
+                resolver.resolveHoster("https://hoster.example/file", source()),
+            )
+
+            val create = server.takeRequest()
+            assertEquals("/api/cloud", create.path)
+            assertEquals("https://hoster.example/file", JSONObject(create.body.readUtf8()).getString("url"))
+            assertEquals("/api/cloud/status", server.takeRequest().path)
+            assertEquals("/api/cloud/explore/hoster-21?format=detailed", server.takeRequest().path)
+            assertEquals(3, server.requestCount)
+        }
+    }
+
     private fun resolver(server: MockWebServer) = OffcloudLinkResolverImpl(
         apiKey = "test-api-key",
         client = OkHttpClient(),
