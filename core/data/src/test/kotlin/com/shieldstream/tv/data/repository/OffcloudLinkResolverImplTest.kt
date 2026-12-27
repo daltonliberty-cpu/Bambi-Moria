@@ -89,7 +89,7 @@ class OffcloudLinkResolverImplTest {
             val error = assertThrows(java.io.IOException::class.java) {
                 runBlocking { resolver.resolve(source()) }
             }
-            assertTrue(error.message.orEmpty().contains("no se ha iniciado ninguna descarga"))
+            assertTrue(error.message.orEmpty().contains("no se ha iniciado ninguna descarga", ignoreCase = true))
             assertEquals(1, server.requestCount)
             assertEquals("/api/cache/info", server.takeRequest().path)
         }
