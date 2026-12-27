@@ -93,7 +93,8 @@ internal fun hosterDebridVariants(
 ): List<StreamSource> = configuredServices
     .filter {
         it == DebridService.REAL_DEBRID || it == DebridService.ALLDEBRID ||
-            (it == DebridService.TORBOX && torboxCacheConfirmed)
+            it == DebridService.PREMIUMIZE || it == DebridService.DEBRID_LINK ||
+            it == DebridService.OFFCLOUD || (it == DebridService.TORBOX && torboxCacheConfirmed)
     }
     .distinct()
     .map { service ->
@@ -597,10 +598,8 @@ class CatalogRepositoryImpl @Inject constructor(
 
         // MORIA se consulta por TMDB ID y no necesita IMDb. Se buscan primero sus enlaces para que
         // una ficha sin IMDb (o una caída de la consulta externa) no impida mostrar las fuentes MORIA.
-        // Moria entrega URLs de hosters, no magnets. Publicamos una fuente por cada cuenta
-        // que realmente puede desbloquear enlaces de alojamiento: Real-Debrid y AllDebrid.
-        // TorBox/Premiumize/Offcloud solo se publican para hosters si su resolver confirma compatibilidad;
-        // para torrents/magnets sí pueden descargar mediante sus resolvers nativos.
+        // Moria entrega URLs de hosters, no magnets. Publicamos una variante por cada cuenta
+        // con desbloqueo directo: RD, AD, Premiumize, Debrid-Link y Offcloud; TorBox solo si está cacheado.
         val moriaAccounts = configuredDebridKeys().filter {
             it.first == DebridService.REAL_DEBRID ||
                 it.first == DebridService.ALLDEBRID ||
