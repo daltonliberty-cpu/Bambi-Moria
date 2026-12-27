@@ -34,18 +34,18 @@ internal object OffcloudApiResponseParser {
             }
             if (!cached) return@filterIndexedTo false
 
-            val identity = sequenceOf(
+            val identities = listOf(
                 entry.optString("url"),
                 entry.optString("magnet"),
                 entry.optString("infoHash"),
                 entry.optString("hash"),
-            ).firstOrNull { it.isNotBlank() }
+            ).filter { it.isNotBlank() }
 
-            if (identity == null) {
+            if (identities.isEmpty()) {
                 // La API documenta una respuesta posicional: una entrada por cada URL enviada.
                 entries.length() == hashes.size
             } else {
-                identity.contains(hash, ignoreCase = true)
+                identities.any { it.contains(hash, ignoreCase = true) }
             }
         }
     }
