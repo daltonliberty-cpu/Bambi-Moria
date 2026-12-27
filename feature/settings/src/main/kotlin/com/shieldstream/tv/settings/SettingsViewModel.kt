@@ -112,7 +112,7 @@ class SettingsViewModel @Inject constructor(
         editor,
     ) { keys, status, (buffer, thumbnails, debrid), edit ->
         SettingsUiState.Ready(
-            services = ApiService.entries.filterNot { it == ApiService.TELEGRAM || it == ApiService.DEBRID_LINK }.map { service ->
+            services = ApiService.entries.filterNot { it == ApiService.TELEGRAM }.map { service ->
                 val key = keys[service]
                 ServiceUi(
                     service = service,
