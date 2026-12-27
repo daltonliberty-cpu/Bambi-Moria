@@ -14,8 +14,7 @@ import kotlinx.coroutines.withContext
 /**
  * Resuelve una fuente a una URL directa para ExoPlayer, emitiendo el progreso.
  *
- * TorBox, Premiumize y Offcloud consultan sus resolvers nativos solo para contenido ya cacheado;
- * ninguna de esas rutas encola descargas ni crea transferencias en la nube.
+ * Los resolvers nativos de cada proveedor se encargan de la caché y, si falta, de iniciar la descarga.
  */
 class ResolveStreamUseCase(
     private val realDebrid: RealDebridRepository,
@@ -28,21 +27,7 @@ class ResolveStreamUseCase(
     private val debridLink: DebridLinkMagnetResolver? = null,
 ) {
     operator fun invoke(source: StreamSource): Flow<ResolveState> = flow {
-        // Estos proveedores quedan limitados a resultados que ya están cacheados.
-        // Aplicar la protección antes de directUrl y pelisPlayUrl evita saltarse el control
-        // mediante un enlace directo procedente de un addon.
-        val cacheOnlyProvider = source.debrid?.lowercase() in setOf(
-            "torbox", "premiumize", "offcloud",
-        )
-        if (cacheOnlyProvider && !source.isCached) {
-            val provider = source.debrid.orEmpty()
-            emit(ResolveState.Failed(
-                tr("$provider solo puede reproducir fuentes ya cacheadas; no se ha iniciado ninguna descarga.",
-                    "$provider can only play already cached sources; no download was started."),
-                notCached = true,
-            ))
-            return@flow
-        }
+        // Los proveedores nativos pueden añadir y descargar el torrent si no está cacheado.
 
         if (source.debrid.equals("Debrid-Link", ignoreCase = true)) {
             val resolver = debridLink ?: error(tr("Debrid-Link no está disponible. Comprueba su clave API.", "Debrid-Link is unavailable. Check its API key."))
