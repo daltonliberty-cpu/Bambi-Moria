@@ -430,6 +430,40 @@ class ResolveStreamUseCaseTest {
     }
 
     @Test
+    fun aioStreamsResolvedUrlFollowsAddonRedirectWithoutUsingDplusDebridAccounts() = runBlocking {
+        val rd = FakeRealDebrid()
+        val torrentio = FakeTorrentio()
+        val allDebrid = FakeAllDebridMagnets()
+        val torbox = FakeTorBox()
+        val premiumize = FakePremiumize()
+        val offcloud = FakeOffcloud()
+        val debridLink = FakeDebridLink()
+        val addonUrl = "https://aio.example/stream/movie/tt1234567"
+
+        val states = useCase(
+            rd = rd,
+            torrentio = torrentio,
+            allDebrid = allDebrid,
+            torbox = torbox,
+            premiumize = premiumize,
+            offcloud = offcloud,
+            debridLink = debridLink,
+        ).invoke(
+            source(provider = "AIOSTREAMS", debrid = "mi-addon", resolveUrl = addonUrl),
+        ).toList()
+
+        assertTrue(states.last() is ResolveState.Ready)
+        assertEquals(1, torrentio.calls)
+        assertEquals("mi-addon", torrentio.lastService)
+        assertEquals(0, rd.calls)
+        assertEquals(0, allDebrid.calls)
+        assertEquals(0, torbox.calls)
+        assertEquals(0, premiumize.calls)
+        assertEquals(0, offcloud.calls)
+        assertEquals(0, debridLink.calls)
+    }
+
+    @Test
     fun unknownTaggedDebridDoesNotFallBackToRealDebrid() = runBlocking {
         val rd = FakeRealDebrid()
         val torrentio = FakeTorrentio()
