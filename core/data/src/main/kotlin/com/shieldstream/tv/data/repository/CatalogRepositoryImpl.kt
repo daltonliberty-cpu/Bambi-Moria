@@ -573,7 +573,14 @@ class CatalogRepositoryImpl @Inject constructor(
 
         // MORIA se consulta por TMDB ID y no necesita IMDb. Se buscan primero sus enlaces para que
         // una ficha sin IMDb (o una caída de la consulta externa) no impida mostrar las fuentes MORIA.
-        val moriaSources = if (!moria.isAvailable() || store.getSecret(TokenStore.keyNameFor(ApiService.ALLDEBRID)).isNullOrBlank()) {
+        // Moria entrega URLs de hosters, no magnets. Publicamos una fuente por cada cuenta
+        // que realmente puede desbloquear enlaces de alojamiento: Real-Debrid y AllDebrid.
+        // TorBox/Premiumize/Offcloud no se etiquetan aquí: sus rutas actuales son cache-only
+        // para torrents y no se debe fingir que pueden resolver cualquier hoster.
+        val moriaAccounts = configuredDebridKeys().filter {
+            it.first == DebridService.REAL_DEBRID || it.first == DebridService.ALLDEBRID
+        }
+        val moriaSources = if (!moria.isAvailable() || moriaAccounts.isEmpty()) {
             emptyList()
         } else {
             runCatching {
@@ -581,7 +588,16 @@ class CatalogRepositoryImpl @Inject constructor(
                     val links = if (item.type == MediaType.TV) {
                         episode?.let { moria.episodeLinks(item.id.toLongOrNull() ?: -1L, it.season, it.number) }.orEmpty()
                     } else moria.movieLinks(item.id.toLongOrNull() ?: -1L)
-                    links.mapNotNull { it.toMoriaHosterSource(item, BuildConfig.MORIA_AES_MATERIAL_B64) }
+                    links.flatMap { link ->
+                        val source = link.toMoriaHosterSource(item, BuildConfig.MORIA_AES_MATERIAL_B64)
+                            ?: return@flatMap emptyList()
+                        moriaAccounts.map { (service, _) ->
+                            source.copy(
+                                id = "${source.id}:${service.shortName}",
+                                debrid = service.title,
+                            )
+                        }
+                    }
                 }
             }.onFailure { Log.w("Catalog", "Moria no pudo leer los enlaces: ${it.message}") }.getOrDefault(emptyList())
         }
