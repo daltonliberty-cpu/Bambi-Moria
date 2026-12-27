@@ -10,6 +10,7 @@ on:
     branches:
       - work/iptv-series-parser-hardening
       - work/iptv-owntv-redesign
+      - work/iptv-tdt-bulk-hide
   workflow_dispatch:
 
 permissions:
@@ -35,4 +36,4 @@ jobs:
       - name: Run data module unit tests
         run: |
           chmod +x ./gradlew
-          ./gradlew --no-daemon :core:data:testDebugUnitTest
+          ./gradlew --no-daemon :core:data:testDebugUnitTest :feature:home:compileDebugKotlin
