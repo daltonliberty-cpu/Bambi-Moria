@@ -46,6 +46,15 @@ class ResolveStreamUseCaseTest {
         override suspend fun resolvePelis(url: String): String = url
     }
 
+    private class FakeTorBox : TorBoxLinkResolver {
+        var calls = 0
+        override suspend fun cachedHashes(infoHashes: List<String>) = infoHashes.toSet()
+        override suspend fun resolve(source: StreamSource): String {
+            calls++
+            return "https://torbox.example/video.mkv"
+        }
+    }
+
     private class FakePremiumize : PremiumizeLinkResolver {
         var calls = 0
         override suspend fun resolve(source: StreamSource): String {
@@ -59,7 +68,8 @@ class ResolveStreamUseCaseTest {
         torrentio: FakeTorrentio = FakeTorrentio(),
         allDebrid: FakeAllDebridMagnets = FakeAllDebridMagnets(),
         premiumize: FakePremiumize = FakePremiumize(),
-    ) = ResolveStreamUseCase(rd, torrentio, FakeAllDebrid(), allDebrid, premiumize)
+        torbox: FakeTorBox = FakeTorBox(),
+    ) = ResolveStreamUseCase(rd, torrentio, FakeAllDebrid(), allDebrid, premiumize, torbox)
 
     private fun source(
         provider: String? = null,
@@ -153,6 +163,20 @@ class ResolveStreamUseCaseTest {
             .toList()
 
         assertTrue(states.last() is ResolveState.Failed)
+        assertEquals(0, torrentio.calls)
+        assertEquals(0, rd.calls)
+    }
+
+    @Test
+    fun torboxUsesNativeCacheOnlyResolverWhenTorrentioHasNoResolveUrl() = runBlocking {
+        val rd = FakeRealDebrid()
+        val torrentio = FakeTorrentio()
+        val torbox = FakeTorBox()
+        val states = useCase(rd = rd, torrentio = torrentio, torbox = torbox)
+            .invoke(source(provider = "KNABEN", debrid = "TorBox")).toList()
+
+        assertTrue(states.last() is ResolveState.Ready)
+        assertEquals(1, torbox.calls)
         assertEquals(0, torrentio.calls)
         assertEquals(0, rd.calls)
     }
