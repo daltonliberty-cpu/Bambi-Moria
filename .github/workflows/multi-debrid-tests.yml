@@ -9,6 +9,10 @@ on:
       - work/multi-debrid-search
   workflow_dispatch:
 
+concurrency:
+  group: multi-debrid-tests-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
