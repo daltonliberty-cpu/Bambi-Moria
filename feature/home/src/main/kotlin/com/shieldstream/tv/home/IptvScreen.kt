@@ -791,7 +791,8 @@ private fun IptvHomeHub(
     onPlayChannel: (IptvChannel) -> Unit,
     onPlayVod: (IptvVodItem) -> Unit,
 ) {
-    val channels = state.channels.sortedByDescending { state.channelPlayCounts[it.id] ?: 0 }
+    val visibleChannels = state.channels.filterNot { it.id in state.hiddenChannelIds }
+    val channels = visibleChannels.sortedByDescending { state.channelPlayCounts[it.id] ?: 0 }
         .filter { (state.channelPlayCounts[it.id] ?: 0) > 0 }.take(12)
 
     Column(
@@ -816,7 +817,7 @@ private fun IptvHomeHub(
                 Text("Canales en directo, cine y series en un mismo lugar.", color = IptvSkin.Body, fontSize = 11.sp)
             }
             Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("${state.channels.size}", color = IptvSkin.Text, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
+                Text("${visibleChannels.size}", color = IptvSkin.Text, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
                 Text("CANALES", color = IptvSkin.Muted, fontSize = 8.sp, fontWeight = FontWeight.Bold)
             }
         }
@@ -827,7 +828,7 @@ private fun IptvHomeHub(
                 modifier = Modifier.weight(1f),
                 eyebrow = "TELEVISIÓN",
                 title = "DIRECTOS",
-                detail = "${state.channels.size} canales",
+                detail = "${visibleChannels.size} canales",
                 action = "ENTRAR  ›",
                 onClick = { onOpenTab("LIVE") },
             )
