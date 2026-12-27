@@ -94,6 +94,39 @@ class MultiDebridScraperMergeTest {
     }
 
     @Test
+    fun moriaHosterLinksCreateOnlyRealDebridAndAllDebridVariants() {
+        val original = source("moria-host", provider = null).copy(
+            debridLinkUrl = "https://hoster.example/video",
+            debrid = null,
+        )
+
+        val variants = moriaHosterDebridVariants(
+            original,
+            listOf(
+                DebridService.REAL_DEBRID,
+                DebridService.TORBOX,
+                DebridService.PREMIUMIZE,
+                DebridService.ALLDEBRID,
+                DebridService.OFFCLOUD,
+            ),
+        )
+
+        assertEquals(listOf("Real-Debrid", "AllDebrid"), variants.map { it.debrid })
+        assertEquals(listOf("RD", "AD"), variants.map { it.id.substringAfterLast(':') })
+        assertTrue(variants.all { it.debridLinkUrl == original.debridLinkUrl })
+    }
+
+    @Test
+    fun moriaHosterLinksAreOmittedWhenNoSupportedHosterProviderIsConfigured() {
+        val original = source("moria-host").copy(debridLinkUrl = "https://hoster.example/video")
+        val variants = moriaHosterDebridVariants(
+            original,
+            listOf(DebridService.TORBOX, DebridService.PREMIUMIZE, DebridService.OFFCLOUD),
+        )
+        assertTrue(variants.isEmpty())
+    }
+
+    @Test
     fun scraperFallbackUsesPreferredAccountAndThenOtherConfiguredAccount() {
         val raw = source("release")
         val alldebridPreferred = mergeScraperDebridResults(
