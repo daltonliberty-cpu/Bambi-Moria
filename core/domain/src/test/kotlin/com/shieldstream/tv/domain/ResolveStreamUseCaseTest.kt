@@ -207,6 +207,19 @@ class ResolveStreamUseCaseTest {
     }
 
     @Test
+    fun uncachedOffcloudIsNeverSentToTorrentioResolver() = runBlocking {
+        val rd = FakeRealDebrid()
+        val torrentio = FakeTorrentio()
+        val states = useCase(rd = rd, torrentio = torrentio)
+            .invoke(source(provider = "KNABEN", debrid = "Offcloud", resolveUrl = "https://torrentio.example/resolve").copy(isCached = false))
+            .toList()
+
+        assertTrue(states.last() is ResolveState.Failed)
+        assertEquals(0, torrentio.calls)
+        assertEquals(0, rd.calls)
+    }
+
+    @Test
     fun unknownTaggedDebridDoesNotFallBackToRealDebrid() = runBlocking {
         val rd = FakeRealDebrid()
         val torrentio = FakeTorrentio()
