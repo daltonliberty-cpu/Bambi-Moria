@@ -119,7 +119,6 @@ fun SettingsScreen(
                     onEditKey = viewModel::openEditor,
                     onBuffer = viewModel::changeBuffer,
                     onSeekMode = viewModel::setSeekThumbnails,
-                    onDebrid = viewModel::setDebrid,
                     onOpenSetup = onOpenSetup,
                     onLanguage = { language -> viewModel.setLanguage(language) { restartApp(context) } },
                     providers = providers,
@@ -154,7 +153,6 @@ private fun SettingsList(
     onEditKey: (ApiService) -> Unit,
     onBuffer: (Int) -> Unit,
     onSeekMode: (Boolean) -> Unit,
-    onDebrid: (DebridService) -> Unit,
     onOpenSetup: () -> Unit,
     onLanguage: (AppLanguage) -> Unit,
     providers: Set<SourceProvider>,
@@ -168,16 +166,15 @@ private fun SettingsList(
     onImportMoria: () -> Unit,
 ) {
     val requesters = remember { ApiService.entries.associateWith { FocusRequester() } }
-    val debridRequester = remember { FocusRequester() }
     // El foco vuelve a la tarjeta del servicio que se estaba editando (al entrar: el selector de debrid).
     var lastEdited by rememberSaveable { mutableStateOf<ApiService?>(null) }
     LaunchedEffect(state.editor == null) {
         if (state.editor == null) {
             withFrameNanos { }
-            runCatching { (lastEdited?.let { requesters.getValue(it) } ?: debridRequester).requestFocus() }
+            runCatching { requesters.getValue(lastEdited ?: state.services.first { it.service.isDebrid }.service).requestFocus() }
         }
     }
-    val debridUi = state.services.first { it.service == state.debrid.apiService }
+    val debridServices = state.services.filter { it.service.isDebrid }
     val otherServices = state.services.filter { !it.service.isDebrid && it.service != ApiService.TMDB }
     ProvideMinimalScroll(margin = 56.dp) {
         LazyColumn(
@@ -195,33 +192,20 @@ private fun SettingsList(
                     )
                 }
             }
-            item { SectionTitle(tr("Servicio debrid", "Debrid service")) }
-            item {
-                DebridSelectorCard(
-                    active = state.debrid,
-                    onChange = onDebrid,
-                    modifier = Modifier.focusRequester(debridRequester),
-                )
-            }
-            item(key = "debrid_key") {
+            item { SectionTitle(tr("Servicios Debrid", "Debrid services")) }
+            items(debridServices, key = { it.service.name }) { ui ->
                 ServiceCard(
-                    ui = debridUi,
+                    ui = ui,
                     onClick = {
-                        lastEdited = debridUi.service
-                        onEditKey(debridUi.service)
+                        lastEdited = ui.service
+                        onEditKey(ui.service)
                     },
-                    modifier = Modifier.focusRequester(requesters.getValue(debridUi.service)),
+                    modifier = Modifier.focusRequester(requesters.getValue(ui.service)),
                 )
             }
             item {
                 Text(
-                    if (state.debrid.viaTorrentio) {
-                        tr("${state.debrid.title} funciona a través de Torrentio, como en Stremio: tu clave se envía a ", "${state.debrid.title} works through Torrentio, like in Stremio: your key is sent to ") +
-                            tr("Torrentio para que consulte la caché y pida los enlaces. Real-Debrid, en cambio, se conecta ", "Torrentio so it can check the cache and request the links. Real-Debrid, on the other hand, connects ") +
-                            tr("directamente.", "directly.")
-                    } else {
-                        tr("Real-Debrid se conecta directamente desde la Shield: la clave no sale de tu casa.", "Real-Debrid connects directly from the Shield: your key never leaves your home.")
-                    },
+                    tr("D+ utiliza en paralelo todos los Debrid que tengan una clave válida. Puedes añadir, cambiar o quitar cada cuenta por separado.", "D+ uses every Debrid account with a valid key in parallel. You can add, change or remove each account separately."),
                     style = MaterialTheme.typography.bodyMedium,
                     color = Muted,
                     modifier = Modifier.padding(start = 4.dp, top = 2.dp),
