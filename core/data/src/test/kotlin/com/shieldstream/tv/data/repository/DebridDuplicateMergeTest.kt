@@ -61,7 +61,7 @@ class DebridDuplicateMergeTest {
         assertEquals(setOf(0, 1), merged.mapNotNull { it.fileIdx }.toSet())
     }
     @Test
-    fun moriaHosterLinksIncludeDebridLinkWhenItsAccountIsConfigured() {
+    fun moriaHosterLinksOnlyIncludeProvidersWithHosterUnlockSupport() {
         val hash = "0123456789012345678901234567890123456789"
         val original = source("moria", hash, 0, "Moria", false).copy(
             debridLinkUrl = "https://hoster.example/file",
@@ -72,7 +72,7 @@ class DebridDuplicateMergeTest {
         )
 
         assertEquals(
-            setOf("Real-Debrid", "AllDebrid", "Debrid-Link"),
+            setOf("Real-Debrid", "AllDebrid"),
             variants.mapNotNull { it.debrid }.toSet(),
         )
         assertTrue(variants.all { it.debridLinkUrl == "https://hoster.example/file" })
