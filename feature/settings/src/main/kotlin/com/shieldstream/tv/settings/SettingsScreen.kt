@@ -205,7 +205,7 @@ private fun SettingsList(
             }
             item {
                 Text(
-                    tr("D+ utiliza en paralelo todos los Debrid que tengan una clave válida. Puedes añadir, cambiar o quitar cada cuenta por separado.", "D+ uses every Debrid account with a valid key in parallel. You can add, change or remove each account separately."),
+                    tr("Torrentio y Comet consultan en paralelo las cuentas configuradas. Los buscadores con magnets nativos mantienen su ruta compatible. Puedes añadir, cambiar o quitar cada cuenta por separado.", "D+ uses every Debrid account with a valid key in parallel. You can add, change or remove each account separately."),
                     style = MaterialTheme.typography.bodyMedium,
                     color = Muted,
                     modifier = Modifier.padding(start = 4.dp, top = 2.dp),
