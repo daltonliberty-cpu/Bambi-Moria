@@ -117,6 +117,22 @@ class MultiDebridScraperMergeTest {
     }
 
     @Test
+    fun catalogSnapshotKeepsMoriaHosterVariantsForDifferentDebridAccounts() {
+        val original = source("moria-host").copy(
+            provider = "Moria",
+            debridLinkUrl = "https://hoster.example/video",
+        )
+        val rd = original.copy(id = "moria-host:RD", debrid = "Real-Debrid")
+        val ad = original.copy(id = "moria-host:AD", debrid = "AllDebrid")
+        val rdDuplicate = rd.copy(title = "duplicate label")
+
+        val result = distinctCatalogStreamSources(listOf(rd, ad, rdDuplicate))
+
+        assertEquals(2, result.size)
+        assertEquals(setOf("Real-Debrid", "AllDebrid"), result.mapNotNull { it.debrid }.toSet())
+    }
+
+    @Test
     fun torboxHosterVariantIsCreatedOnlyAfterCacheConfirmation() {
         val original = source("moria-host").copy(debridLinkUrl = "https://hoster.example/video")
         val services = listOf(DebridService.REAL_DEBRID, DebridService.ALLDEBRID, DebridService.TORBOX)
