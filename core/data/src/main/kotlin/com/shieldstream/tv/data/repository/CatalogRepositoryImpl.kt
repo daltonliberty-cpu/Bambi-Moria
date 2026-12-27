@@ -759,8 +759,8 @@ class CatalogRepositoryImpl @Inject constructor(
 
     /**
      * Buscadores propios: cada torrent encontrado se contrasta con las resoluciones de Torrentio
-     * para todas las cuentas configuradas. Si Torrentio no conoce el hash, solo se permite el
-     * fallback nativo de Real-Debrid o AllDebrid; nunca se etiqueta falsamente otro proveedor.
+     * para todas las cuentas configuradas. Si Torrentio no conoce el hash, conserva el proveedor
+     * preferido si está configurado; si no, usa la primera cuenta configurada para el fallback nativo.
      */
     private suspend fun scraperStreams(p: SourceProvider, item: CatalogItem, streamId: String): List<StreamSource> {
         val configured = configuredDebridKeys()
