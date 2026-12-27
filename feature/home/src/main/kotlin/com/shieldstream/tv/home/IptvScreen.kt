@@ -248,6 +248,8 @@ internal fun IptvScreen(
     var selectedChannelId by rememberSaveable { mutableStateOf<String?>(null) }
     var showFavorites by rememberSaveable { mutableStateOf(false) }
     var showHiddenChannels by rememberSaveable { mutableStateOf(false) }
+    var managingChannels by rememberSaveable { mutableStateOf(false) }
+    var selectedForVisibility by remember { mutableStateOf<Set<String>>(emptySet()) }
     var activeTab by rememberSaveable { mutableStateOf("HOME") }
     var searchQuery by rememberSaveable { mutableStateOf("") }
     LaunchedEffect(initialVodId, initialSeriesId) {
@@ -401,7 +403,28 @@ internal fun IptvScreen(
                                 Spacer(Modifier.width(12.dp))
                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     Text("${channels.size} canales", color = IptvDim, fontSize = 10.sp)
-                                    IptvAction(if (showHiddenChannels) "VER VISIBLES" else "OCULTOS (${state.hiddenChannelIds.size})", onClick = { showHiddenChannels = !showHiddenChannels; showFavorites = false; selectedCategoryId = null })
+                                    IptvAction(if (showHiddenChannels) "VER VISIBLES" else "OCULTOS (${state.hiddenChannelIds.size})", onClick = {
+                                        showHiddenChannels = !showHiddenChannels
+                                        showFavorites = false
+                                        selectedCategoryId = null
+                                        managingChannels = false
+                                        selectedForVisibility = emptySet()
+                                    })
+                                    IptvAction(if (managingChannels) "CANCELAR" else "SELECCIONAR", onClick = {
+                                        managingChannels = !managingChannels
+                                        selectedForVisibility = emptySet()
+                                    })
+                                    if (managingChannels && selectedForVisibility.isNotEmpty()) {
+                                        IptvAction(
+                                            if (showHiddenChannels) "RECUPERAR (${selectedForVisibility.size})" else "OCULTAR (${selectedForVisibility.size})",
+                                            onClick = {
+                                                selectedForVisibility.forEach(viewModel::toggleHiddenChannel)
+                                                selectedForVisibility = emptySet()
+                                                managingChannels = false
+                                                selectedChannelId = null
+                                            },
+                                        )
+                                    }
                                 }
                             }
                             if (channels.isEmpty()) {
@@ -411,7 +434,25 @@ internal fun IptvScreen(
                             } else {
                                 LazyColumn(state = channelListState, verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                     items(channels, key = { it.id }) { channel ->
-                                        IptvChannelButton(channel, favorite = channel.id in favoriteIds, selected = selectedChannelId == channel.id, onFavorite = { viewModel.toggleFavorite(channel.id) }, onClick = { selectedChannelId = channel.id; openChannel(channel) })
+                                        IptvChannelButton(
+                                            channel,
+                                            favorite = channel.id in favoriteIds,
+                                            selected = selectedChannelId == channel.id,
+                                            managementSelected = channel.id in selectedForVisibility,
+                                            onFavorite = { viewModel.toggleFavorite(channel.id) },
+                                            onClick = {
+                                                if (managingChannels) {
+                                                    selectedForVisibility = if (channel.id in selectedForVisibility) {
+                                                        selectedForVisibility - channel.id
+                                                    } else {
+                                                        selectedForVisibility + channel.id
+                                                    }
+                                                } else {
+                                                    selectedChannelId = channel.id
+                                                    openChannel(channel)
+                                                }
+                                            },
+                                        )
                                     }
                                 }
                             }
@@ -1311,7 +1352,7 @@ private fun IptvCategoryButton(name: String, selected: Boolean, onClick: () -> U
 }
 
 @Composable
-private fun IptvChannelButton(channel: IptvChannel, favorite: Boolean, selected: Boolean, onFavorite: () -> Unit, onClick: () -> Unit) {
+private fun IptvChannelButton(channel: IptvChannel, favorite: Boolean, selected: Boolean, managementSelected: Boolean = false, onFavorite: () -> Unit, onClick: () -> Unit) {
     var focused by remember { mutableStateOf(false) }
     var favoriteFocused by remember { mutableStateOf(false) }
     val shape = RoundedCornerShape(15.dp)
@@ -1319,13 +1360,13 @@ private fun IptvChannelButton(channel: IptvChannel, favorite: Boolean, selected:
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier.fillMaxWidth()
             .background(
-                Brush.horizontalGradient(if (focused || selected) listOf(IptvSkin.PanelSelected, IptvSkin.PanelRaised)
+                Brush.horizontalGradient(if (focused || selected || managementSelected) listOf(IptvSkin.PanelSelected, IptvSkin.PanelRaised)
                 else listOf(IptvSkin.PanelRaised, IptvSkin.PanelRaised)),
                 shape,
             )
             .border(
                 if (focused) 2.dp else 1.dp,
-                if (focused) IptvSkin.FocusOutline else if (selected) IptvSkin.Accent.copy(alpha = 0.7f) else IptvSkin.Outline,
+                if (focused) IptvSkin.FocusOutline else if (selected || managementSelected) IptvSkin.Accent.copy(alpha = 0.7f) else IptvSkin.Outline,
                 shape,
             )
             .onFocusChanged { focused = it.isFocused }
@@ -1356,8 +1397,12 @@ private fun IptvChannelButton(channel: IptvChannel, favorite: Boolean, selected:
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
-                if (selected) "REPRODUCIENDO" else "CANAL EN DIRECTO",
-                color = if (selected) IptvSkin.Accent else IptvSkin.Muted,
+                when {
+                    managementSelected -> "SELECCIONADO"
+                    selected -> "REPRODUCIENDO"
+                    else -> "CANAL EN DIRECTO"
+                },
+                color = if (selected || managementSelected) IptvSkin.Accent else IptvSkin.Muted,
                 fontSize = 8.sp,
                 fontWeight = FontWeight.ExtraBold,
                 letterSpacing = 1.sp,
