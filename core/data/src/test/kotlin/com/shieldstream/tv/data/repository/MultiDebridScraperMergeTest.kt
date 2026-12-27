@@ -157,6 +157,24 @@ class MultiDebridScraperMergeTest {
     }
 
     @Test
+    fun scraperFallbackCanSelectDebridLinkWhenItIsTheConfiguredAccount() {
+        val raw = source("release")
+        val result = mergeScraperDebridResults(
+            rawSources = listOf(raw),
+            bridged = emptyList(),
+            torboxCached = emptySet(),
+            premiumizeCached = emptySet(),
+            offcloudCached = emptySet(),
+            preferredFallback = DebridService.DEBRID_LINK,
+            configuredServices = listOf(DebridService.DEBRID_LINK),
+        )
+
+        assertEquals("Debrid-Link", result.single().debrid)
+        assertFalse(result.single().isCached)
+        assertEquals(null, result.single().resolveUrl)
+    }
+
+    @Test
     fun scraperFallbackUsesPreferredAccountAndThenOtherConfiguredAccount() {
         val raw = source("release")
         val alldebridPreferred = mergeScraperDebridResults(
