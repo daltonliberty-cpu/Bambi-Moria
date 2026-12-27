@@ -161,7 +161,7 @@ class TorBoxLinkResolverImpl private constructor(
         val torrentId = details.optLong("id", data.optLong("torrent_id", -1L))
             .takeIf { it > 0L } ?: throw IOException("TorBox no devolvió el identificador del torrent")
 
-        val selected = try {
+        try {
             var completedFiles: JSONArray? = null
             for (attempt in 0 until 120) {
                 val statusUrl = "$baseUrl/torrents/myitem".toHttpUrl().newBuilder()
@@ -184,40 +184,40 @@ class TorBoxLinkResolverImpl private constructor(
             }
             val files = completedFiles?.takeIf { it.length() > 0 }
                 ?: throw IOException("TorBox sigue descargando o no ha devuelto los archivos. Vuelve a intentarlo más tarde.")
-            chooseFile(files, source)
+            val selected = chooseFile(files, source)
                 ?: throw IOException("TorBox no encontró un archivo de vídeo reproducible")
+            val fileId = selected.optLong("id", -1L).takeIf { it >= 0L }
+                ?: throw IOException("TorBox no devolvió el identificador del archivo")
+
+            val requestUrl = "$baseUrl/torrents/requestdl".toHttpUrl().newBuilder()
+                .addQueryParameter("token", key)
+                .addQueryParameter("torrent_id", torrentId.toString())
+                .addQueryParameter("file_id", fileId.toString())
+                .addQueryParameter("redirect", "true")
+                .addQueryParameter("append_name", "true")
+                .build()
+            client.newCall(Request.Builder().url(requestUrl).get().build()).execute().use { response ->
+                if (!response.isSuccessful) {
+                    val detail = response.body?.string().orEmpty()
+                    throw IOException(errorMessage(detail, "TorBox no pudo generar el enlace de reproducción (HTTP ${response.code})"))
+                }
+                val finalUrl = response.request.url.toString()
+                if (response.request.url.host != "api.torbox.app") return@withContext finalUrl
+                val raw = response.body?.string().orEmpty()
+                val json = runCatching { JSONObject(raw) }.getOrNull()
+                val dataValue = json?.opt("data")
+                val direct = when (dataValue) {
+                    is String -> dataValue
+                    is JSONObject -> dataValue.optString("url").ifBlank { dataValue.optString("download_url") }
+                    else -> ""
+                }
+                direct.takeIf { it.startsWith("http", true) }
+                    ?: throw IOException("TorBox no devolvió el enlace CDN de reproducción")
+            }
         } catch (error: Exception) {
-            // El torrent lo acaba de crear esta llamada: limpia únicamente este elemento fallido.
+            // Si falla la descarga, selección o generación del enlace, limpia solo el torrent creado aquí.
             runCatching { deleteTorrent(key, torrentId) }
             throw error
-        }
-        val fileId = selected.optLong("id", -1L).takeIf { it >= 0L }
-            ?: throw IOException("TorBox no devolvió el identificador del archivo")
-
-        val requestUrl = "$baseUrl/torrents/requestdl".toHttpUrl().newBuilder()
-            .addQueryParameter("token", key)
-            .addQueryParameter("torrent_id", torrentId.toString())
-            .addQueryParameter("file_id", fileId.toString())
-            .addQueryParameter("redirect", "true")
-            .addQueryParameter("append_name", "true")
-            .build()
-        client.newCall(Request.Builder().url(requestUrl).get().build()).execute().use { response ->
-            if (!response.isSuccessful) {
-                val detail = response.body?.string().orEmpty()
-                throw IOException(errorMessage(detail, "TorBox no pudo generar el enlace de reproducción (HTTP ${response.code})"))
-            }
-            val finalUrl = response.request.url.toString()
-            if (response.request.url.host != "api.torbox.app") return@withContext finalUrl
-            val raw = response.body?.string().orEmpty()
-            val json = runCatching { JSONObject(raw) }.getOrNull()
-            val dataValue = json?.opt("data")
-            val direct = when (dataValue) {
-                is String -> dataValue
-                is JSONObject -> dataValue.optString("url").ifBlank { dataValue.optString("download_url") }
-                else -> ""
-            }
-            direct.takeIf { it.startsWith("http", true) }
-                ?: throw IOException("TorBox no devolvió el enlace CDN de reproducción")
         }
     }
 
