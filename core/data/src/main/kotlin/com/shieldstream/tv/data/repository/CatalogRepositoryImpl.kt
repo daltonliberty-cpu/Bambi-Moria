@@ -906,7 +906,7 @@ class CatalogRepositoryImpl @Inject constructor(
                         .put("debridService", service.torrentioKey).put("debridApiKey", token).put("debridStreamProxyPassword", "")
                         .toString()
                     val b64 = android.util.Base64.encodeToString(params.toByteArray(), android.util.Base64.NO_WRAP)
-                    aioStreams("${SourceProvider.COMET.baseUrl}/$b64", item, type, streamId, label = "Comet · ${service.title}")
+                    aioStreams("${SourceProvider.COMET.baseUrl}/$b64", item, type, streamId, label = "Comet · ${service.title}", bridgeRawTorrents = false)
                         .map { it.copy(debrid = service.title) }
                         .filterForDebridCachePolicy(service)
                 }.onFailure { Log.w("Catalog", "Comet/${service.title} falló: ${it.message}") }.getOrDefault(emptyList())
@@ -987,9 +987,17 @@ class CatalogRepositoryImpl @Inject constructor(
         if (count <= 1) tr("el addon de Stremio", "the Stremio addon")
         else base.removePrefix("https://").removePrefix("http://").substringBefore('/').substringBefore('.')
 
-    private suspend fun aioStreams(base: String, item: CatalogItem, type: String, streamId: String, label: String = tr("el addon de Stremio", "the Stremio addon")): List<StreamSource> =
-        torrentio.streamsAt("$base/stream/$type/$streamId.json").streams.mapNotNull { s ->
-            // Addon de torrents (sin url, con infoHash): como Torrentio, lo resuelve Real-Debrid.
+    private suspend fun aioStreams(
+        base: String,
+        item: CatalogItem,
+        type: String,
+        streamId: String,
+        label: String = tr("el addon de Stremio", "the Stremio addon"),
+        bridgeRawTorrents: Boolean = true,
+    ): List<StreamSource> {
+        val sources = torrentio.streamsAt("$base/stream/$type/$streamId.json").streams.mapNotNull { s ->
+            // Enlaces ya resueltos por AIOStreams conservan su URL y la configuración propia del addon.
+            // Los torrents sin URL se contrastan abajo con las claves Debrid guardadas en D+.
             val link = s.url?.takeIf { it.startsWith("http") } ?: return@mapNotNull s.toStreamSource(item)
             val hash = s.infoHash ?: "aio%08x".format(link.hashCode())
             s.copy(infoHash = hash).toStreamSource(item)?.copy(
@@ -998,6 +1006,59 @@ class CatalogRepositoryImpl @Inject constructor(
                 isCached = s.name.contains("⚡") || s.name.contains("+]"),
             )
         }
+        if (!bridgeRawTorrents) return sources
+
+        val configured = configuredDebridKeys()
+        if (configured.isEmpty()) return sources
+        val rawSources = sources.filter {
+            it.resolveUrl == null && it.infoHash.matches(Regex("(?i)^[a-f0-9]{40}$"))
+        }
+        if (rawSources.isEmpty()) return sources
+        val hashes = rawSources.mapTo(HashSet()) { it.infoHash.lowercase() }
+        val (bridged, cacheResults) = coroutineScope {
+            val bridge = async {
+                if (streamId.startsWith("title-search:", ignoreCase = true)) emptyList()
+                else configured.map { (service, token) ->
+                    async {
+                        runCatching {
+                            val config = torrentioConfig(service, token)
+                            torrentio.streamsWithConfig(config, type, streamId).streams
+                                .mapNotNull { it.toDebridSource(item, service) }
+                                .filter { it.infoHash.lowercase() in hashes }
+                                .filterForDebridCachePolicy(service)
+                        }.onFailure { Log.w("Catalog", "AIOStreams bridge ${service.title} falló: ${it.message}") }
+                            .getOrDefault(emptyList())
+                    }
+                }.awaitAll().flatten()
+            }
+            val hashList = rawSources.map { it.infoHash }
+            val torboxCheck = async {
+                if (configured.any { it.first == DebridService.TORBOX }) runCatching { torbox.cachedHashes(hashList) }.getOrDefault(emptySet())
+                else emptySet()
+            }
+            val premiumizeCheck = async {
+                if (configured.any { it.first == DebridService.PREMIUMIZE }) runCatching { premiumize.cachedHashes(hashList) }.getOrDefault(emptySet())
+                else emptySet()
+            }
+            val offcloudCheck = async {
+                if (configured.any { it.first == DebridService.OFFCLOUD }) runCatching { offcloud.cachedHashes(hashList) }.getOrDefault(emptySet())
+                else emptySet()
+            }
+            Triple(bridge.await(), torboxCheck.await(), premiumizeCheck.await() to offcloudCheck.await())
+        }
+        val (torboxCached, otherCaches) = cacheResults
+        val (premiumizeCached, offcloudCached) = otherCaches
+        val bridgedSources = mergeScraperDebridResults(
+            rawSources = rawSources,
+            bridged = bridged,
+            torboxCached = torboxCached,
+            premiumizeCached = premiumizeCached,
+            offcloudCached = offcloudCached,
+            preferredFallback = DebridService.REAL_DEBRID,
+            configuredServices = configured.map { it.first },
+        )
+        return sources.filterNot { it in rawSources } + bridgedSources
+    }
 
     private suspend fun torrentioStreams(p: SourceProvider, item: CatalogItem, type: String, streamId: String): List<StreamSource> {
         val base = checkNotNull(p.baseUrl)
