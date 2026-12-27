@@ -247,8 +247,8 @@ class ResolveStreamUseCase(
     }
 
     private companion object {
-        const val POLL_INTERVAL_MS = 1_000L
+        const val POLL_INTERVAL_MS = 5_000L
         const val MAGNET_TIMEOUT_MS = 30_000L
-        const val CACHE_TIMEOUT_MS = 180_000L
+        const val CACHE_TIMEOUT_MS = 600_000L
     }
 }
