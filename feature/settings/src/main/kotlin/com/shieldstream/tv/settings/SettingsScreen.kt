@@ -205,7 +205,7 @@ private fun SettingsList(
             }
             item {
                 Text(
-                    tr("Torrentio y Comet consultan en paralelo las cuentas configuradas. Los buscadores con magnets nativos mantienen su ruta compatible. Puedes añadir, cambiar o quitar cada cuenta por separado.", "D+ uses every Debrid account with a valid key in parallel. You can add, change or remove each account separately."),
+                    tr("Torrentio, Comet y los buscadores propios aprovechan en paralelo todas las cuentas configuradas. Si un hash no aparece en Torrentio, se mantiene el resolver nativo compatible. Puedes añadir, cambiar o quitar cada cuenta por separado.", "Torrentio, Comet and the built-in scrapers use all configured accounts in parallel. If Torrentio has no matching hash, the compatible native resolver is kept. You can add, change or remove each account separately."),
                     style = MaterialTheme.typography.bodyMedium,
                     color = Muted,
                     modifier = Modifier.padding(start = 4.dp, top = 2.dp),
