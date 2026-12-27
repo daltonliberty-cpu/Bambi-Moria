@@ -205,7 +205,7 @@ private fun SettingsList(
             }
             item {
                 Text(
-                    tr("Torrentio, Comet y los buscadores propios consultan en paralelo las cuentas configuradas. Si Torrentio no reconoce un hash, solo se conserva el respaldo nativo de Real-Debrid o AllDebrid cuando está disponible. Puedes añadir, cambiar o quitar cada cuenta por separado.", "Torrentio, Comet and the built-in scrapers query all configured accounts in parallel. If Torrentio does not recognize a hash, only the native Real-Debrid or AllDebrid fallback is available where supported. You can add, change or remove each account separately."),
+                    tr("Torrentio, Comet y los buscadores propios consultan en paralelo las cuentas configuradas. Si Torrentio no reconoce un hash, D+ conserva la fuente para descargarla con el proveedor configurado: Real-Debrid, AllDebrid, TorBox, Premiumize, Offcloud o Debrid-Link. Puedes añadir, cambiar o quitar cada cuenta por separado.", "Torrentio, Comet and the built-in scrapers query all configured accounts in parallel. If Torrentio does not recognize a hash, D+ keeps the source and downloads it through the configured provider: Real-Debrid, AllDebrid, TorBox, Premiumize, Offcloud or Debrid-Link. You can add, change or remove each account separately."),
                     style = MaterialTheme.typography.bodyMedium,
                     color = Muted,
                     modifier = Modifier.padding(start = 4.dp, top = 2.dp),
@@ -784,7 +784,7 @@ private fun ProviderCard(provider: SourceProvider, enabled: Boolean, onClick: ()
 
 private fun providerNote(p: SourceProvider): String = when (p) {
     SourceProvider.TORRENTIO -> tr("El buscador principal, como en Stremio.", "The main finder, like in Stremio.")
-    SourceProvider.PEERFLIX -> tr("Torrents en castellano de webs españolas (DonTorrent, MejorTorrent, Wolfmax4k…) y algunos en inglés. Solo con Real-Debrid.", "Spanish torrents from Spanish sites (DonTorrent, MejorTorrent, Wolfmax4k…) plus some in English. Real-Debrid only.")
+    SourceProvider.PEERFLIX -> tr("Torrents en castellano de webs españolas (DonTorrent, MejorTorrent, Wolfmax4k…) y algunos en inglés. Compatible con Real-Debrid y AllDebrid.", "Spanish torrents from Spanish sites (DonTorrent, MejorTorrent, Wolfmax4k…) plus some in English. Supports Real-Debrid and AllDebrid.")
     SourceProvider.KNABEN -> tr("Buscadores propios de Bambi, juntos: The Pirate Bay, Knaben (1337x, Nyaa…), Nyaa (anime) y Comet. Solo con Real-Debrid.", "Bambi's own finders together: The Pirate Bay, Knaben (1337x, Nyaa…), Nyaa (anime) and Comet. Real-Debrid only.")
     SourceProvider.THEPIRATEBAY -> tr("Buscadores propios de Bambi, juntos: The Pirate Bay, Knaben (1337x, Nyaa…), Nyaa (anime) y Comet. Solo con Real-Debrid.", "Bambi's own finders together: The Pirate Bay, Knaben (1337x, Nyaa…), Nyaa (anime) and Comet. Real-Debrid only.")
     SourceProvider.NYAA -> tr("Buscador propio de anime (CocoScrapers). Solo con Real-Debrid.", "Own anime finder (CocoScrapers). Real-Debrid only.")
@@ -892,7 +892,7 @@ private fun AboutCard() {
                     color = Color.White,
                 )
                 Text(
-                    tr("Catálogo de TMDB · fuentes de Torrentio · reproducción con Real-Debrid", "Catalog by TMDB · sources from Torrentio · playback via Real-Debrid"),
+                    tr("Catálogo de TMDB · fuentes de varios buscadores · reproducción con tus servicios Debrid", "Catalog by TMDB · sources from multiple finders · playback via your Debrid services"),
                     style = MaterialTheme.typography.bodyMedium,
                     color = Muted,
                 )
