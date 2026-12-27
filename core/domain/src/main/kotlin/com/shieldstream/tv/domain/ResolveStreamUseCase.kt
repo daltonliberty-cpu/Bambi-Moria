@@ -27,6 +27,22 @@ class ResolveStreamUseCase(
     private val offcloud: OffcloudLinkResolver,
 ) {
     operator fun invoke(source: StreamSource): Flow<ResolveState> = flow {
+        // Estos proveedores quedan limitados a resultados que ya están cacheados.
+        // Aplicar la protección antes de directUrl y pelisPlayUrl evita saltarse el control
+        // mediante un enlace directo procedente de un addon.
+        val cacheOnlyProvider = source.debrid?.lowercase() in setOf(
+            "debrid-link", "torbox", "premiumize", "offcloud",
+        )
+        if (cacheOnlyProvider && !source.isCached) {
+            val provider = source.debrid.orEmpty()
+            emit(ResolveState.Failed(
+                tr("$provider solo puede reproducir fuentes ya cacheadas; no se ha iniciado ninguna descarga.",
+                    "$provider can only play already cached sources; no download was started."),
+                notCached = true,
+            ))
+            return@flow
+        }
+
         source.directUrl?.let {
             emit(ResolveState.Ready(it))
             return@flow
@@ -35,25 +51,6 @@ class ResolveStreamUseCase(
         source.pelisPlayUrl?.let { url ->
             emit(ResolveState.Progress(tr("Validando enlace de PeLis…", "Validating PeLis link…")))
             emit(ResolveState.Ready(allDebridMagnets.resolvePelis(url)))
-            return@flow
-        }
-
-        // Debrid-Link queda limitado a resultados que Torrentio marca como ya cacheados:
-        // nunca se pide resolver una fuente que pueda iniciar una descarga en su cuenta.
-        if (source.debrid.equals("Debrid-Link", ignoreCase = true) && !source.isCached) {
-            emit(ResolveState.Failed(
-                tr("Debrid-Link no está autorizado para iniciar descargas; elige una fuente ya cacheada.", "Debrid-Link is not allowed to start downloads; choose an already cached source."),
-                notCached = true,
-            ))
-            return@flow
-        }
-
-        // Offcloud también queda estrictamente limitado a caché, incluso cuando la fuente viene de Torrentio.
-        if (source.debrid.equals("Offcloud", ignoreCase = true) && !source.isCached) {
-            emit(ResolveState.Failed(
-                tr("Offcloud solo puede reproducir fuentes ya cacheadas; no se ha iniciado ninguna descarga.", "Offcloud can only play already cached sources; no download was started."),
-                notCached = true,
-            ))
             return@flow
         }
 
