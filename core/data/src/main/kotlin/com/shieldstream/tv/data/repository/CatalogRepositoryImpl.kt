@@ -599,8 +599,8 @@ class CatalogRepositoryImpl @Inject constructor(
         // una ficha sin IMDb (o una caída de la consulta externa) no impida mostrar las fuentes MORIA.
         // Moria entrega URLs de hosters, no magnets. Publicamos una fuente por cada cuenta
         // que realmente puede desbloquear enlaces de alojamiento: Real-Debrid y AllDebrid.
-        // TorBox/Premiumize/Offcloud no se etiquetan aquí: sus rutas actuales son cache-only
-        // para torrents y no se debe fingir que pueden resolver cualquier hoster.
+        // TorBox/Premiumize/Offcloud solo se publican para hosters si su resolver confirma compatibilidad;
+        // para torrents/magnets sí pueden descargar mediante sus resolvers nativos.
         val moriaAccounts = configuredDebridKeys().filter {
             it.first == DebridService.REAL_DEBRID ||
                 it.first == DebridService.ALLDEBRID ||
@@ -961,9 +961,9 @@ class CatalogRepositoryImpl @Inject constructor(
         }.awaitAll().flatten().let(::mergeDebridDuplicates)
     }
 
-    /** Todas las claves Debrid guardadas; no existe proveedor preferido en las búsquedas. */
+    /** Todas las claves Debrid guardadas, incluida Debrid-Link para el fallback nativo de magnets. */
     private fun configuredDebridKeys(): List<Pair<DebridService, String>> =
-        DebridService.entries.filterNot { it == DebridService.DEBRID_LINK }.mapNotNull { service ->
+        DebridService.entries.mapNotNull { service ->
             store.getSecret(TokenStore.keyNameFor(service.apiService))
                 ?.takeIf { it.isNotBlank() }
                 ?.let { service to it }
