@@ -764,12 +764,14 @@ class CatalogRepositoryImpl @Inject constructor(
         // Los addons Torrentio requieren IMDb; en búsquedas por título no hay ID válido para /stream.
         val canBridge = !streamId.startsWith("title-search:", ignoreCase = true)
         val hashes = rawSources.mapTo(HashSet()) { it.infoHash.lowercase() }
+        val language = if (settings.spanishFirst.first()) "language=spanish" else null
         val bridged = if (canBridge) coroutineScope {
             configured.map { (service, token) ->
                 async {
                     runCatching {
                         val type = if (item.type == MediaType.TV) "series" else "movie"
-                        torrentio.streamsWithConfig(torrentioConfig(service, token), type, streamId).streams
+                        val config = listOfNotNull(language, torrentioConfig(service, token)).joinToString("|")
+                        torrentio.streamsWithConfig(config, type, streamId).streams
                             .mapNotNull { it.toDebridSource(item, service) }
                             .filter { it.infoHash.lowercase() in hashes }
                     }.onFailure { Log.w("Catalog", "Torrentio bridge ${service.title} falló: ${it.message}") }
