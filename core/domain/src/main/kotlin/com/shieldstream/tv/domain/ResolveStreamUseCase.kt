@@ -23,6 +23,7 @@ class ResolveStreamUseCase(
     private val allDebrid: AllDebridLinkResolver,
     private val allDebridMagnets: AllDebridMagnetResolver,
     private val premiumize: PremiumizeLinkResolver,
+    private val torbox: TorBoxLinkResolver,
 ) {
     operator fun invoke(source: StreamSource): Flow<ResolveState> = flow {
         source.directUrl?.let {
@@ -54,6 +55,13 @@ class ResolveStreamUseCase(
                 is DebridLink.Ready -> emit(ResolveState.Ready(link.url))
                 is DebridLink.Problem -> emit(ResolveState.Failed(link.message, notCached = link.notCached))
             }
+            return@flow
+        }
+
+        // TorBox solo añade el torrent cuando ya está cacheado; nunca inicia una descarga no cacheada.
+        if (source.debrid.equals("TorBox", ignoreCase = true)) {
+            emit(ResolveState.Progress(tr("Comprobando caché de TorBox…", "Checking TorBox cache…")))
+            emit(ResolveState.Ready(torbox.resolve(source)))
             return@flow
         }
 
