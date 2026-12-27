@@ -73,6 +73,35 @@ class DebridLinkMagnetResolverImplTest {
     }
 
     @Test
+    fun explainsFloodDetectedWithoutSuggestingImmediateRetry() = runBlocking {
+        MockWebServer().use { server ->
+            server.enqueue(MockResponse().setResponseCode(429).setBody(
+                """{"success":false,"error":"Too many requests","error_id":"floodDetected"}""",
+            ))
+            server.start()
+            val resolver = DebridLinkMagnetResolverImpl("secret", OkHttpClient(), server.url("/api/v2").toString().trimEnd('/'), 1L, 2)
+
+            val error = runCatching { resolver.resolveHoster("https://hoster.example/file", source()) }.exceptionOrNull()
+            assertTrue(error?.message.orEmpty().contains("aproximadamente una hora"))
+        }
+    }
+
+    @Test
+    fun explainsDailyLinkQuotaError() = runBlocking {
+        MockWebServer().use { server ->
+            server.enqueue(MockResponse().setResponseCode(400).setBody(
+                """{"success":false,"error":"Daily link limit reached","error_id":"maxLink"}""",
+            ))
+            server.start()
+            val resolver = DebridLinkMagnetResolverImpl("secret", OkHttpClient(), server.url("/api/v2").toString().trimEnd('/'), 1L, 2)
+
+            val error = runCatching { resolver.resolveHoster("https://hoster.example/file", source()) }.exceptionOrNull()
+            assertTrue(error?.message.orEmpty().contains("límite de uso"))
+            assertTrue(error?.message.orEmpty().contains("maxLink"))
+        }
+    }
+
+    @Test
     fun reportsFailureWhenSeedboxCannotCompleteTorrent() = runBlocking {
         MockWebServer().use { server ->
             server.enqueue(MockResponse().setBody("""{"success":true,"value":{"id":"torrent-8"}}"""))
