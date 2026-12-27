@@ -194,6 +194,40 @@ class OffcloudLinkResolverImplTest {
         }
     }
 
+    @Test
+    fun reportsOffcloudCloudAddonLimitWithoutPolling() = runBlocking {
+        MockWebServer().use { server ->
+            server.enqueue(MockResponse().setBody("""{"not_available":"cloud"}"""))
+            server.start()
+
+            val error = runCatching {
+                resolver(server).resolveHoster("https://hoster.example/file", source())
+            }.exceptionOrNull()
+
+            assertTrue(error?.message.orEmpty().contains("no tiene habilitada la descarga Cloud"))
+            assertEquals("/api/cloud", server.takeRequest().path)
+            assertEquals(1, server.requestCount)
+        }
+    }
+
+    @Test
+    fun stopsPollingWhenOffcloudReportsDownloadError() = runBlocking {
+        MockWebServer().use { server ->
+            server.enqueue(MockResponse().setBody("""{"requestId":"cloud-failed","status":"created"}"""))
+            server.enqueue(MockResponse().setBody("""{"requestId":"cloud-failed","status":"error","error":"source unavailable"}"""))
+            server.start()
+
+            val error = runCatching {
+                resolver(server).resolveHoster("https://hoster.example/file", source())
+            }.exceptionOrNull()
+
+            assertEquals("source unavailable", error?.message)
+            assertEquals("/api/cloud", server.takeRequest().path)
+            assertEquals("/api/cloud/status", server.takeRequest().path)
+            assertEquals(2, server.requestCount)
+        }
+    }
+
     private fun resolver(server: MockWebServer) = OffcloudLinkResolverImpl(
         apiKey = "test-api-key",
         client = OkHttpClient(),
