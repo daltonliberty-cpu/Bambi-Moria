@@ -1,0 +1,110 @@
+package com.shieldstream.tv.domain
+
+import com.shieldstream.tv.model.HdrType
+import com.shieldstream.tv.model.Quality
+import com.shieldstream.tv.model.StreamSource
+import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class ResolveStreamUseCaseTest {
+    private class FakeRealDebrid : RealDebridRepository {
+        var calls = 0
+        override suspend fun validateToken(token: String) = true
+        override suspend fun cachedHashes(): Set<String> = emptySet()
+        override suspend fun findDownloaded(infoHash: String): String? { calls++; return null }
+        override suspend fun addMagnet(magnet: String): String { calls++; return "torrent" }
+        override suspend fun torrentInfo(torrentId: String): com.shieldstream.tv.model.RdTorrentInfo = error("not expected")
+        override suspend fun selectFiles(torrentId: String, fileIds: List<Int>) = Unit
+        override fun isBlocked(infoHash: String) = false
+        override suspend fun deleteTorrent(torrentId: String) = Unit
+        override suspend fun unrestrict(link: String): String = error("not expected")
+    }
+
+    private class FakeTorrentio : TorrentioLinkResolver {
+        var calls = 0
+        override suspend fun resolve(url: String, service: String): DebridLink {
+            calls++
+            assertEquals("TorBox", service)
+            return DebridLink.Ready("https://cdn.example/video.mkv")
+        }
+    }
+
+    private class FakeAllDebrid : AllDebridLinkResolver {
+        override suspend fun resolve(url: String): String = url
+    }
+
+    private class FakeAllDebridMagnets : AllDebridMagnetResolver {
+        var calls = 0
+        override suspend fun resolve(source: StreamSource): String {
+            calls++
+            return "https://alldebrid.example/video.mkv"
+        }
+        override suspend fun resolvePelis(url: String): String = url
+    }
+
+    private fun source(
+        provider: String? = null,
+        debrid: String? = null,
+        resolveUrl: String? = null,
+    ) = StreamSource(
+        id = "test",
+        title = "Test 1080p",
+        infoHash = "0123456789012345678901234567890123456789",
+        fileIdx = 0,
+        magnet = "magnet:?xt=urn:btih:0123456789012345678901234567890123456789",
+        quality = Quality.fromName("1080p"),
+        hdrType = HdrType.fromName(""),
+        sizeBytes = 1L,
+        seeders = 1,
+        isCached = true,
+        resolveUrl = resolveUrl,
+        debrid = debrid,
+        sourceProvider = provider,
+    )
+
+    @Test
+    fun resolveUrlUsesTaggedDebridBeforeLegacyPeerflixRoute() = runBlocking {
+        val rd = FakeRealDebrid()
+        val torrentio = FakeTorrentio()
+        val allDebrid = FakeAllDebridMagnets()
+        val useCase = ResolveStreamUseCase(rd, torrentio, FakeAllDebrid(), allDebrid)
+
+        val states = useCase(source(provider = "PEERFLIX", debrid = "TorBox", resolveUrl = "https://torrentio.example/resolve")).toList()
+
+        assertTrue(states.last() is ResolveState.Ready)
+        assertEquals(1, torrentio.calls)
+        assertEquals(0, allDebrid.calls)
+        assertEquals(0, rd.calls)
+    }
+
+    @Test
+    fun explicitAllDebridTagIsHonoredForAnyScraper() = runBlocking {
+        val rd = FakeRealDebrid()
+        val torrentio = FakeTorrentio()
+        val allDebrid = FakeAllDebridMagnets()
+        val useCase = ResolveStreamUseCase(rd, torrentio, FakeAllDebrid(), allDebrid)
+
+        val states = useCase(source(provider = "KNABEN", debrid = "AllDebrid")).toList()
+
+        assertTrue(states.last() is ResolveState.Ready)
+        assertEquals(1, allDebrid.calls)
+        assertEquals(0, rd.calls)
+        assertEquals(0, torrentio.calls)
+    }
+
+    @Test
+    fun unknownTaggedDebridDoesNotFallBackToRealDebrid() = runBlocking {
+        val rd = FakeRealDebrid()
+        val torrentio = FakeTorrentio()
+        val useCase = ResolveStreamUseCase(rd, torrentio, FakeAllDebrid(), FakeAllDebridMagnets())
+
+        val states = useCase(source(provider = "KNABEN", debrid = "Premiumize")).toList()
+
+        assertTrue(states.last() is ResolveState.Failed)
+        assertEquals(0, rd.calls)
+        assertEquals(0, torrentio.calls)
+    }
+}
