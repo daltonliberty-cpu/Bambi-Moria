@@ -600,11 +600,10 @@ class CatalogRepositoryImpl @Inject constructor(
         // una ficha sin IMDb (o una caída de la consulta externa) no impida mostrar las fuentes MORIA.
         // Moria entrega URLs de hosters, no magnets. Publicamos una variante por cada cuenta
         // con desbloqueo directo: RD, AD, Premiumize, Debrid-Link y Offcloud; TorBox solo si está cacheado.
-        val moriaAccounts = configuredDebridKeys().filter {
-            it.first == DebridService.REAL_DEBRID ||
-                it.first == DebridService.ALLDEBRID ||
-                it.first == DebridService.TORBOX
-        }
+        // configuredDebridKeys() solo devuelve los seis proveedores Debrid admitidos.
+        // La función hosterDebridVariants filtra después los que pueden desbloquear hosters;
+        // TorBox requiere además confirmación de caché.
+        val moriaAccounts = configuredDebridKeys()
         val moriaSources = if (!moria.isAvailable() || moriaAccounts.isEmpty()) {
             emptyList()
         } else {
