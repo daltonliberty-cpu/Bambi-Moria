@@ -289,7 +289,7 @@ class ResolveStreamUseCaseTest {
     }
     
     @Test
-    fun debidLinkIsRejectedEvenWhenTorrentioProvidesResolveUrl() = runBlocking {
+    fun debridLinkIsRejectedEvenWhenTorrentioProvidesResolveUrl() = runBlocking {
         val rd = FakeRealDebrid()
         val torrentio = FakeTorrentio()
         val states = useCase(rd = rd, torrentio = torrentio)
