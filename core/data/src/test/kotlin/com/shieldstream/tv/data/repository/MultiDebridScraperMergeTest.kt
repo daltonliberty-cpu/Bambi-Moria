@@ -44,15 +44,40 @@ class MultiDebridScraperMergeTest {
             premiumizeCached = emptySet(),
             offcloudCached = emptySet(),
             preferredFallback = DebridService.ALLDEBRID,
-            configuredServices = listOf(DebridService.ALLDEBRID, DebridService.PREMIUMIZE),
+            configuredServices = listOf(DebridService.ALLDEBRID, DebridService.PREMIUMIZE, DebridService.TORBOX),
         )
 
-        assertEquals(1, result.size)
-        assertEquals("Premiumize", result.single().debrid)
-        assertEquals(bridged.resolveUrl, result.single().resolveUrl)
-        assertEquals(raw.id, result.single().id)
-        assertEquals(raw.title, result.single().title)
-        assertTrue(result.single().isCached)
+        assertEquals(2, result.size)
+        val premiumize = result.single { it.debrid == "Premiumize" }
+        val torbox = result.single { it.debrid == "TorBox" }
+        assertEquals(bridged.resolveUrl, premiumize.resolveUrl)
+        assertEquals(raw.id, premiumize.id)
+        assertEquals(raw.title, premiumize.title)
+        assertTrue(premiumize.isCached)
+        assertTrue(torbox.isCached)
+        assertEquals(null, torbox.resolveUrl)
+    }
+
+
+    @Test
+    fun keepsEveryCachedTorrentioAccountVariantForTheSameHash() {
+        val raw = source("scraper-release")
+        val realDebrid = source("rd-result", "Real-Debrid", true)
+        val allDebrid = source("ad-result", "AllDebrid", true)
+
+        val result = mergeScraperDebridResults(
+            rawSources = listOf(raw),
+            bridged = listOf(realDebrid, allDebrid),
+            torboxCached = emptySet(),
+            premiumizeCached = emptySet(),
+            offcloudCached = emptySet(),
+            preferredFallback = DebridService.ALLDEBRID,
+            configuredServices = listOf(DebridService.REAL_DEBRID, DebridService.ALLDEBRID),
+        )
+
+        assertEquals(setOf("Real-Debrid", "AllDebrid"), result.mapNotNull { it.debrid }.toSet())
+        assertEquals(2, result.size)
+        assertTrue(result.all { it.isCached })
     }
 
     @Test
