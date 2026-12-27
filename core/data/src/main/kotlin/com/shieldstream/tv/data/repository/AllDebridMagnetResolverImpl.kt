@@ -77,6 +77,8 @@ class AllDebridMagnetResolverImpl private constructor(
                 }
             }
             if (!ready) throw IOException("El torrent no está disponible en la caché de AllDebrid")
+            // Una vez listo, conservar el magnet aunque falle temporalmente el desbloqueo del enlace.
+            keep = true
             val response = post("/v4/magnet/files", key, listOf("id[]" to id.toString()))
             val tree = response.optJSONObject("data")?.optJSONArray("magnets")?.optJSONObject(0)?.optJSONArray("files")
                 ?: throw IOException("AllDebrid no devolvió los archivos del torrent")
