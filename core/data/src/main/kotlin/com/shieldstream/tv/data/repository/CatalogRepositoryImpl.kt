@@ -1038,7 +1038,7 @@ class CatalogRepositoryImpl @Inject constructor(
         }
         if (rawSources.isEmpty()) return sources
         val hashes = rawSources.mapTo(HashSet()) { it.infoHash.lowercase() }
-        val (bridged, cacheResults) = coroutineScope {
+        val (bridged, torboxCached, otherCaches) = coroutineScope {
             val bridge = async {
                 if (streamId.startsWith("title-search:", ignoreCase = true)) emptyList()
                 else configured.map { (service, token) ->
@@ -1069,7 +1069,6 @@ class CatalogRepositoryImpl @Inject constructor(
             }
             Triple(bridge.await(), torboxCheck.await(), premiumizeCheck.await() to offcloudCheck.await())
         }
-        val (torboxCached, otherCaches) = cacheResults
         val (premiumizeCached, offcloudCached) = otherCaches
         val bridgedSources = mergeScraperDebridResults(
             rawSources = rawSources,
