@@ -16,18 +16,12 @@ import org.junit.Test
 class PremiumizeLinkResolverImplTest {
 
     @Test
-    fun resolveChecksCacheBeforeRequestingDirectDownload() = runBlocking {
+    fun resolveUsesDirectDownloadForCachedMagnetWithoutCreatingTransfer() = runBlocking {
         MockWebServer().use { server ->
             server.enqueue(MockResponse().setBody(
-                JSONObject().put("status", "success").put("response", JSONArray().put(true)).toString(),
-            ))
-            server.enqueue(MockResponse().setBody(
                 JSONObject().put("status", "success").put(
-                    "content",
-                    JSONArray().put(
-                        JSONObject().put("path", "Season 01/Episode 01.mkv")
-                            .put("link", "https://cdn.example/episode.mkv").put("size", 2048),
-                    ),
+                    "content", JSONArray().put(JSONObject().put("path", "Season 01/Episode 01.mkv")
+                        .put("link", "https://cdn.example/episode.mkv").put("size", 2048)),
                 ).toString(),
             ))
             server.start()
@@ -35,33 +29,40 @@ class PremiumizeLinkResolverImplTest {
 
             assertEquals("https://cdn.example/episode.mkv", resolver.resolve(source()))
 
-            val cache = server.takeRequest()
-            assertEquals("/api/cache/check", cache.path)
-            assertEquals("Bearer test-api-key", cache.getHeader("Authorization"))
-            assertTrue(cache.body.readUtf8().contains("items%5B%5D=magnet%3A"))
             val direct = server.takeRequest()
             assertEquals("/api/transfer/directdl", direct.path)
             assertEquals("Bearer test-api-key", direct.getHeader("Authorization"))
             assertTrue(direct.body.readUtf8().contains("src=magnet%3A"))
-            assertEquals(2, server.requestCount)
+            assertEquals(1, server.requestCount)
         }
     }
 
     @Test
-    fun resolveNeverCallsDirectDownloadForUncachedMagnet() = runBlocking {
+    fun resolveCreatesTransferAndWaitsWhenMagnetIsNotCached() = runBlocking {
         MockWebServer().use { server ->
+            server.enqueue(MockResponse().setBody("""{"status":"error","message":"not cached"}"""))
+            server.enqueue(MockResponse().setBody("""{"status":"success","id":"transfer-9"}"""))
+            server.enqueue(MockResponse().setBody("""{"status":"success","transfers":[{"id":"transfer-9","status":"running","progress":0.4}]}"""))
+            server.enqueue(MockResponse().setBody("""{"status":"success","transfers":[{"id":"transfer-9","status":"finished","progress":1.0}]}"""))
             server.enqueue(MockResponse().setBody(
-                JSONObject().put("status", "success").put("response", JSONArray().put(false)).toString(),
+                JSONObject().put("status", "success").put(
+                    "content", JSONArray().put(JSONObject().put("path", "Season 01/Episode 01.mkv")
+                        .put("link", "https://cdn.example/episode.mkv").put("size", 2048)),
+                ).toString(),
             ))
             server.start()
             val resolver = resolver(server)
 
-            val error = org.junit.Assert.assertThrows(java.io.IOException::class.java) {
-                runBlocking { resolver.resolve(source()) }
-            }
-            assertTrue(error.message.orEmpty().contains("no se ha iniciado ninguna descarga", ignoreCase = true))
-            assertEquals(1, server.requestCount)
-            assertEquals("/api/cache/check", server.takeRequest().path)
+            assertEquals("https://cdn.example/episode.mkv", resolver.resolve(source()))
+
+            assertEquals("/api/transfer/directdl", server.takeRequest().path)
+            val create = server.takeRequest()
+            assertEquals("/api/transfer/create", create.path)
+            assertTrue(create.body.readUtf8().contains("src=magnet%3A"))
+            assertEquals("/api/transfer/list", server.takeRequest().path)
+            assertEquals("/api/transfer/list", server.takeRequest().path)
+            assertEquals("/api/transfer/directdl", server.takeRequest().path)
+            assertEquals(5, server.requestCount)
         }
     }
 
