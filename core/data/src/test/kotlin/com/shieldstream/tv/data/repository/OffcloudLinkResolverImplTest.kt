@@ -107,6 +107,28 @@ class OffcloudLinkResolverImplTest {
         }
     }
 
+    @Test
+    fun resolveUsesCloudResponseUrlWhenSingleFileHasNothingToExplore() = runBlocking {
+        MockWebServer().use { server ->
+            server.enqueue(MockResponse().setBody(JSONArray().put(JSONObject().put("cached", false)).toString()))
+            server.enqueue(MockResponse().setBody(
+                """{"requestId":"cloud-single","status":"created","fileName":"Episode.mkv","url":"https://cdn.example/episode.mkv"}""",
+            ))
+            server.enqueue(MockResponse().setBody("""{"requestId":"cloud-single","status":"downloaded"}"""))
+            server.enqueue(MockResponse().setResponseCode(404).setBody("{}"))
+            server.start()
+            val resolver = resolver(server)
+
+            assertEquals("https://cdn.example/episode.mkv", resolver.resolve(source()))
+
+            assertEquals("/api/cache/info", server.takeRequest().path)
+            assertEquals("/api/cloud?key=test-api-key", server.takeRequest().path)
+            assertEquals("/api/cloud/status?key=test-api-key", server.takeRequest().path)
+            assertEquals("/api/cloud/explore/cloud-single?key=test-api-key", server.takeRequest().path)
+            assertEquals(4, server.requestCount)
+        }
+    }
+
     private fun resolver(server: MockWebServer) = OffcloudLinkResolverImpl(
         apiKey = "test-api-key",
         client = OkHttpClient(),
