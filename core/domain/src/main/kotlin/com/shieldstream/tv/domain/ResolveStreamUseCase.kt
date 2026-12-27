@@ -36,6 +36,16 @@ class ResolveStreamUseCase(
             return@flow
         }
 
+        // Debrid-Link queda limitado a resultados que Torrentio marca como ya cacheados:
+        // nunca se pide resolver una fuente que pueda iniciar una descarga en su cuenta.
+        if (source.debrid.equals("Debrid-Link", ignoreCase = true) && !source.isCached) {
+            emit(ResolveState.Failed(
+                tr("Debrid-Link no está autorizado para iniciar descargas; elige una fuente ya cacheada.", "Debrid-Link is not allowed to start downloads; choose an already cached source."),
+                notCached = true,
+            ))
+            return@flow
+        }
+
         // Una URL /resolve/ de Torrentio conserva prioridad: ya identifica inequívocamente la cuenta.
         source.resolveUrl?.let { url ->
             val service = source.debrid ?: tr("el servicio debrid", "the debrid service")
