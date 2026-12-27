@@ -58,19 +58,12 @@ class ResolveStreamUseCase(
         }
 
         source.pelisPlayUrl?.let { url ->
-            when {
-                source.debrid.equals("Real-Debrid", ignoreCase = true) -> {
-                    emit(ResolveState.Progress(tr("Desbloqueando enlace de PeLis con Real-Debrid…", "Unlocking PeLis link with Real-Debrid…")))
-                    emit(ResolveState.Ready(realDebrid.unrestrict(url)))
-                }
-                source.debrid.equals("AllDebrid", ignoreCase = true) || source.debrid.isNullOrBlank() -> {
-                    emit(ResolveState.Progress(tr("Desbloqueando enlace de PeLis con AllDebrid…", "Unlocking PeLis link with AllDebrid…")))
-                    emit(ResolveState.Ready(allDebridMagnets.resolvePelis(url)))
-                }
-                else -> emit(ResolveState.Failed(
-                    tr("No hay un desbloqueador de enlaces PeLis compatible para ${source.debrid}.", "There is no compatible PeLis link unlocker for ${source.debrid}."),
-                    notCached = false,
-                ))
+            // PeLis 3.x elige y desbloquea con los servicios de su propia configuración.
+            // D+ solo sigue su endpoint /play; no sustituye el proveedor que PeLis ya seleccionó.
+            emit(ResolveState.Progress(tr("Abriendo enlace de PeLis…", "Opening PeLis link…")))
+            when (val link = torrentio.resolve(url, "PeLis")) {
+                is DebridLink.Ready -> emit(ResolveState.Ready(link.url))
+                is DebridLink.Problem -> emit(ResolveState.Failed(link.message, notCached = link.notCached))
             }
             return@flow
         }
