@@ -18,6 +18,7 @@ class DebridAccountKeyValidatorTest {
             server.enqueue(MockResponse().setBody("""{"status":"success","customer_id":"pm-123"}"""))
             server.enqueue(MockResponse().setBody("""{"status":"success","data":{"user":{"username":"alice"}}}"""))
             server.enqueue(MockResponse().setBody("""{"email":"alice@example.test"}"""))
+            server.enqueue(MockResponse().setBody("""{"success":true,"value":{"id":"user-1"}}"""))
             server.start()
             val validator = DebridAccountKeyValidator(OkHttpClient(), server.url("/").toString().trimEnd('/'))
 
@@ -26,6 +27,7 @@ class DebridAccountKeyValidatorTest {
                 ApiService.PREMIUMIZE,
                 ApiService.ALLDEBRID,
                 ApiService.OFFCLOUD,
+                ApiService.DEBRID_LINK,
             ).forEach { service ->
                 assertTrue("$service should validate", validator.check(service, "secret-key") is KeyCheck.Valid)
             }
@@ -35,6 +37,7 @@ class DebridAccountKeyValidatorTest {
                 "/api/account/info",
                 "/v4/user",
                 "/api/account/info",
+                "/api/v2/account/infos",
             )
             expectedPaths.forEach { path ->
                 val request = server.takeRequest()
@@ -42,7 +45,7 @@ class DebridAccountKeyValidatorTest {
                 assertEquals("GET", request.method)
                 assertEquals("Bearer secret-key", request.getHeader("Authorization"))
             }
-            assertEquals(4, server.requestCount)
+            assertEquals(5, server.requestCount)
         }
     }
 
@@ -53,6 +56,7 @@ class DebridAccountKeyValidatorTest {
             server.enqueue(MockResponse().setBody("""{"status":"error","message":"invalid token"}"""))
             server.enqueue(MockResponse().setBody("""{"status":"error","error":{"message":"invalid token"}}"""))
             server.enqueue(MockResponse().setBody("""{"error":"invalid token"}"""))
+            server.enqueue(MockResponse().setBody("""{"success":false,"error":"invalid token"}"""))
             server.start()
             val validator = DebridAccountKeyValidator(OkHttpClient(), server.url("/").toString().trimEnd('/'))
 
@@ -61,6 +65,7 @@ class DebridAccountKeyValidatorTest {
                 ApiService.PREMIUMIZE,
                 ApiService.ALLDEBRID,
                 ApiService.OFFCLOUD,
+                ApiService.DEBRID_LINK,
             ).forEach { service ->
                 assertTrue("$service must reject invalid credentials", validator.check(service, "bad-key") is KeyCheck.Invalid)
             }
