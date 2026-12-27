@@ -7,6 +7,7 @@ on:
     branches:
       - work/iptv-series-parser-hardening
       - work/iptv-owntv-redesign
+      - work/multi-debrid-search
 
 permissions:
   contents: read
