@@ -161,32 +161,36 @@ class TorBoxLinkResolverImpl private constructor(
         val torrentId = details.optLong("id", data.optLong("torrent_id", -1L))
             .takeIf { it > 0L } ?: throw IOException("TorBox no devolvió el identificador del torrent")
 
-        var completedFiles: JSONArray? = null
-        var finished = false
-        for (attempt in 0 until 120) {
-            val statusUrl = "$baseUrl/torrents/myitem".toHttpUrl().newBuilder()
-                .addQueryParameter("id", torrentId.toString())
-                .addQueryParameter("bypass_cache", "true")
-                .build()
-            val status = executeJson(Request.Builder().url(statusUrl)
-                .header("Authorization", "Bearer $key").get().build())
-            val item = status.optJSONObject("data") ?: throw IOException("TorBox no devolvió el estado del torrent")
-            val state = item.optString("download_state").ifBlank { item.optString("status") }.lowercase()
-            if (state in setOf("error", "dead", "failed", "stalled", "paused")) {
-                throw IOException("TorBox no pudo descargar el torrent: $state")
+        val selected = try {
+            var completedFiles: JSONArray? = null
+            for (attempt in 0 until 120) {
+                val statusUrl = "$baseUrl/torrents/myitem".toHttpUrl().newBuilder()
+                    .addQueryParameter("id", torrentId.toString())
+                    .addQueryParameter("bypass_cache", "true")
+                    .build()
+                val status = executeJson(Request.Builder().url(statusUrl)
+                    .header("Authorization", "Bearer $key").get().build())
+                val item = status.optJSONObject("data") ?: throw IOException("TorBox no devolvió el estado del torrent")
+                val state = item.optString("download_state").ifBlank { item.optString("status") }.lowercase()
+                if (state in setOf("error", "dead", "failed", "stalled", "paused")) {
+                    throw IOException("TorBox no pudo descargar el torrent: $state")
+                }
+                val files = item.optJSONArray("files")
+                if (state in setOf("completed", "cached") && files != null && files.length() > 0) {
+                    completedFiles = files
+                    break
+                }
+                if (attempt < 119) kotlinx.coroutines.delay(5_000L)
             }
-            val files = item.optJSONArray("files")
-            if (state in setOf("completed", "cached") && files != null && files.length() > 0) {
-                completedFiles = files
-                finished = true
-                break
-            }
-            if (attempt < 119) kotlinx.coroutines.delay(5_000L)
+            val files = completedFiles?.takeIf { it.length() > 0 }
+                ?: throw IOException("TorBox sigue descargando o no ha devuelto los archivos. Vuelve a intentarlo más tarde.")
+            chooseFile(files, source)
+                ?: throw IOException("TorBox no encontró un archivo de vídeo reproducible")
+        } catch (error: Exception) {
+            // El torrent lo acaba de crear esta llamada: limpia únicamente este elemento fallido.
+            runCatching { deleteTorrent(key, torrentId) }
+            throw error
         }
-        val files = completedFiles?.takeIf { finished && it.length() > 0 }
-            ?: throw IOException("TorBox sigue descargando o no ha devuelto los archivos. Vuelve a intentarlo más tarde.")
-        val selected = chooseFile(files, source)
-            ?: throw IOException("TorBox no encontró un archivo de vídeo reproducible")
         val fileId = selected.optLong("id", -1L).takeIf { it >= 0L }
             ?: throw IOException("TorBox no devolvió el identificador del archivo")
 
@@ -215,6 +219,15 @@ class TorBoxLinkResolverImpl private constructor(
             direct.takeIf { it.startsWith("http", true) }
                 ?: throw IOException("TorBox no devolvió el enlace CDN de reproducción")
         }
+    }
+
+    private fun deleteTorrent(key: String, torrentId: Long) {
+        val body = JSONObject().put("torrent_id", torrentId).put("operation", "delete")
+            .toString().toRequestBody(JSON)
+        val request = Request.Builder().url("$baseUrl/torrents/controltorrent")
+            .header("Authorization", "Bearer $key")
+            .post(body).build()
+        executeJson(request)
     }
 
     private fun chooseFile(files: JSONArray, source: StreamSource): JSONObject? {
