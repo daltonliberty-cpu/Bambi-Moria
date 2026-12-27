@@ -651,16 +651,13 @@ class CatalogRepositoryImpl @Inject constructor(
         }
 
     /**
-     * Buscadores propios (como los scrapers de Umbrella en Kodi): piden la lista de torrents a la web y la pasan
-     * al mismo formato que Torrentio ("Release\n👤 seeds 💾 tamaño"), así el resto de Bambi no cambia.
-     * Solo con Real-Debrid: los torrents se resuelven en la Shield. Series: solo el episodio exacto (sin packs,
-     * que no sabrían qué archivo elegir).
+     * Buscadores propios: cada torrent encontrado se contrasta con las resoluciones de Torrentio
+     * para todas las cuentas configuradas. Si Torrentio no conoce el hash, solo se permite el
+     * fallback nativo de Real-Debrid o AllDebrid; nunca se etiqueta falsamente otro proveedor.
      */
     private suspend fun scraperStreams(p: SourceProvider, item: CatalogItem, streamId: String): List<StreamSource> {
-        // TPB entrega magnets que se resuelven con AllDebrid; Knaben y Nyaa usan Real-Debrid.
-        // La búsqueda no depende del proveedor preferido: solo de que exista la cuenta necesaria.
-        val requiredService = if (p == SourceProvider.THEPIRATEBAY) DebridService.ALLDEBRID else DebridService.REAL_DEBRID
-        if (store.getSecret(TokenStore.keyNameFor(requiredService.apiService)).isNullOrBlank()) return emptyList()
+        val configured = configuredDebridKeys()
+        if (configured.isEmpty()) return emptyList()
 
         val parts = streamId.split(':')
         val season = parts.getOrNull(1)?.toIntOrNull()
@@ -759,9 +756,52 @@ class CatalogRepositoryImpl @Inject constructor(
             }
         }
         Log.w("Catalog", "${p.title}: ${found.size} aceptadas de $seen (consultas: $allQueries)")
-        return found.distinctBy { it.infoHash }.mapNotNull { it.toStreamSource(item) }
+        val rawSources = found.distinctBy { it.infoHash }.mapNotNull { it.toStreamSource(item) }
             .map { if (season != null) it.copy(season = season, episode = episode) else it }
             .sortedByDescending { it.seeders ?: 0 }
+        if (rawSources.isEmpty()) return emptyList()
+
+        // Los addons Torrentio requieren IMDb; en búsquedas por título no hay ID válido para /stream.
+        val canBridge = !streamId.startsWith("title-search:", ignoreCase = true)
+        val hashes = rawSources.mapTo(HashSet()) { it.infoHash.lowercase() }
+        val bridged = if (canBridge) coroutineScope {
+            configured.map { (service, token) ->
+                async {
+                    runCatching {
+                        val type = if (item.type == MediaType.TV) "series" else "movie"
+                        torrentio.streamsWithConfig(torrentioConfig(service, token), type, streamId).streams
+                            .mapNotNull { it.toDebridSource(item, service) }
+                            .filter { it.infoHash.lowercase() in hashes }
+                    }.onFailure { Log.w("Catalog", "Torrentio bridge ${service.title} falló: ${it.message}") }
+                        .getOrDefault(emptyList())
+                }
+            }.awaitAll().flatten()
+        } else emptyList()
+
+        return rawSources.mapNotNull { raw ->
+            val match = bridged.asSequence()
+                .filter { it.infoHash.equals(raw.infoHash, ignoreCase = true) }
+                .maxByOrNull { if (it.isCached) 1 else 0 }
+            if (match != null) {
+                match.copy(
+                    id = raw.id,
+                    title = raw.title,
+                    quality = raw.quality,
+                    hdrType = raw.hdrType,
+                    sizeBytes = raw.sizeBytes,
+                    seeders = raw.seeders,
+                    languages = raw.languages,
+                    season = raw.season,
+                    episode = raw.episode,
+                )
+            } else {
+                // Estos dos proveedores tienen resolver de magnet nativo en D+.
+                val fallback = configured.firstOrNull { it.first == DebridService.REAL_DEBRID }
+                    ?: configured.firstOrNull { it.first == DebridService.ALLDEBRID }
+                fallback?.let { (service, _) -> raw.copy(debrid = service.title) }
+            }
+        }.distinctBy { "${it.infoHash.lowercase()}:${it.fileIdx ?: -1}" }
+
     }
 
     /**
