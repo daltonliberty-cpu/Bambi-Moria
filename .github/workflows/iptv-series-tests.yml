@@ -5,9 +5,11 @@ on:
   push:
     branches:
       - work/iptv-series-parser-hardening
+      - work/iptv-tdt-espana
   pull_request:
     branches:
       - work/iptv-series-parser-hardening
+      - work/iptv-owntv-redesign
   workflow_dispatch:
 
 permissions:
