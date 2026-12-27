@@ -130,7 +130,8 @@ class DebridLinkMagnetResolverImpl private constructor(
         val raw = response.body?.string().orEmpty()
         val json = runCatching { JSONObject(raw) }.getOrElse { throw IOException("Respuesta no válida de Debrid-Link") }
         if (!response.isSuccessful || !json.optBoolean("success", false)) {
-            val code = json.optString("error_id")
+            val code = json.optString("ERR")
+                .ifBlank { json.optString("error_id") }
                 .ifBlank { json.optString("errorId") }
                 .ifBlank { json.optString("error") }
                 .ifBlank { "HTTP ${response.code}" }
