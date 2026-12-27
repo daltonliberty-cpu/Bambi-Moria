@@ -65,7 +65,7 @@ class AllDebridMagnetResolverImpl private constructor(
         var keep = false
         try {
             var ready = uploaded.optBoolean("ready", false)
-            repeat(20) {
+            repeat(60) {
                 if (!ready) {
                     delay(pollDelayMs)
                     val status = post("/v4.1/magnet/status", key, listOf("id" to id.toString()))
