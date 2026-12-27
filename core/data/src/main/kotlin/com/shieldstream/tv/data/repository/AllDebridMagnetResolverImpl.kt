@@ -10,6 +10,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import okhttp3.FormBody
+import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONArray
 import org.json.JSONObject
@@ -19,14 +20,38 @@ import javax.inject.Singleton
 
 /** Resuelve magnets usando la clave AllDebrid ya almacenada en TokenStore. */
 @Singleton
-class AllDebridMagnetResolverImpl @Inject constructor(
-    private val store: TokenStore,
-    private val http: SubtitleHttp,
+class AllDebridMagnetResolverImpl private constructor(
+    private val apiKeyProvider: () -> String?,
+    private val client: OkHttpClient,
     private val linkResolver: AllDebridLinkResolver,
+    private val baseUrl: String,
+    private val pollDelayMs: Long,
 ) : AllDebridMagnetResolver {
+
+    @Inject
+    constructor(
+        store: TokenStore,
+        http: SubtitleHttp,
+        linkResolver: AllDebridLinkResolver,
+    ) : this(
+        { store.getSecret(TokenStore.keyNameFor(ApiService.ALLDEBRID)) },
+        http.client,
+        linkResolver,
+        "https://api.alldebrid.com",
+        1_500L,
+    )
+
+    internal constructor(
+        apiKeyProvider: () -> String?,
+        client: OkHttpClient,
+        linkResolver: AllDebridLinkResolver,
+        baseUrl: String,
+        pollDelayMs: Long = 0L,
+    ) : this(apiKeyProvider, client, linkResolver, baseUrl, pollDelayMs)
+
     override suspend fun resolve(source: StreamSource): String = withContext(Dispatchers.IO) {
-        val key = store.getSecret(TokenStore.keyNameFor(ApiService.ALLDEBRID))
-            ?.takeIf { it.isNotBlank() } ?: throw IllegalStateException("Configura la clave de AllDebrid en Ajustes")
+        val key = apiKeyProvider()?.takeIf { it.isNotBlank() }
+            ?: throw IllegalStateException("Configura la clave de AllDebrid en Ajustes")
         val magnet = source.magnet.takeIf { it.startsWith("magnet:", true) }
             ?: source.infoHash.takeIf { it.matches(Regex("(?i)^[a-f0-9]{40}$")) }
             ?: throw IOException("La fuente no contiene un magnet o hash válido")
@@ -41,7 +66,7 @@ class AllDebridMagnetResolverImpl @Inject constructor(
             var ready = uploaded.optBoolean("ready", false)
             repeat(20) {
                 if (!ready) {
-                    delay(1_500)
+                    delay(pollDelayMs)
                     val status = post("/v4.1/magnet/status", key, listOf("id" to id.toString()))
                     val magnetStatus = status.optJSONObject("data")?.optJSONArray("magnets")?.optJSONObject(0)
                         ?: throw IOException("AllDebrid no devolvió el estado del torrent")
@@ -99,7 +124,7 @@ class AllDebridMagnetResolverImpl @Inject constructor(
 
     private fun post(path: String, key: String, fields: List<Pair<String, String>>): JSONObject {
         val body = FormBody.Builder().apply { fields.forEach { (name, value) -> add(name, value) } }.build()
-        val request = Request.Builder().url("https://api.alldebrid.com$path")
+        val request = Request.Builder().url("${baseUrl.trimEnd('/')}$path")
             .header("Authorization", "Bearer $key").header("User-Agent", "D+ Android TV").post(body).build()
         http.client.newCall(request).execute().use { response ->
             val raw = response.body?.string().orEmpty()
