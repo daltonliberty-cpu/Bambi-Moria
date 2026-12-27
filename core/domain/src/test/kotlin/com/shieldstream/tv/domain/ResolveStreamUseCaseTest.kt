@@ -263,7 +263,7 @@ class ResolveStreamUseCaseTest {
     }
 
     @Test
-    fun premiumizeUsesNativeCacheOnlyResolverWhenTorrentioHasNoResolveUrl() = runBlocking {
+    fun premiumizeUsesNativeResolverWhenTorrentioHasNoResolveUrl() = runBlocking {
         val rd = FakeRealDebrid()
         val torrentio = FakeTorrentio()
         val premiumize = FakePremiumize()
