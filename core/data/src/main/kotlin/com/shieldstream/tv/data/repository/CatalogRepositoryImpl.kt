@@ -86,10 +86,20 @@ internal fun mergeDebridDuplicates(sources: List<StreamSource>): List<StreamSour
 internal fun hosterDebridVariants(
     source: StreamSource,
     configuredServices: List<DebridService>,
+    torboxCacheConfirmed: Boolean = false,
 ): List<StreamSource> = configuredServices
-    .filter { it == DebridService.REAL_DEBRID || it == DebridService.ALLDEBRID }
+    .filter {
+        it == DebridService.REAL_DEBRID || it == DebridService.ALLDEBRID ||
+            (it == DebridService.TORBOX && torboxCacheConfirmed)
+    }
     .distinct()
-    .map { service -> source.copy(id = "${source.id}:${service.shortName}", debrid = service.title) }
+    .map { service ->
+        source.copy(
+            id = "${source.id}:${service.shortName}",
+            debrid = service.title,
+            isCached = if (service == DebridService.TORBOX) true else source.isCached,
+        )
+    }
 
 internal fun mergeScraperDebridResults(
     rawSources: List<StreamSource>,
@@ -589,7 +599,9 @@ class CatalogRepositoryImpl @Inject constructor(
         // TorBox/Premiumize/Offcloud no se etiquetan aquí: sus rutas actuales son cache-only
         // para torrents y no se debe fingir que pueden resolver cualquier hoster.
         val moriaAccounts = configuredDebridKeys().filter {
-            it.first == DebridService.REAL_DEBRID || it.first == DebridService.ALLDEBRID
+            it.first == DebridService.REAL_DEBRID ||
+                it.first == DebridService.ALLDEBRID ||
+                it.first == DebridService.TORBOX
         }
         val moriaSources = if (!moria.isAvailable() || moriaAccounts.isEmpty()) {
             emptyList()
@@ -599,10 +611,18 @@ class CatalogRepositoryImpl @Inject constructor(
                     val links = if (item.type == MediaType.TV) {
                         episode?.let { moria.episodeLinks(item.id.toLongOrNull() ?: -1L, it.season, it.number) }.orEmpty()
                     } else moria.movieLinks(item.id.toLongOrNull() ?: -1L)
-                    links.flatMap { link ->
-                        val source = link.toMoriaHosterSource(item, BuildConfig.MORIA_AES_MATERIAL_B64)
-                            ?: return@flatMap emptyList()
-                        hosterDebridVariants(source, moriaAccounts.map { it.first })
+                    val baseSources = links.mapNotNull { it.toMoriaHosterSource(item, BuildConfig.MORIA_AES_MATERIAL_B64) }
+                    val torboxCachedHosters = if (moriaAccounts.any { it.first == DebridService.TORBOX }) {
+                        runCatching { torbox.cachedHosterLinks(baseSources.mapNotNull { it.debridLinkUrl }) }
+                            .onFailure { Log.w("Catalog", "TorBox hoster cache check falló: ${it.message}") }
+                            .getOrDefault(emptySet())
+                    } else emptySet()
+                    baseSources.flatMap { source ->
+                        hosterDebridVariants(
+                            source,
+                            moriaAccounts.map { it.first },
+                            torboxCacheConfirmed = source.debridLinkUrl in torboxCachedHosters,
+                        )
                     }
                 }
             }.onFailure { Log.w("Catalog", "Moria no pudo leer los enlaces: ${it.message}") }.getOrDefault(emptyList())
