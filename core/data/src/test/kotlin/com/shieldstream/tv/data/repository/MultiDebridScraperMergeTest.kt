@@ -112,8 +112,8 @@ class MultiDebridScraperMergeTest {
             ),
         )
 
-        assertEquals(listOf("Real-Debrid", "AllDebrid"), variants.map { it.debrid })
-        assertEquals(listOf("RD", "AD"), variants.map { it.id.substringAfterLast(':') })
+        assertEquals(listOf("Real-Debrid", "Premiumize", "AllDebrid", "Debrid-Link", "Offcloud"), variants.map { it.debrid })
+        assertEquals(listOf("RD", "PM", "AD", "DL", "OC"), variants.map { it.id.substringAfterLast(':') })
         assertTrue(variants.all { it.debridLinkUrl == original.debridLinkUrl })
     }
 
@@ -147,11 +147,11 @@ class MultiDebridScraperMergeTest {
     }
 
     @Test
-    fun moriaHosterLinksAreOmittedWhenNoSupportedHosterProviderIsConfigured() {
+    fun moriaHosterLinksAreOmittedWhenOnlyUncachedTorBoxIsConfigured() {
         val original = source("moria-host").copy(debridLinkUrl = "https://hoster.example/video")
         val variants = hosterDebridVariants(
             original,
-            listOf(DebridService.TORBOX, DebridService.PREMIUMIZE, DebridService.OFFCLOUD),
+            listOf(DebridService.TORBOX),
         )
         assertTrue(variants.isEmpty())
     }
