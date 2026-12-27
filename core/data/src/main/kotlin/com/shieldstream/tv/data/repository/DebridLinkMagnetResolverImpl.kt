@@ -29,7 +29,7 @@ class DebridLinkMagnetResolverImpl private constructor(
     @Inject
     constructor(store: TokenStore, http: SubtitleHttp) : this(
         { store.getSecret(TokenStore.keyNameFor(ApiService.DEBRID_LINK)) },
-        http.client, "https://debrid-link.com/api/v2", 3_000L, 60,
+        http.client, "https://debrid-link.com/api/v2", 5_000L, 120,
     )
 
     internal constructor(apiKey: String, client: OkHttpClient, baseUrl: String, pollDelayMs: Long, maxPolls: Int) :
