@@ -799,7 +799,7 @@ private fun SourceRow(source: StreamSource, blocked: Boolean, onClick: () -> Uni
         val sub = if (focused) Color.Black.copy(alpha = 0.7f) else Grey.copy(alpha = if (blocked) 0.5f else 1f)
         val debridLabel = when {
             source.pelisPlayUrl != null -> tr("Debrid propio de PeLis", "PeLis-managed Debrid")
-            !source.debrid.isNullOrBlank() -> source.debrid
+            !source.debrid.isNullOrBlank() -> source.debrid.orEmpty()
             source.provider.contains("AllDebrid", ignoreCase = true) -> "AllDebrid"
             source.provider.contains("Real-Debrid", ignoreCase = true) -> "Real-Debrid"
             source.provider.contains("TorBox", ignoreCase = true) -> "TorBox"
