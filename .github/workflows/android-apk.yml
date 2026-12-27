@@ -10,6 +10,7 @@ on:
       - fix/pelis-configuracion-por-usuario
       - work/iptv-series-parser-hardening
       - work/iptv-owntv-redesign
+      - work/multi-debrid-search
   pull_request:
     branches:
       - release/dplus73-iptv-final23
