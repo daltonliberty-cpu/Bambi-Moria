@@ -3,15 +3,11 @@ package com.shieldstream.tv.domain
 import com.shieldstream.tv.model.tr
 
 /**
- * Servicios debrid que Bambi sabe usar.
+ * Servicios Debrid que D+ puede utilizar. Las búsquedas de Torrentio y Comet consultan en paralelo
+ * todas las cuentas que tengan clave guardada; los buscadores de magnets mantienen sus rutas nativas
+ * cuando no ofrecen integración multi-cuenta. Los resolvers nativos cubren además TorBox, Premiumize, Offcloud y Debrid-Link.
  *
- *  - Real-Debrid: API propia de RD, directamente desde la Shield (la clave no sale de casa). Es el camino probado.
- *  - El resto: a través de la integración debrid de Torrentio (la misma que usa Stremio). Torrentio recibe la
- *    clave, marca qué fuentes están ya en la caché del servicio ("[TB+]", "[PM+]"…) y convierte cada fuente en un
- *    enlace /resolve/ que redirige al enlace directo del debrid. Así no hace falta una integración propia por
- *    servicio (que no se podría probar sin cuenta).
- *
- * [torrentioKey] y [shortName] son los que usa Torrentio (addon/moch/moch.js).
+ * [torrentioKey] y [shortName] son los identificadores que usan Torrentio y Comet.
  */
 enum class DebridService(
     val title: String,
@@ -27,7 +23,7 @@ enum class DebridService(
     OFFCLOUD("Offcloud", "offcloud", "OC", ApiService.OFFCLOUD),
     ;
 
-    /** true = se usa a través de Torrentio (todos menos Real-Debrid). */
+    /** true = admite búsquedas configuradas por servicio en Torrentio/Comet (todos menos Real-Debrid). */
     val viaTorrentio: Boolean get() = this != REAL_DEBRID
 
     companion object {
@@ -56,20 +52,20 @@ interface TorrentioLinkResolver {
 
 /**
  * Buscadores de fuentes (addons de Stremio). Se consultan a la vez los activados en Ajustes y en "Fuentes" sale
- * una sección por buscador. [torrentioStyle]: misma API que Torrentio (sirve con cualquier debrid); los demás solo
- * dan torrents (infoHash) y solo valen con Real-Debrid, que los resuelve desde la Shield.
+ * una sección por buscador. Los que devuelven magnets se contrastan con todas las cuentas Debrid configuradas:
+ * Torrentio genera enlaces específicos por cuenta y los demás usan el resolver nativo del proveedor asignado.
  */
 enum class SourceProvider(val title: String, val baseUrl: String?, val torrentioStyle: Boolean) {
     PEERFLIX("Peerflix", "https://addon.peerflix.mov", false),
     TORRENTIO("Torrentio", "https://torrentio.strem.fun", true),
     /**
      * Addon de Stremio en español: DonTorrent, MejorTorrent, Wolfmax4k… (castellano de verdad) y algo en inglés.
-     * Ahora responde en addon.peerflix.mov (26-oct-2026; el 24-oct no). Sin clave: da infoHash y se resuelve con
-     * AllDebrid mediante su API de magnets; no pasa por Real-Debrid.
+     * Los magnets se contrastan con todas las cuentas Debrid mediante Torrentio; si no hay coincidencia,
+     * se asigna una cuenta configurada y se usa su resolver nativo para descargar si hace falta.
      */
     // KnightCrawler (ElfHosted) y ThePirateBay+ se probaron en la Shield (24-oct-2026) y no responden como addon
     // (HTML, dominio inexistente): fuera. Cualquier otro va por el addon propio.
-    /** Buscadores propios de Bambi (como los scrapers de Kodi): consultan la web directamente. Solo Real-Debrid. */
+    /** Buscadores propios: consultan la web y contrastan los hashes encontrados con todas las cuentas Debrid. */
     /** Metabuscador (1337x, TPB, Nyaa, TorrentGalaxy…): el equivalente a los scrapers de CocoScrapers en uno. */
     KNABEN("Knaben", "https://api.knaben.org", false),
     THEPIRATEBAY("The Pirate Bay", "https://apibay.org", false),
@@ -78,7 +74,7 @@ enum class SourceProvider(val title: String, val baseUrl: String?, val torrentio
     // TorrentGalaxy (ya no pone magnets en la lista) y EZTV (403, Cloudflare) se quitaron el 25-oct-2026.
     /** Solo anime (con otros títulos mezclaba, p. ej., "Lupin III" en "Lupin"). */
     NYAA("Nyaa", "https://nyaa.si", false),
-    /** Como en CocoScrapers: Comet con tu token de Real-Debrid (sale hacia comet.elfhosted.com). */
+    /** Comet se consulta una vez por cada cuenta Debrid configurada. */
     COMET("Comet", "https://comet.elfhosted.com", false),
     /** Addon propio del usuario (AIOStreams, Comet, MediaFusion…): su URL en Ajustes → Otros servicios. */
     AIOSTREAMS(tr("Addon de Stremio", "Stremio addon"), null, false),
@@ -101,4 +97,11 @@ interface AllDebridLinkResolver {
 interface AllDebridMagnetResolver {
     suspend fun resolve(source: com.shieldstream.tv.model.StreamSource): String
     suspend fun resolvePelis(url: String): String
+}
+
+
+/** Añade un magnet o enlace a la seedbox Debrid-Link y espera a que sus archivos estén listos. */
+interface DebridLinkMagnetResolver {
+    suspend fun resolve(source: com.shieldstream.tv.model.StreamSource): String
+    suspend fun resolveHoster(url: String, source: com.shieldstream.tv.model.StreamSource): String
 }
