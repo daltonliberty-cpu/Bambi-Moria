@@ -49,6 +49,30 @@ class DebridLinkMagnetResolverImplTest {
     }
 
     @Test
+    fun unlocksMoriaHosterWithDownloaderAddInsteadOfSeedbox() = runBlocking {
+        MockWebServer().use { server ->
+            server.enqueue(MockResponse().setBody(
+                """{"success":true,"value":{"name":"Film.mkv","downloadUrl":"https://cdn.example/film.mkv","size":1000}}""",
+            ))
+            server.start()
+            val resolver = DebridLinkMagnetResolverImpl("secret", OkHttpClient(), server.url("/api/v2").toString().trimEnd('/'), 1L, 2)
+
+            assertEquals(
+                "https://cdn.example/film.mkv",
+                resolver.resolveHoster("https://hoster.example/file", source()),
+            )
+
+            val unlock = server.takeRequest()
+            assertEquals("/api/v2/downloader/add", unlock.path)
+            assertEquals("POST", unlock.method)
+            assertEquals("Bearer secret", unlock.getHeader("Authorization"))
+            val body = org.json.JSONObject(unlock.body.readUtf8())
+            assertEquals("https://hoster.example/file", body.getString("url"))
+            assertEquals(1, server.requestCount)
+        }
+    }
+
+    @Test
     fun reportsFailureWhenSeedboxCannotCompleteTorrent() = runBlocking {
         MockWebServer().use { server ->
             server.enqueue(MockResponse().setBody("""{"success":true,"value":{"id":"torrent-8"}}"""))
