@@ -27,6 +27,7 @@ class DebridAccountKeyValidator private constructor(
             ApiService.PREMIUMIZE to "https://www.premiumize.me/api/account/info",
             ApiService.ALLDEBRID to "https://api.alldebrid.com/v4/user",
             ApiService.OFFCLOUD to "https://offcloud.com/api/account/info",
+            ApiService.DEBRID_LINK to "https://debrid-link.com/api/v2/account/infos",
         ),
     )
 
@@ -37,6 +38,7 @@ class DebridAccountKeyValidator private constructor(
             ApiService.PREMIUMIZE to "$baseUrl/api/account/info",
             ApiService.ALLDEBRID to "$baseUrl/v4/user",
             ApiService.OFFCLOUD to "$baseUrl/api/account/info",
+            ApiService.DEBRID_LINK to "$baseUrl/api/v2/account/infos",
         ),
     )
 
@@ -87,6 +89,11 @@ class DebridAccountKeyValidator private constructor(
                                 ?.let { tr("Conectado · $it", "Connected · $it") }
                                 ?: tr("Conectado a AllDebrid", "Connected to AllDebrid"))
                         }
+                    }
+                    ApiService.DEBRID_LINK -> {
+                        if (!json.optBoolean("success", false) || json.optJSONObject("value") == null) {
+                            KeyCheck.Invalid(json.optString("error").ifBlank { tr("Debrid-Link no ha validado la clave", "Debrid-Link did not validate the key") })
+                        } else KeyCheck.Valid(tr("Conectado a Debrid-Link", "Connected to Debrid-Link"))
                     }
                     ApiService.OFFCLOUD -> {
                         val error = json.optString("error")
