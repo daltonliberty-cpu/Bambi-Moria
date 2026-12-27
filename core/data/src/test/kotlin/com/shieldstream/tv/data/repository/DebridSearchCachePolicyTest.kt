@@ -22,21 +22,22 @@ class DebridSearchCachePolicyTest {
     )
 
     @Test
-    fun cacheOnlyProvidersExposeOnlyConfirmedCachedSources() {
+    fun everyProviderKeepsUncachedAlternativesForItsNativeDownloader() {
         val cached = source("cached", true)
         val uncached = source("uncached", false)
         val results = listOf(cached, uncached)
 
         listOf(DebridService.TORBOX, DebridService.PREMIUMIZE, DebridService.OFFCLOUD).forEach { service ->
-            assertEquals(service.title, listOf(cached), results.filterForDebridCachePolicy(service))
+            assertEquals(service.title, results, results.filterForDebridCachePolicy(service))
         }
     }
 
     @Test
-    fun realDebridAndAllDebridKeepUncachedAlternatives() {
+    fun allDebridProvidersKeepUncachedAlternatives() {
         val results = listOf(source("cached", true), source("uncached", false))
 
         assertEquals(results, results.filterForDebridCachePolicy(DebridService.REAL_DEBRID))
         assertEquals(results, results.filterForDebridCachePolicy(DebridService.ALLDEBRID))
+        assertEquals(results, results.filterForDebridCachePolicy(DebridService.DEBRID_LINK))
     }
 }
