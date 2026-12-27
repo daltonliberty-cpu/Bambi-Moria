@@ -787,7 +787,7 @@ class CatalogRepositoryImpl @Inject constructor(
                         .map { it.copy(debrid = service.title) }
                 }.onFailure { Log.w("Catalog", "Comet/${service.title} falló: ${it.message}") }.getOrDefault(emptyList())
             }
-        }.awaitAll().flatten().distinctBy { "${it.infoHash}:${it.fileIdx}:${it.debrid}" }
+        }.awaitAll().flatten().let(::mergeDebridDuplicates)
     }
 
     /** Todas las claves Debrid guardadas; no existe proveedor preferido en las búsquedas. */
@@ -796,6 +796,20 @@ class CatalogRepositoryImpl @Inject constructor(
             store.getSecret(TokenStore.keyNameFor(service.apiService))
                 ?.takeIf { it.isNotBlank() }
                 ?.let { service to it }
+        }
+
+    /**
+     * Una release encontrada en varias cuentas se muestra una sola vez. Se prioriza la cuenta
+     * que la tiene cacheada y se conserva la lista de proveedores que la ofrecen.
+     */
+    private fun mergeDebridDuplicates(sources: List<StreamSource>): List<StreamSource> =
+        sources.groupBy { "${it.infoHash.lowercase()}:${it.fileIdx ?: -1}" }.values.map { matches ->
+            val preferred = matches.maxByOrNull { if (it.isCached) 1 else 0 } ?: matches.first()
+            val services = matches.mapNotNull { it.debrid }.distinct()
+            preferred.copy(
+                debrid = services.takeIf { it.isNotEmpty() }?.joinToString(" + ") ?: preferred.debrid,
+                isCached = matches.any { it.isCached },
+            )
         }
 
     /**
