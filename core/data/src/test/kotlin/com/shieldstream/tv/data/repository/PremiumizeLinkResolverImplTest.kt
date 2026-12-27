@@ -98,6 +98,76 @@ class PremiumizeLinkResolverImplTest {
         }
     }
 
+    @Test
+    fun fileIdxSelectsOriginalContentPositionWhenSeveralVideosExist() = runBlocking {
+        MockWebServer().use { server ->
+            server.enqueue(MockResponse().setBody(
+                JSONObject().put("status", "success").put(
+                    "content", JSONArray()
+                        .put(JSONObject().put("path", "readme.nfo").put("link", "https://cdn.example/readme"))
+                        .put(JSONObject().put("path", "Season 01/Episode 01.mkv").put("link", "https://cdn.example/ep1").put("size", 1000))
+                        .put(JSONObject().put("path", "Season 01/Episode 02.mkv").put("link", "https://cdn.example/ep2").put("size", 2000)),
+                ).toString(),
+            ))
+            server.start()
+
+            assertEquals(
+                "https://cdn.example/ep2",
+                resolver(server).resolve(source().copy(fileIdx = 2, fileName = "missing.mkv")),
+            )
+            assertEquals("/api/transfer/directdl", server.takeRequest().path)
+            assertEquals(1, server.requestCount)
+        }
+    }
+
+    @Test
+    fun deletesTransferWhenPremiumizeReportsDownloadError() = runBlocking {
+        MockWebServer().use { server ->
+            server.enqueue(MockResponse().setBody("""{"status":"error","message":"not cached"}"""))
+            server.enqueue(MockResponse().setBody("""{"status":"success","id":"transfer-failed"}"""))
+            server.enqueue(MockResponse().setBody("""{"status":"success","transfers":[{"id":"transfer-failed","status":"error","message":"source unavailable"}]}"""))
+            server.enqueue(MockResponse().setBody("""{"status":"success"}"""))
+            server.start()
+
+            val error = runCatching {
+                PremiumizeLinkResolverImpl("test-api-key", OkHttpClient(), server.url("/").toString().trimEnd('/'), 0L, 2)
+                    .resolve(source())
+            }.exceptionOrNull()
+
+            assertTrue(error?.message.orEmpty().contains("source unavailable"))
+            assertEquals("/api/transfer/directdl", server.takeRequest().path)
+            assertEquals("/api/transfer/create", server.takeRequest().path)
+            assertEquals("/api/transfer/list", server.takeRequest().path)
+            val delete = server.takeRequest()
+            assertEquals("/api/transfer/delete", delete.path)
+            assertTrue(delete.body.readUtf8().contains("id=transfer-failed"))
+            assertEquals(4, server.requestCount)
+        }
+    }
+
+    @Test
+    fun deletesTransferWhenPollingTimesOut() = runBlocking {
+        MockWebServer().use { server ->
+            server.enqueue(MockResponse().setBody("""{"status":"error","message":"not cached"}"""))
+            server.enqueue(MockResponse().setBody("""{"status":"success","id":"transfer-timeout"}"""))
+            server.enqueue(MockResponse().setBody("""{"status":"success","transfers":[{"id":"transfer-timeout","status":"running","progress":0.2}]}"""))
+            server.enqueue(MockResponse().setBody("""{"status":"success"}"""))
+            server.start()
+
+            val error = runCatching {
+                PremiumizeLinkResolverImpl("test-api-key", OkHttpClient(), server.url("/").toString().trimEnd('/'), 0L, 1)
+                    .resolve(source())
+            }.exceptionOrNull()
+
+            assertTrue(error?.message.orEmpty().contains("Se agotó el tiempo"))
+            assertEquals("/api/transfer/directdl", server.takeRequest().path)
+            assertEquals("/api/transfer/create", server.takeRequest().path)
+            assertEquals("/api/transfer/list", server.takeRequest().path)
+            assertEquals("/api/transfer/delete", server.takeRequest().path)
+            assertEquals(4, server.requestCount)
+        }
+    }
+
     private fun resolver(server: MockWebServer) = PremiumizeLinkResolverImpl(
         apiKey = "test-api-key",
         client = OkHttpClient(),
