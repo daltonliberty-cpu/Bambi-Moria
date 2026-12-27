@@ -44,13 +44,9 @@ class XtreamIptvRepositoryImpl @Inject constructor(
     override val hasSecondaryPlaylist: Boolean
         get() = secondaryPlaylistFile().isFile
 
+    // La lista TDT España integrada permite abrir Directos sin configurar una lista propia.
     override val isConfigured: Boolean
-        get() = !secrets.getSecret(KEY_PLAYLIST_URL).isNullOrBlank() ||
-            (!secrets.getSecret(KEY_SERVER).isNullOrBlank() &&
-                !secrets.getSecret(KEY_USERNAME).isNullOrBlank() &&
-                !secrets.getSecret(KEY_PASSWORD).isNullOrBlank()) ||
-            getPlaylistSources().isNotEmpty() ||
-            true // La lista TDT España viene integrada de fábrica.
+        get() = true
 
     override suspend fun saveCredentials(server: String, username: String, password: String) {
         val normalized = normalizeServer(server)
