@@ -49,7 +49,8 @@ class XtreamIptvRepositoryImpl @Inject constructor(
             (!secrets.getSecret(KEY_SERVER).isNullOrBlank() &&
                 !secrets.getSecret(KEY_USERNAME).isNullOrBlank() &&
                 !secrets.getSecret(KEY_PASSWORD).isNullOrBlank()) ||
-            getPlaylistSources().isNotEmpty()
+            getPlaylistSources().isNotEmpty() ||
+            true // La lista TDT España viene integrada de fábrica.
 
     override suspend fun saveCredentials(server: String, username: String, password: String) {
         val normalized = normalizeServer(server)
@@ -203,6 +204,15 @@ class XtreamIptvRepositoryImpl @Inject constructor(
                 }.let(categories::addAll)
         }
         val playlistChannels = mutableListOf<IptvChannel>()
+        // Fuente pública fija: TDT España. Independiente de las listas del usuario.
+        runCatching { loadPlaylist(TDT_ESPAÑA_URL) }.onSuccess { channels ->
+            playlistChannels += channels.map { channel ->
+                channel.copy(
+                    id = "tdtes:${channel.id}",
+                    categoryId = "TDT España · " + (channel.categoryId ?: "Sin grupo"),
+                )
+            }
+        }
         val primaryUrl = secrets.getSecret(KEY_PLAYLIST_URL)?.takeIf(String::isNotBlank)
         if (primaryUrl != null) {
             runCatching { loadPlaylist(primaryUrl) }.onSuccess { playlistChannels += it.map { channel ->
@@ -282,6 +292,14 @@ class XtreamIptvRepositoryImpl @Inject constructor(
 
     override suspend fun getLiveChannels(): List<IptvChannel> = withContext(Dispatchers.IO) {
         val channels = mutableListOf<IptvChannel>()
+        // Canales TDT españoles disponibles de fábrica, sin configuración ni QR.
+        val tdtChannels = runCatching { loadPlaylist(TDT_ESPAÑA_URL) }.getOrElse { emptyList() }
+        channels += tdtChannels.map { channel ->
+            channel.copy(
+                id = "tdtes:${channel.id}",
+                categoryId = "TDT España · " + (channel.categoryId ?: "Sin grupo"),
+            )
+        }
         val primaryUrl = secrets.getSecret(KEY_PLAYLIST_URL)?.takeIf(String::isNotBlank)
         if (primaryUrl != null) {
             val loaded = loadPlaylist(primaryUrl)
@@ -523,6 +541,7 @@ class XtreamIptvRepositoryImpl @Inject constructor(
         const val KEY_PLAYLIST_URL = "iptv_playlist_url"
         const val KEY_EXTRA_PLAYLISTS = "iptv_extra_playlist_sources"
         const val SECONDARY_PLAYLIST_FILE = "amigokikito.m3u"
+        const val TDT_ESPAÑA_URL = "https://cdn.jsdelivr.net/gh/FreakinGuns/listacanalestdtiptv@main/lista.m3u"
         const val PLAYLIST_CACHE_MILLIS = 30_000L
         val ATTRIBUTE_REGEX = Regex("([A-Za-z0-9_-]+)=\"([^\"]*)\"")
         val BLOCKED_HEADERS = setOf("host", "content-length", "connection", "transfer-encoding")
