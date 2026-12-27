@@ -57,6 +57,7 @@ class ResolveStreamUseCaseTest {
 
     private class FakePremiumize : PremiumizeLinkResolver {
         var calls = 0
+        override suspend fun cachedHashes(infoHashes: List<String>) = infoHashes.toSet()
         override suspend fun resolve(source: StreamSource): String {
             calls++
             return "https://premiumize.example/video.mkv"
