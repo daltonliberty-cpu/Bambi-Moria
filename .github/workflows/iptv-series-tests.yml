@@ -6,6 +6,7 @@ on:
     branches:
       - work/iptv-series-parser-hardening
       - work/iptv-tdt-espana
+      - work/iptv-tdt-bulk-hide
   pull_request:
     branches:
       - work/iptv-series-parser-hardening
