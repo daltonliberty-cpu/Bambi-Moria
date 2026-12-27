@@ -44,6 +44,17 @@ class ResolveStreamUseCase(
             return@flow
         }
 
+        // Otros debrids (TorBox, Premiumize…): Torrentio convierte su enlace /resolve/ en el enlace directo.
+        source.resolveUrl?.let { url ->
+            val service = source.debrid ?: tr("el servicio debrid", "the debrid service")
+            emit(ResolveState.Progress(tr("Pidiendo el enlace a $service…", "Requesting the link from $service…")))
+            when (val link = torrentio.resolve(url, service)) {
+                is DebridLink.Ready -> emit(ResolveState.Ready(link.url))
+                is DebridLink.Problem -> emit(ResolveState.Failed(link.message, notCached = link.notCached))
+            }
+            return@flow
+        }
+
         // Peerflix y The Pirate Bay son torrents puros: no deben caer nunca en el flujo de Real-Debrid.
         if (source.sourceProvider == "PEERFLIX" || source.sourceProvider == "THEPIRATEBAY") {
             emit(ResolveState.Progress(tr("Comprobando torrent con AllDebrid…", "Checking torrent with AllDebrid…")))
@@ -55,17 +66,6 @@ class ResolveStreamUseCase(
         source.debridLinkUrl?.let { url ->
             emit(ResolveState.Progress(tr("Desbloqueando enlace con AllDebrid…", "Unlocking link with AllDebrid…")))
             emit(ResolveState.Ready(allDebrid.resolve(url)))
-            return@flow
-        }
-
-        // Otros debrids (TorBox, Premiumize…): Torrentio convierte su enlace /resolve/ en el enlace directo.
-        source.resolveUrl?.let { url ->
-            val service = source.debrid ?: tr("el servicio debrid", "the debrid service")
-            emit(ResolveState.Progress(tr("Pidiendo el enlace a $service…", "Requesting the link from $service…")))
-            when (val link = torrentio.resolve(url, service)) {
-                is DebridLink.Ready -> emit(ResolveState.Ready(link.url))
-                is DebridLink.Problem -> emit(ResolveState.Failed(link.message, notCached = link.notCached))
-            }
             return@flow
         }
 
