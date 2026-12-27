@@ -25,22 +25,14 @@ class ResolveStreamUseCase(
     private val premiumize: PremiumizeLinkResolver,
     private val torbox: TorBoxLinkResolver,
     private val offcloud: OffcloudLinkResolver,
+    private val debridLink: DebridLinkMagnetResolver? = null,
 ) {
     operator fun invoke(source: StreamSource): Flow<ResolveState> = flow {
-        // Debrid-Link no está autorizado como proveedor de búsqueda ni de resolución en D+.
-        if (source.debrid.equals("Debrid-Link", ignoreCase = true)) {
-            emit(ResolveState.Failed(
-                tr("Debrid-Link no está habilitado como proveedor en D+.", "Debrid-Link is not enabled as a provider in D+."),
-                notCached = false,
-            ))
-            return@flow
-        }
-
         // Estos proveedores quedan limitados a resultados que ya están cacheados.
         // Aplicar la protección antes de directUrl y pelisPlayUrl evita saltarse el control
         // mediante un enlace directo procedente de un addon.
         val cacheOnlyProvider = source.debrid?.lowercase() in setOf(
-            "debrid-link", "torbox", "premiumize", "offcloud",
+            "torbox", "premiumize", "offcloud",
         )
         if (cacheOnlyProvider && !source.isCached) {
             val provider = source.debrid.orEmpty()
@@ -49,6 +41,13 @@ class ResolveStreamUseCase(
                     "$provider can only play already cached sources; no download was started."),
                 notCached = true,
             ))
+            return@flow
+        }
+
+        if (source.debrid.equals("Debrid-Link", ignoreCase = true)) {
+            val resolver = debridLink ?: error(tr("Debrid-Link no está disponible. Comprueba su clave API.", "Debrid-Link is unavailable. Check its API key."))
+            emit(ResolveState.Progress(tr("Enviando torrent a Debrid-Link…", "Sending torrent to Debrid-Link…")))
+            emit(ResolveState.Ready(resolver.resolve(source)))
             return@flow
         }
 
