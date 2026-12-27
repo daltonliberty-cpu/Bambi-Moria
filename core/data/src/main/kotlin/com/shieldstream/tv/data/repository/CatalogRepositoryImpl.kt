@@ -962,13 +962,48 @@ class CatalogRepositoryImpl @Inject constructor(
             }
         }
 
-        // Los addons no configurables conservan su ruta nativa: Peerflix usa AllDebrid;
-        // los buscadores propios usan Real-Debrid. No se inventan URLs /resolve/ para ellos.
-        val service = if (p == SourceProvider.PEERFLIX || p == SourceProvider.THEPIRATEBAY)
-            DebridService.ALLDEBRID else DebridService.REAL_DEBRID
-        if (store.getSecret(TokenStore.keyNameFor(service.apiService)).isNullOrBlank()) return emptyList()
         val streams = torrentio.streamsAt("$base/stream/$type/$streamId.json")
-        return streams.streams.mapNotNull { it.toStreamSource(item) }
+        val rawSources = streams.streams.mapNotNull { it.toStreamSource(item) }
+        if (p != SourceProvider.PEERFLIX || rawSources.isEmpty()) return rawSources
+
+        // Peerflix entrega magnets sin proveedor. Los contrastamos con Torrentio para TODAS
+        // las cuentas guardadas; así no queda limitado a AllDebrid. Si no hay coincidencia,
+        // solo se conserva el fallback nativo de AllDebrid cuando esa cuenta está configurada.
+        val configured = configuredDebridKeys()
+        if (configured.isEmpty()) return emptyList()
+        val hashes = rawSources.mapTo(HashSet()) { it.infoHash.lowercase() }
+        val bridged = coroutineScope {
+            configured.map { (service, token) ->
+                async {
+                    runCatching {
+                        val config = listOfNotNull(language, torrentioConfig(service, token)).joinToString("|")
+                        torrentio.streamsWithConfig(config, type, streamId).streams
+                            .mapNotNull { it.toDebridSource(item, service) }
+                            .filter { it.infoHash.lowercase() in hashes }
+                    }.onFailure { Log.w("Catalog", "Peerflix/Torrentio ${service.title} falló: ${it.message}") }
+                        .getOrDefault(emptyList())
+                }
+            }.awaitAll().flatten()
+        }
+        val allDebridAvailable = configured.any { it.first == DebridService.ALLDEBRID }
+        return rawSources.mapNotNull { raw ->
+            val match = bridged.asSequence()
+                .filter { it.infoHash.equals(raw.infoHash, ignoreCase = true) }
+                .maxByOrNull { if (it.isCached) 1 else 0 }
+            when {
+                match != null -> match.copy(
+                    id = raw.id,
+                    title = raw.title,
+                    quality = raw.quality,
+                    hdrType = raw.hdrType,
+                    sizeBytes = raw.sizeBytes,
+                    seeders = raw.seeders,
+                    languages = raw.languages,
+                )
+                allDebridAvailable -> raw.copy(debrid = DebridService.ALLDEBRID.title)
+                else -> null
+            }
+        }.distinctBy { "${it.infoHash.lowercase()}:${it.fileIdx ?: -1}" }
     }
 
     /** Fuente de Torrentio con debrid: hash y fileIdx salen del enlace /resolve/; "[TB+]" = está en la caché. */
