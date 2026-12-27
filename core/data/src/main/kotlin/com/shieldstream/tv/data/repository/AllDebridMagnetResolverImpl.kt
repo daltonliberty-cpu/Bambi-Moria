@@ -65,7 +65,8 @@ class AllDebridMagnetResolverImpl private constructor(
         var keep = false
         try {
             var ready = uploaded.optBoolean("ready", false)
-            // Igual que el resto de proveedores: permitir hasta 10 minutos para completar la descarga.\n            repeat(120) {
+            // Igual que el resto de proveedores: permitir hasta 10 minutos para completar la descarga.
+            repeat(120) {
                 if (!ready) {
                     delay(pollDelayMs)
                     val status = post("/v4.1/magnet/status", key, listOf("id" to id.toString()))
