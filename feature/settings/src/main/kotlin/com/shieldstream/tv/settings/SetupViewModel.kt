@@ -96,13 +96,29 @@ class SetupViewModel @Inject constructor(
         }
     }
 
-    /** Guarda el proveedor elegido y solo entonces avanza a la pantalla para introducir su clave. */
+    /** Abre la pantalla para configurar la clave del proveedor elegido. */
     fun chooseDebrid(service: DebridService) {
         if (step.value != SetupStep.DEBRID) return
         error.value = null
         viewModelScope.launch {
             settings.setDebridService(service)
             step.value = SetupStep.DEBRID_KEY
+        }
+    }
+
+    /** Tras guardar una cuenta, vuelve al selector para poder añadir más proveedores. */
+    fun backToDebrid() {
+        if (step.value == SetupStep.DEBRID_KEY) {
+            error.value = null
+            step.value = SetupStep.DEBRID
+        }
+    }
+
+    /** Termina la configuración Debrid y continúa con los subtítulos opcionales. */
+    fun continueDebrid() {
+        if (step.value == SetupStep.DEBRID) {
+            error.value = null
+            step.value = SetupStep.SUBDL
         }
     }
 
