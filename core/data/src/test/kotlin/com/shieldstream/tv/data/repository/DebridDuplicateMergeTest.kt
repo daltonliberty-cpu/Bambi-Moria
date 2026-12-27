@@ -68,11 +68,11 @@ class DebridDuplicateMergeTest {
         )
         val variants = hosterDebridVariants(
             original,
-            listOf(DebridService.REAL_DEBRID, DebridService.ALLDEBRID, DebridService.DEBRID_LINK),
+            listOf(DebridService.REAL_DEBRID, DebridService.PREMIUMIZE, DebridService.ALLDEBRID, DebridService.DEBRID_LINK, DebridService.OFFCLOUD),
         )
 
         assertEquals(
-            setOf("Real-Debrid", "AllDebrid"),
+            setOf("Real-Debrid", "Premiumize", "AllDebrid", "Debrid-Link", "Offcloud"),
             variants.mapNotNull { it.debrid }.toSet(),
         )
         assertTrue(variants.all { it.debridLinkUrl == "https://hoster.example/file" })
