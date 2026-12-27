@@ -100,7 +100,7 @@ class MultiDebridScraperMergeTest {
             debrid = null,
         )
 
-        val variants = moriaHosterDebridVariants(
+        val variants = hosterDebridVariants(
             original,
             listOf(
                 DebridService.REAL_DEBRID,
@@ -119,7 +119,7 @@ class MultiDebridScraperMergeTest {
     @Test
     fun moriaHosterLinksAreOmittedWhenNoSupportedHosterProviderIsConfigured() {
         val original = source("moria-host").copy(debridLinkUrl = "https://hoster.example/video")
-        val variants = moriaHosterDebridVariants(
+        val variants = hosterDebridVariants(
             original,
             listOf(DebridService.TORBOX, DebridService.PREMIUMIZE, DebridService.OFFCLOUD),
         )
