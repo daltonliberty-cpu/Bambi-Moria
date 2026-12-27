@@ -33,6 +33,19 @@ class MultiDebridScraperMergeTest {
     )
 
     @Test
+    fun mergeDebridDuplicatesKeepsSameHashForDifferentServicesAndPrefersCachedWithinService() {
+        val raw = source("release", "AllDebrid", false)
+        val alldebridCached = source("release-ad-cached", "AllDebrid", true)
+        val torbox = source("release-torbox", "TorBox", true)
+
+        val result = mergeDebridDuplicates(listOf(raw, alldebridCached, torbox))
+
+        assertEquals(2, result.size)
+        assertTrue(result.single { it.debrid == "AllDebrid" }.isCached)
+        assertTrue(result.single { it.debrid == "TorBox" }.isCached)
+    }
+
+    @Test
     fun cachedTorrentioBridgeKeepsExactProviderAndScraperMetadata() {
         val raw = source("scraper-release")
         val bridged = source("torrentio-release", "Premiumize", true, hash.uppercase())
