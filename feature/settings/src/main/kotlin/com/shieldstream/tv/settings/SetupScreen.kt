@@ -183,7 +183,7 @@ private fun ColumnScope.DebridChoiceStep(
             textAlign = TextAlign.Center,
         )
         Spacer(Modifier.height(24.dp))
-        DebridService.entries.chunked(3).forEachIndexed { rowIndex, services ->
+        DebridService.entries.filterNot { it == DebridService.DEBRID_LINK }.chunked(3).forEachIndexed { rowIndex, services ->
             Row(horizontalArrangement = Arrangement.spacedBy(14.dp), modifier = Modifier.padding(vertical = 7.dp)) {
                 services.forEachIndexed { index, service ->
                     TvButton(
@@ -226,9 +226,7 @@ private fun debridSteps(debrid: DebridService): List<String> = when (debrid) {
         tr("Cópiala y escríbela aquí.", "Copy it and type it here."),
     )
     DebridService.DEBRID_LINK -> listOf(
-        tr("Entra en debrid-link.com con tu cuenta.", "Sign in at debrid-link.com."),
-        tr("Abre la página de la clave de API (debrid-link.com/webapp/apikey).", "Open the API key page (debrid-link.com/webapp/apikey)."),
-        tr("Cópiala y escríbela aquí.", "Copy it and type it here."),
+        tr("Debrid-Link no está habilitado como proveedor en D+.", "Debrid-Link is not enabled as a provider in D+."),
     )
     DebridService.OFFCLOUD -> listOf(
         tr("Entra en offcloud.com con tu cuenta.", "Sign in at offcloud.com."),
