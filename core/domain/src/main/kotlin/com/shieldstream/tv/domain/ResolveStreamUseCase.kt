@@ -118,21 +118,21 @@ class ResolveStreamUseCase(
             return@flow
         }
 
-        // TorBox solo añade el torrent cuando ya está cacheado; nunca inicia una descarga no cacheada.
+        // TorBox comprueba la caché y, si falta, crea el torrent y espera a que termine la descarga.
         if (source.debrid.equals("TorBox", ignoreCase = true)) {
             emit(ResolveState.Progress(tr("Comprobando caché de TorBox…", "Checking TorBox cache…")))
             emit(ResolveState.Ready(torbox.resolve(source)))
             return@flow
         }
 
-        // Premiumize dispone de caché-check y directdl: no se crea una transferencia ni se inicia una descarga.
+        // Premiumize usa directdl si está cacheado; si no, crea una transferencia y espera a que termine.
         if (source.debrid.equals("Premiumize", ignoreCase = true)) {
             emit(ResolveState.Progress(tr("Comprobando caché de Premiumize…", "Checking Premiumize cache…")))
             emit(ResolveState.Ready(premiumize.resolve(source)))
             return@flow
         }
 
-        // Offcloud usa exclusivamente cache/info + cache/download; nunca llama a cloud ni encola torrents.
+        // Offcloud usa la caché si existe y, si no, encola el magnet en Cloud y espera al archivo.
         if (source.debrid.equals("Offcloud", ignoreCase = true)) {
             emit(ResolveState.Progress(tr("Comprobando caché de Offcloud…", "Checking Offcloud cache…")))
             emit(ResolveState.Ready(offcloud.resolve(source)))
