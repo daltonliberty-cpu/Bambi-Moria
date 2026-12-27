@@ -94,7 +94,7 @@ class MultiDebridScraperMergeTest {
     }
 
     @Test
-    fun moriaHosterLinksCreateRealDebridAllDebridAndDebridLinkVariants() {
+    fun moriaHosterLinksCreateOnlySupportedHosterResolverVariants() {
         val original = source("moria-host", provider = null).copy(
             debridLinkUrl = "https://hoster.example/video",
             debrid = null,
@@ -112,8 +112,8 @@ class MultiDebridScraperMergeTest {
             ),
         )
 
-        assertEquals(listOf("Real-Debrid", "AllDebrid", "Debrid-Link"), variants.map { it.debrid })
-        assertEquals(listOf("RD", "AD", "DL"), variants.map { it.id.substringAfterLast(':') })
+        assertEquals(listOf("Real-Debrid", "AllDebrid"), variants.map { it.debrid })
+        assertEquals(listOf("RD", "AD"), variants.map { it.id.substringAfterLast(':') })
         assertTrue(variants.all { it.debridLinkUrl == original.debridLinkUrl })
     }
 
