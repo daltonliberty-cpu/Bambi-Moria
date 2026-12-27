@@ -94,7 +94,7 @@ class MultiDebridScraperMergeTest {
     }
 
     @Test
-    fun moriaHosterLinksCreateOnlyRealDebridAndAllDebridVariants() {
+    fun moriaHosterLinksCreateRealDebridAllDebridAndDebridLinkVariants() {
         val original = source("moria-host", provider = null).copy(
             debridLinkUrl = "https://hoster.example/video",
             debrid = null,
@@ -107,12 +107,13 @@ class MultiDebridScraperMergeTest {
                 DebridService.TORBOX,
                 DebridService.PREMIUMIZE,
                 DebridService.ALLDEBRID,
+                DebridService.DEBRID_LINK,
                 DebridService.OFFCLOUD,
             ),
         )
 
-        assertEquals(listOf("Real-Debrid", "AllDebrid"), variants.map { it.debrid })
-        assertEquals(listOf("RD", "AD"), variants.map { it.id.substringAfterLast(':') })
+        assertEquals(listOf("Real-Debrid", "AllDebrid", "Debrid-Link"), variants.map { it.debrid })
+        assertEquals(listOf("RD", "AD", "DL"), variants.map { it.id.substringAfterLast(':') })
         assertTrue(variants.all { it.debridLinkUrl == original.debridLinkUrl })
     }
 
@@ -168,8 +169,14 @@ class MultiDebridScraperMergeTest {
             DebridService.ALLDEBRID,
             listOf(DebridService.REAL_DEBRID),
         )
+        val anyConfiguredFallback = mergeScraperDebridResults(
+            listOf(raw), emptyList(), emptySet(), emptySet(), emptySet(),
+            DebridService.REAL_DEBRID,
+            listOf(DebridService.TORBOX, DebridService.PREMIUMIZE),
+        )
 
         assertEquals("AllDebrid", alldebridPreferred.single().debrid)
         assertEquals("Real-Debrid", realDebridFallback.single().debrid)
+        assertEquals("TorBox", anyConfiguredFallback.single().debrid)
     }
 }
