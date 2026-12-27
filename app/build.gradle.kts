@@ -29,8 +29,8 @@ android {
         applicationId = "com.dalton.tv"
         minSdk = 21
         targetSdk = 35
-        versionCode = 105
-        versionName = "105"
+        versionCode = 106
+        versionName = "106"
         manifestPlaceholders["appLabel"] = "@string/app_name"
 
         buildConfigField("String", "RD_TOKEN", "\"$rdToken\"")

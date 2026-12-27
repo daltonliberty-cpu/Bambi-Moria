@@ -6,6 +6,7 @@ on:
     branches:
       - work/iptv-series-parser-hardening
       - work/iptv-tdt-espana
+      - work/iptv-spain-curated-hidden-channels
   pull_request:
     branches:
       - work/iptv-series-parser-hardening
@@ -35,4 +36,4 @@ jobs:
       - name: Run data module unit tests
         run: |
           chmod +x ./gradlew
-          ./gradlew --no-daemon :core:data:testDebugUnitTest
+          ./gradlew --no-daemon :core:data:testDebugUnitTest :app:compileDebugKotlin

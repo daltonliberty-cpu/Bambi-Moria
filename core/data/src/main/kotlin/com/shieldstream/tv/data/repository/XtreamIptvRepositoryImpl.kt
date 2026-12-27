@@ -209,6 +209,15 @@ class XtreamIptvRepositoryImpl @Inject constructor(
                 )
             }
         }
+        // Lista general de iptv-org: incluye autonómicos, locales y nacionales.
+        runCatching { loadPlaylist(ESPANA_COMPLETA_URL) }.onSuccess { channels ->
+            playlistChannels += channels.map { channel ->
+                channel.copy(
+                    id = "esall:${channel.id}",
+                    categoryId = "España · " + (channel.categoryId ?: "Sin grupo"),
+                )
+            }
+        }
         val primaryUrl = secrets.getSecret(KEY_PLAYLIST_URL)?.takeIf(String::isNotBlank)
         if (primaryUrl != null) {
             runCatching { loadPlaylist(primaryUrl) }.onSuccess { playlistChannels += it.map { channel ->
@@ -294,6 +303,14 @@ class XtreamIptvRepositoryImpl @Inject constructor(
             channel.copy(
                 id = "tdtes:${channel.id}",
                 categoryId = "TDT España · " + (channel.categoryId ?: "Sin grupo"),
+            )
+        }
+        // Segunda fuente independiente: lista completa española de iptv-org.
+        val spanishChannels = runCatching { loadPlaylist(ESPANA_COMPLETA_URL) }.getOrElse { emptyList() }
+        channels += spanishChannels.map { channel ->
+            channel.copy(
+                id = "esall:${channel.id}",
+                categoryId = "España · " + (channel.categoryId ?: "Sin grupo"),
             )
         }
         val primaryUrl = secrets.getSecret(KEY_PLAYLIST_URL)?.takeIf(String::isNotBlank)
@@ -538,6 +555,7 @@ class XtreamIptvRepositoryImpl @Inject constructor(
         const val KEY_EXTRA_PLAYLISTS = "iptv_extra_playlist_sources"
         const val SECONDARY_PLAYLIST_FILE = "amigokikito.m3u"
         const val TDT_ESPANA_URL = "https://cdn.jsdelivr.net/gh/FreakinGuns/listacanalestdtiptv@main/lista.m3u"
+        const val ESPANA_COMPLETA_URL = "https://iptv-org.github.io/iptv/countries/es.m3u"
         const val PLAYLIST_CACHE_MILLIS = 30_000L
         val ATTRIBUTE_REGEX = Regex("([A-Za-z0-9_-]+)=\"([^\"]*)\"")
         val BLOCKED_HEADERS = setOf("host", "content-length", "connection", "transfer-encoding")

@@ -115,6 +115,7 @@ data class IptvUiState(
     val channels: List<IptvChannel> = emptyList(),
     val error: String? = null,
     val favoriteIds: Set<String> = emptySet(),
+    val hiddenChannelIds: Set<String> = emptySet(),
     val channelPlayCounts: Map<String, Int> = emptyMap(),
     val secondaryCategories: List<IptvCategory> = emptyList(),
     val secondaryChannels: List<IptvChannel> = emptyList(),
@@ -246,6 +247,9 @@ internal fun IptvScreen(
     var selectedCategoryId by rememberSaveable { mutableStateOf<String?>(null) }
     var selectedChannelId by rememberSaveable { mutableStateOf<String?>(null) }
     var showFavorites by rememberSaveable { mutableStateOf(false) }
+    var showHiddenChannels by rememberSaveable { mutableStateOf(false) }
+    var managingChannels by rememberSaveable { mutableStateOf(false) }
+    var selectedForVisibility by remember { mutableStateOf<Set<String>>(emptySet()) }
     var activeTab by rememberSaveable { mutableStateOf("HOME") }
     var searchQuery by rememberSaveable { mutableStateOf("") }
     LaunchedEffect(initialVodId, initialSeriesId) {
@@ -356,9 +360,10 @@ internal fun IptvScreen(
                                 }
                             }
                         }
-                        val channels = remember(visibleChannels, selectedCategoryId, showFavorites, favoriteIds, searchQuery) {
+                        val channels = remember(visibleChannels, selectedCategoryId, showFavorites, favoriteIds, searchQuery, showHiddenChannels, state.hiddenChannelIds) {
                             visibleChannels.filter { channel ->
                                 (!showFavorites || channel.id in favoriteIds) &&
+                                    (showHiddenChannels == (channel.id in state.hiddenChannelIds)) &&
                                     (showFavorites || selectedCategoryId == null || channel.categoryId == selectedCategoryId) &&
                                     (searchQuery.isBlank() || channel.name.contains(searchQuery.trim(), ignoreCase = true))
                             }
@@ -396,7 +401,31 @@ internal fun IptvScreen(
                                     modifier = Modifier.weight(1f),
                                 )
                                 Spacer(Modifier.width(12.dp))
-                                Text("${channels.size} canales", color = IptvDim, fontSize = 10.sp)
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Text("${channels.size} canales", color = IptvDim, fontSize = 10.sp)
+                                    IptvAction(if (showHiddenChannels) "VER VISIBLES" else "OCULTOS (${state.hiddenChannelIds.size})", onClick = {
+                                        showHiddenChannels = !showHiddenChannels
+                                        showFavorites = false
+                                        selectedCategoryId = null
+                                        managingChannels = false
+                                        selectedForVisibility = emptySet()
+                                    })
+                                    IptvAction(if (managingChannels) "CANCELAR" else "SELECCIONAR", onClick = {
+                                        managingChannels = !managingChannels
+                                        selectedForVisibility = emptySet()
+                                    })
+                                    if (managingChannels && selectedForVisibility.isNotEmpty()) {
+                                        IptvAction(
+                                            if (showHiddenChannels) "RECUPERAR (${selectedForVisibility.size})" else "OCULTAR (${selectedForVisibility.size})",
+                                            onClick = {
+                                                selectedForVisibility.forEach(viewModel::toggleHiddenChannel)
+                                                selectedForVisibility = emptySet()
+                                                managingChannels = false
+                                                selectedChannelId = null
+                                            },
+                                        )
+                                    }
+                                }
                             }
                             if (channels.isEmpty()) {
                                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -405,7 +434,25 @@ internal fun IptvScreen(
                             } else {
                                 LazyColumn(state = channelListState, verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                     items(channels, key = { it.id }) { channel ->
-                                        IptvChannelButton(channel, favorite = channel.id in favoriteIds, selected = selectedChannelId == channel.id, onFavorite = { viewModel.toggleFavorite(channel.id) }, onClick = { selectedChannelId = channel.id; openChannel(channel) })
+                                        IptvChannelButton(
+                                            channel,
+                                            favorite = channel.id in favoriteIds,
+                                            selected = selectedChannelId == channel.id,
+                                            managementSelected = channel.id in selectedForVisibility,
+                                            onFavorite = { viewModel.toggleFavorite(channel.id) },
+                                            onClick = {
+                                                if (managingChannels) {
+                                                    selectedForVisibility = if (channel.id in selectedForVisibility) {
+                                                        selectedForVisibility - channel.id
+                                                    } else {
+                                                        selectedForVisibility + channel.id
+                                                    }
+                                                } else {
+                                                    selectedChannelId = channel.id
+                                                    openChannel(channel)
+                                                }
+                                            },
+                                        )
                                     }
                                 }
                             }
@@ -437,6 +484,8 @@ internal fun IptvScreen(
                                 IptvAction("▶ REPRODUCIR", onClick = { openChannel(selectedLiveChannel) })
                                 IptvAction(if (selectedLiveChannel.id in favoriteIds) "★ QUITAR FAVORITO" else "☆ AÑADIR FAVORITO",
                                     onClick = { viewModel.toggleFavorite(selectedLiveChannel.id) })
+                                IptvAction(if (selectedLiveChannel.id in state.hiddenChannelIds) "↩ RECUPERAR CANAL" else "OCULTAR CANAL",
+                                    onClick = { viewModel.toggleHiddenChannel(selectedLiveChannel.id); selectedChannelId = null })
                             }
                         }
                     }
@@ -742,7 +791,8 @@ private fun IptvHomeHub(
     onPlayChannel: (IptvChannel) -> Unit,
     onPlayVod: (IptvVodItem) -> Unit,
 ) {
-    val channels = state.channels.sortedByDescending { state.channelPlayCounts[it.id] ?: 0 }
+    val visibleChannels = state.channels.filterNot { it.id in state.hiddenChannelIds }
+    val channels = visibleChannels.sortedByDescending { state.channelPlayCounts[it.id] ?: 0 }
         .filter { (state.channelPlayCounts[it.id] ?: 0) > 0 }.take(12)
 
     Column(
@@ -767,7 +817,7 @@ private fun IptvHomeHub(
                 Text("Canales en directo, cine y series en un mismo lugar.", color = IptvSkin.Body, fontSize = 11.sp)
             }
             Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("${state.channels.size}", color = IptvSkin.Text, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
+                Text("${visibleChannels.size}", color = IptvSkin.Text, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
                 Text("CANALES", color = IptvSkin.Muted, fontSize = 8.sp, fontWeight = FontWeight.Bold)
             }
         }
@@ -778,7 +828,7 @@ private fun IptvHomeHub(
                 modifier = Modifier.weight(1f),
                 eyebrow = "TELEVISIÓN",
                 title = "DIRECTOS",
-                detail = "${state.channels.size} canales",
+                detail = "${visibleChannels.size} canales",
                 action = "ENTRAR  ›",
                 onClick = { onOpenTab("LIVE") },
             )
@@ -1303,7 +1353,7 @@ private fun IptvCategoryButton(name: String, selected: Boolean, onClick: () -> U
 }
 
 @Composable
-private fun IptvChannelButton(channel: IptvChannel, favorite: Boolean, selected: Boolean, onFavorite: () -> Unit, onClick: () -> Unit) {
+private fun IptvChannelButton(channel: IptvChannel, favorite: Boolean, selected: Boolean, managementSelected: Boolean = false, onFavorite: () -> Unit, onClick: () -> Unit) {
     var focused by remember { mutableStateOf(false) }
     var favoriteFocused by remember { mutableStateOf(false) }
     val shape = RoundedCornerShape(15.dp)
@@ -1311,13 +1361,13 @@ private fun IptvChannelButton(channel: IptvChannel, favorite: Boolean, selected:
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier.fillMaxWidth()
             .background(
-                Brush.horizontalGradient(if (focused || selected) listOf(IptvSkin.PanelSelected, IptvSkin.PanelRaised)
+                Brush.horizontalGradient(if (focused || selected || managementSelected) listOf(IptvSkin.PanelSelected, IptvSkin.PanelRaised)
                 else listOf(IptvSkin.PanelRaised, IptvSkin.PanelRaised)),
                 shape,
             )
             .border(
                 if (focused) 2.dp else 1.dp,
-                if (focused) IptvSkin.FocusOutline else if (selected) IptvSkin.Accent.copy(alpha = 0.7f) else IptvSkin.Outline,
+                if (focused) IptvSkin.FocusOutline else if (selected || managementSelected) IptvSkin.Accent.copy(alpha = 0.7f) else IptvSkin.Outline,
                 shape,
             )
             .onFocusChanged { focused = it.isFocused }
@@ -1348,8 +1398,12 @@ private fun IptvChannelButton(channel: IptvChannel, favorite: Boolean, selected:
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
-                if (selected) "REPRODUCIENDO" else "CANAL EN DIRECTO",
-                color = if (selected) IptvSkin.Accent else IptvSkin.Muted,
+                when {
+                    managementSelected -> "SELECCIONADO"
+                    selected -> "REPRODUCIENDO"
+                    else -> "CANAL EN DIRECTO"
+                },
+                color = if (selected || managementSelected) IptvSkin.Accent else IptvSkin.Muted,
                 fontSize = 8.sp,
                 fontWeight = FontWeight.ExtraBold,
                 letterSpacing = 1.sp,
@@ -1434,9 +1488,11 @@ class IptvViewModel @Inject constructor(
 ) : ViewModel() {
     private val favoritesPrefs = context.getSharedPreferences("iptv_favorites", Context.MODE_PRIVATE)
     private val favorites = MutableStateFlow(favoritesPrefs.getStringSet("channel_ids", emptySet()).orEmpty().toSet())
+    private val hiddenPrefs = context.getSharedPreferences("iptv_hidden_channels", Context.MODE_PRIVATE)
+    private val hiddenChannels = MutableStateFlow(hiddenPrefs.getStringSet("channel_ids", emptySet()).orEmpty().toSet())
     private val playCountsPrefs = context.getSharedPreferences("iptv_channel_usage", Context.MODE_PRIVATE)
     private val playCounts = MutableStateFlow(playCountsPrefs.all.mapNotNull { (key, value) -> (value as? Int)?.let { key to it } }.toMap())
-    private val _state = MutableStateFlow(IptvUiState(configured = repository.isConfigured, favoriteIds = favorites.value, channelPlayCounts = playCounts.value))
+    private val _state = MutableStateFlow(IptvUiState(configured = repository.isConfigured, favoriteIds = favorites.value, hiddenChannelIds = hiddenChannels.value, channelPlayCounts = playCounts.value))
     val state: StateFlow<IptvUiState> = _state.asStateFlow()
 
     private var selectedVodCategory: String? = null
@@ -1533,6 +1589,13 @@ class IptvViewModel @Inject constructor(
         favoritesPrefs.edit().putStringSet("channel_ids", next).apply()
         favorites.value = next
         _state.update { it.copy(favoriteIds = next) }
+    }
+
+    fun toggleHiddenChannel(id: String) {
+        val next = if (id in hiddenChannels.value) hiddenChannels.value - id else hiddenChannels.value + id
+        hiddenPrefs.edit().putStringSet("channel_ids", next).apply()
+        hiddenChannels.value = next
+        _state.update { it.copy(hiddenChannelIds = next) }
     }
 
     init {
