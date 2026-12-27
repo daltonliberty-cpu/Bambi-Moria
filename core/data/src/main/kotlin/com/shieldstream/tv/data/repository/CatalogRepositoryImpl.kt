@@ -82,8 +82,8 @@ internal fun mergeDebridDuplicates(sources: List<StreamSource>): List<StreamSour
  * Asocia cada magnet encontrado por un scraper con una cuenta Debrid que pueda resolverlo.
  * Las cachés nativas solo se usan si confirman el hash; Torrentio conserva su resolver exacto.
  */
-/** Cada enlace de Moria se publica solo para los proveedores con desbloqueo hoster implementado. */
-internal fun moriaHosterDebridVariants(
+/** Cada enlace de hoster se publica solo para los proveedores con desbloqueo implementado. */
+internal fun hosterDebridVariants(
     source: StreamSource,
     configuredServices: List<DebridService>,
 ): List<StreamSource> = configuredServices
@@ -575,7 +575,7 @@ class CatalogRepositoryImpl @Inject constructor(
                 )
                 // /play/ es un enlace intermedio del addon, no un magnet ni un enlace de descarga.
                 // Probamos únicamente los desbloqueadores hoster que D+ tiene implementados.
-                moriaHosterDebridVariants(source, configuredDebridKeys().map { it.first })
+                hosterDebridVariants(source, configuredDebridKeys().map { it.first })
             }
         } }
         val pelisSources = pelisResult.getOrElse {
@@ -603,7 +603,7 @@ class CatalogRepositoryImpl @Inject constructor(
                     links.flatMap { link ->
                         val source = link.toMoriaHosterSource(item, BuildConfig.MORIA_AES_MATERIAL_B64)
                             ?: return@flatMap emptyList()
-                        moriaHosterDebridVariants(source, moriaAccounts.map { it.first })
+                        hosterDebridVariants(source, moriaAccounts.map { it.first })
                     }
                 }
             }.onFailure { Log.w("Catalog", "Moria no pudo leer los enlaces: ${it.message}") }.getOrDefault(emptyList())
