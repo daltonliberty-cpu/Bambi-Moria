@@ -201,7 +201,7 @@ class XtreamIptvRepositoryImpl @Inject constructor(
         }
         val playlistChannels = mutableListOf<IptvChannel>()
         // Fuente pública fija: TDT España. Independiente de las listas del usuario.
-        runCatching { loadPlaylist(TDT_ESPAÑA_URL) }.onSuccess { channels ->
+        runCatching { loadPlaylist(TDT_ESPANA_URL) }.onSuccess { channels ->
             playlistChannels += channels.map { channel ->
                 channel.copy(
                     id = "tdtes:${channel.id}",
@@ -289,7 +289,7 @@ class XtreamIptvRepositoryImpl @Inject constructor(
     override suspend fun getLiveChannels(): List<IptvChannel> = withContext(Dispatchers.IO) {
         val channels = mutableListOf<IptvChannel>()
         // Canales TDT españoles disponibles de fábrica, sin configuración ni QR.
-        val tdtChannels = runCatching { loadPlaylist(TDT_ESPAÑA_URL) }.getOrElse { emptyList() }
+        val tdtChannels = runCatching { loadPlaylist(TDT_ESPANA_URL) }.getOrElse { emptyList() }
         channels += tdtChannels.map { channel ->
             channel.copy(
                 id = "tdtes:${channel.id}",
@@ -537,7 +537,7 @@ class XtreamIptvRepositoryImpl @Inject constructor(
         const val KEY_PLAYLIST_URL = "iptv_playlist_url"
         const val KEY_EXTRA_PLAYLISTS = "iptv_extra_playlist_sources"
         const val SECONDARY_PLAYLIST_FILE = "amigokikito.m3u"
-        const val TDT_ESPAÑA_URL = "https://cdn.jsdelivr.net/gh/FreakinGuns/listacanalestdtiptv@main/lista.m3u"
+        const val TDT_ESPANA_URL = "https://cdn.jsdelivr.net/gh/FreakinGuns/listacanalestdtiptv@main/lista.m3u"
         const val PLAYLIST_CACHE_MILLIS = 30_000L
         val ATTRIBUTE_REGEX = Regex("([A-Za-z0-9_-]+)=\"([^\"]*)\"")
         val BLOCKED_HEADERS = setOf("host", "content-length", "connection", "transfer-encoding")
