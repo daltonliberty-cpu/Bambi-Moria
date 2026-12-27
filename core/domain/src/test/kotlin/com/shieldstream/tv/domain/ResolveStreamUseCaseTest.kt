@@ -64,13 +64,23 @@ class ResolveStreamUseCaseTest {
         }
     }
 
+    private class FakeOffcloud : OffcloudLinkResolver {
+        var calls = 0
+        override suspend fun cachedHashes(infoHashes: List<String>) = infoHashes.toSet()
+        override suspend fun resolve(source: StreamSource): String {
+            calls++
+            return "https://offcloud.example/video.mkv"
+        }
+    }
+
     private fun useCase(
         rd: FakeRealDebrid = FakeRealDebrid(),
         torrentio: FakeTorrentio = FakeTorrentio(),
         allDebrid: FakeAllDebridMagnets = FakeAllDebridMagnets(),
         premiumize: FakePremiumize = FakePremiumize(),
         torbox: FakeTorBox = FakeTorBox(),
-    ) = ResolveStreamUseCase(rd, torrentio, FakeAllDebrid(), allDebrid, premiumize, torbox)
+        offcloud: FakeOffcloud = FakeOffcloud(),
+    ) = ResolveStreamUseCase(rd, torrentio, FakeAllDebrid(), allDebrid, premiumize, torbox, offcloud)
 
     private fun source(
         provider: String? = null,
@@ -178,6 +188,20 @@ class ResolveStreamUseCaseTest {
 
         assertTrue(states.last() is ResolveState.Ready)
         assertEquals(1, torbox.calls)
+        assertEquals(0, torrentio.calls)
+        assertEquals(0, rd.calls)
+    }
+
+    @Test
+    fun offcloudUsesNativeCacheOnlyResolverWhenTorrentioHasNoResolveUrl() = runBlocking {
+        val rd = FakeRealDebrid()
+        val torrentio = FakeTorrentio()
+        val offcloud = FakeOffcloud()
+        val states = useCase(rd = rd, torrentio = torrentio, offcloud = offcloud)
+            .invoke(source(provider = "KNABEN", debrid = "Offcloud")).toList()
+
+        assertTrue(states.last() is ResolveState.Ready)
+        assertEquals(1, offcloud.calls)
         assertEquals(0, torrentio.calls)
         assertEquals(0, rd.calls)
     }
