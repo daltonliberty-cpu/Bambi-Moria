@@ -3,6 +3,8 @@ package com.shieldstream.tv.domain
 import com.shieldstream.tv.model.HdrType
 import com.shieldstream.tv.model.Quality
 import com.shieldstream.tv.model.StreamSource
+import com.shieldstream.tv.model.RdTorrentFile
+import com.shieldstream.tv.model.RdTorrentInfo
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -13,15 +15,25 @@ class ResolveStreamUseCaseTest {
     private class FakeRealDebrid : RealDebridRepository {
         var calls = 0
         var unrestrictCalls = 0
+        var selectedFileIds: List<Int> = emptyList()
+        var unrestrictedLink: String? = null
+        var torrentInfos: MutableList<RdTorrentInfo> = mutableListOf()
         override suspend fun validateToken(token: String) = true
         override suspend fun cachedHashes(): Set<String> = emptySet()
         override suspend fun findDownloaded(infoHash: String): String? { calls++; return null }
         override suspend fun addMagnet(magnet: String): String { calls++; return "torrent" }
-        override suspend fun torrentInfo(torrentId: String): com.shieldstream.tv.model.RdTorrentInfo = error("not expected")
-        override suspend fun selectFiles(torrentId: String, fileIds: List<Int>) = Unit
+        override suspend fun torrentInfo(torrentId: String): RdTorrentInfo =
+            torrentInfos.removeAt(0)
+        override suspend fun selectFiles(torrentId: String, fileIds: List<Int>) {
+            selectedFileIds = fileIds
+        }
         override fun isBlocked(infoHash: String) = false
         override suspend fun deleteTorrent(torrentId: String) = Unit
-        override suspend fun unrestrict(link: String): String { unrestrictCalls++; return "https://rd.example/video.mkv" }
+        override suspend fun unrestrict(link: String): String {
+            unrestrictCalls++
+            unrestrictedLink = link
+            return "https://rd.example/video.mkv"
+        }
     }
 
     private class FakeTorrentio : TorrentioLinkResolver {
@@ -135,6 +147,33 @@ class ResolveStreamUseCaseTest {
         debrid = debrid,
         sourceProvider = provider,
     )
+
+    @Test
+    fun realDebridSelectsTorrentioFileIndexFromOriginalFileList() = runBlocking {
+        val files = listOf(
+            RdTorrentFile(1, "readme.nfo", 10L, false, null),
+            RdTorrentFile(2, "Season 01/Episode 01.mkv", 1_000L, false, null),
+            RdTorrentFile(3, "Season 01/Episode 02.mkv", 2_000L, false, null),
+        )
+        val rd = FakeRealDebrid().apply {
+            torrentInfos = mutableListOf(
+                RdTorrentInfo("torrent", "0123456789012345678901234567890123456789",
+                    RdTorrentInfo.STATUS_WAITING_SELECTION, files, emptyList()),
+                RdTorrentInfo("torrent", "0123456789012345678901234567890123456789",
+                    RdTorrentInfo.STATUS_DOWNLOADED,
+                    files.map { it.copy(selected = it.id == 3) },
+                    listOf("https://rd.example/episode-02")),
+            )
+        }
+
+        val states = useCase(rd = rd)
+            .invoke(source().copy(fileIdx = 2))
+            .toList()
+
+        assertTrue(states.last() is ResolveState.Ready)
+        assertEquals(listOf(3), rd.selectedFileIds)
+        assertEquals("https://rd.example/episode-02", rd.unrestrictedLink)
+    }
 
     @Test
     fun resolveUrlUsesTaggedDebridBeforeLegacyPeerflixRoute() = runBlocking {
