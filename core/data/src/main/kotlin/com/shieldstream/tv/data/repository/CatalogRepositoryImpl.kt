@@ -561,10 +561,12 @@ class CatalogRepositoryImpl @Inject constructor(
                     append("tmdb%3A${item.id}")
                     episode?.let { append("%3A${it.season}%3A${it.number}") }
                 },
-            ).streams.flatMap { stream ->
-                val url = stream.url?.takeIf { it.startsWith("https://pelis-addon.com/") } ?: return@flatMap emptyList()
+            ).streams.mapNotNull { stream ->
+                val url = stream.url?.takeIf { it.startsWith("https://pelis-addon.com/") } ?: return@mapNotNull null
                 val label = listOfNotNull(stream.name, stream.description).filter { it.isNotBlank() }.joinToString("\n")
-                val source = StreamSource(
+                // PeLis 3.x gestiona su propia lista de servicios y el failover entre ellos.
+                // D+ conserva su URL /play y no vuelve a desbloquearla con una cuenta distinta.
+                StreamSource(
                     id = "PELIS:${url.hashCode()}", title = label.ifBlank { item.title },
                     infoHash = "pelis:${url.hashCode()}", fileIdx = null, magnet = "",
                     quality = Quality.fromName(label), hdrType = HdrType.fromName(label),
@@ -573,9 +575,6 @@ class CatalogRepositoryImpl @Inject constructor(
                     pelisPlayUrl = url, provider = "PeLis",
                     season = episode?.season, episode = episode?.number,
                 )
-                // /play/ es un enlace intermedio del addon, no un magnet ni un enlace de descarga.
-                // Probamos únicamente los desbloqueadores hoster que D+ tiene implementados.
-                hosterDebridVariants(source, configuredDebridKeys().map { it.first })
             }
         } }
         val pelisSources = pelisResult.getOrElse {
