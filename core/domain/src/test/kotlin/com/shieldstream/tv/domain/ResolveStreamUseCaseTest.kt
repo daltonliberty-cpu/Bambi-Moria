@@ -154,6 +154,32 @@ class ResolveStreamUseCaseTest {
     }
 
     @Test
+    fun pelisHosterVariantTaggedRealDebridUsesRealDebridUnrestrict() = runBlocking {
+        val rd = FakeRealDebrid()
+        val allDebridMagnets = FakeAllDebridMagnets()
+        val states = useCase(rd = rd, allDebrid = allDebridMagnets)
+            .invoke(source(debrid = "Real-Debrid").copy(pelisPlayUrl = "https://pelis-addon.com/play/test"))
+            .toList()
+
+        assertTrue(states.last() is ResolveState.Ready)
+        assertEquals(1, rd.unrestrictCalls)
+        assertEquals(0, allDebridMagnets.calls)
+    }
+
+    @Test
+    fun pelisHosterVariantTaggedAllDebridUsesAllDebridPelisResolver() = runBlocking {
+        val rd = FakeRealDebrid()
+        val allDebridMagnets = FakeAllDebridMagnets()
+        val states = useCase(rd = rd, allDebrid = allDebridMagnets)
+            .invoke(source(debrid = "AllDebrid").copy(pelisPlayUrl = "https://pelis-addon.com/play/test"))
+            .toList()
+
+        assertTrue(states.last() is ResolveState.Ready)
+        assertEquals(1, allDebridMagnets.calls)
+        assertEquals(0, rd.unrestrictCalls)
+    }
+
+    @Test
     fun moriaHosterVariantTaggedRealDebridUsesRealDebridUnrestrict() = runBlocking {
         val rd = FakeRealDebrid()
         val torrentio = FakeTorrentio()
