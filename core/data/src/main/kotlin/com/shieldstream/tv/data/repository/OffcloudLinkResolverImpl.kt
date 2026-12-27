@@ -9,7 +9,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
-import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONArray
@@ -145,10 +144,8 @@ class OffcloudLinkResolverImpl private constructor(
     }
 
     private fun getJson(path: String, key: String): Any {
-        val url = "$baseUrl$path".toHttpUrl().newBuilder()
-            .addQueryParameter("key", key)
-            .build()
-        val request = Request.Builder().url(url)
+        val request = Request.Builder().url("$baseUrl$path")
+            .header("Authorization", "Bearer $key")
             .header("User-Agent", "D+ Android TV").get().build()
         return executeAny(request)
     }
@@ -183,11 +180,9 @@ class OffcloudLinkResolverImpl private constructor(
 
     private fun post(path: String, key: String, payload: JSONObject): Any {
         val body = payload.toString().toRequestBody(JSON)
-        val url = "$baseUrl$path".toHttpUrl().newBuilder()
-            .addQueryParameter("key", key)
-            .build()
         val request = Request.Builder()
-            .url(url)
+            .url("$baseUrl$path")
+            .header("Authorization", "Bearer $key")
             .header("User-Agent", "D+ Android TV")
             .post(body)
             .build()
