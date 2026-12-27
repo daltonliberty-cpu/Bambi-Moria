@@ -435,8 +435,11 @@ private fun SourcesStatus(state: DetailsUiState.Content) {
                 s.sources.isEmpty() && s.pending.isNotEmpty() -> tr("Buscando fuentes…", "Finding sources…")
                 s.sources.isEmpty() -> tr("Sin fuentes$scope", "No sources$scope")
                 cached > 0 -> {
-                    val service = s.sources.firstNotNullOfOrNull { it.debrid }
-                    val where = if (service == null) tr("ya en tu Real-Debrid", "already in your Real-Debrid") else tr("en la caché de $service", "cached on $service")
+                    val service = when {
+                        s.sources.any { it.pelisPlayUrl != null && it.isCached } -> "PeLis"
+                        else -> s.sources.firstNotNullOfOrNull { it.debrid }
+                    }
+                    val where = if (service == null) tr("en caché", "cached") else tr("en la caché de $service", "cached on $service")
                     tr("${s.sources.distinctBy { it.infoHash.lowercase() }.size} fuentes$scope · $cached $where ⚡", "${s.sources.distinctBy { it.infoHash.lowercase() }.size} sources$scope · $cached $where ⚡")
                 }
                 else -> tr("${s.sources.distinctBy { it.infoHash.lowercase() }.size} fuentes$scope", "${s.sources.distinctBy { it.infoHash.lowercase() }.size} sources$scope")
