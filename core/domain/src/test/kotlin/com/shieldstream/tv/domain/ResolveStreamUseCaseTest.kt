@@ -46,6 +46,21 @@ class ResolveStreamUseCaseTest {
         override suspend fun resolvePelis(url: String): String = url
     }
 
+    private class FakePremiumize : PremiumizeLinkResolver {
+        var calls = 0
+        override suspend fun resolve(source: StreamSource): String {
+            calls++
+            return "https://premiumize.example/video.mkv"
+        }
+    }
+
+    private fun useCase(
+        rd: FakeRealDebrid = FakeRealDebrid(),
+        torrentio: FakeTorrentio = FakeTorrentio(),
+        allDebrid: FakeAllDebridMagnets = FakeAllDebridMagnets(),
+        premiumize: FakePremiumize = FakePremiumize(),
+    ) = ResolveStreamUseCase(rd, torrentio, FakeAllDebrid(), allDebrid, premiumize)
+
     private fun source(
         provider: String? = null,
         debrid: String? = null,
@@ -71,7 +86,7 @@ class ResolveStreamUseCaseTest {
         val rd = FakeRealDebrid()
         val torrentio = FakeTorrentio()
         val allDebrid = FakeAllDebridMagnets()
-        val useCase = ResolveStreamUseCase(rd, torrentio, FakeAllDebrid(), allDebrid)
+        val useCase = useCase(rd, torrentio, allDebrid)
 
         val states = useCase(source(provider = "PEERFLIX", debrid = "TorBox", resolveUrl = "https://torrentio.example/resolve")).toList()
 
@@ -88,7 +103,7 @@ class ResolveStreamUseCaseTest {
             val rd = FakeRealDebrid()
             val torrentio = FakeTorrentio()
             val allDebrid = FakeAllDebridMagnets()
-            val useCase = ResolveStreamUseCase(rd, torrentio, FakeAllDebrid(), allDebrid)
+            val useCase = useCase(rd, torrentio, allDebrid)
 
             val states = useCase(
                 source(provider = "KNABEN", debrid = service.title, resolveUrl = "https://torrentio.example/resolve"),
@@ -107,9 +122,7 @@ class ResolveStreamUseCaseTest {
         val rd = FakeRealDebrid()
         val torrentio = FakeTorrentio()
         val allDebrid = FakeAllDebridMagnets()
-        val useCase = ResolveStreamUseCase(rd, torrentio, FakeAllDebrid(), allDebrid)
-
-        val states = useCase(source(provider = "KNABEN", debrid = "AllDebrid")).toList()
+        val states = useCase(rd, torrentio, allDebrid).invoke(source(provider = "KNABEN", debrid = "AllDebrid")).toList()
 
         assertTrue(states.last() is ResolveState.Ready)
         assertEquals(1, allDebrid.calls)
@@ -118,12 +131,25 @@ class ResolveStreamUseCaseTest {
     }
 
     @Test
+    fun premiumizeUsesNativeCacheOnlyResolverWhenTorrentioHasNoResolveUrl() = runBlocking {
+        val rd = FakeRealDebrid()
+        val torrentio = FakeTorrentio()
+        val premiumize = FakePremiumize()
+        val states = useCase(rd = rd, torrentio = torrentio, premiumize = premiumize)
+            .invoke(source(provider = "KNABEN", debrid = "Premiumize")).toList()
+
+        assertTrue(states.last() is ResolveState.Ready)
+        assertEquals(1, premiumize.calls)
+        assertEquals(0, torrentio.calls)
+        assertEquals(0, rd.calls)
+    }
+
+    @Test
     fun unknownTaggedDebridDoesNotFallBackToRealDebrid() = runBlocking {
         val rd = FakeRealDebrid()
         val torrentio = FakeTorrentio()
-        val useCase = ResolveStreamUseCase(rd, torrentio, FakeAllDebrid(), FakeAllDebridMagnets())
-
-        val states = useCase(source(provider = "KNABEN", debrid = "Premiumize")).toList()
+        val states = useCase(rd = rd, torrentio = torrentio)
+            .invoke(source(provider = "KNABEN", debrid = "UnknownProvider")).toList()
 
         assertTrue(states.last() is ResolveState.Failed)
         assertEquals(0, rd.calls)
