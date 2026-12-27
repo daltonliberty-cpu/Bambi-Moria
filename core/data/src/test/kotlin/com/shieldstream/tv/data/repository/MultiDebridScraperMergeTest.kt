@@ -117,6 +117,19 @@ class MultiDebridScraperMergeTest {
     }
 
     @Test
+    fun torboxHosterVariantIsCreatedOnlyAfterCacheConfirmation() {
+        val original = source("moria-host").copy(debridLinkUrl = "https://hoster.example/video")
+        val services = listOf(DebridService.REAL_DEBRID, DebridService.ALLDEBRID, DebridService.TORBOX)
+
+        val notCached = hosterDebridVariants(original, services)
+        val cached = hosterDebridVariants(original, services, torboxCacheConfirmed = true)
+
+        assertEquals(listOf("Real-Debrid", "AllDebrid"), notCached.map { it.debrid })
+        assertEquals(listOf("Real-Debrid", "AllDebrid", "TorBox"), cached.map { it.debrid })
+        assertTrue(cached.single { it.debrid == "TorBox" }.isCached)
+    }
+
+    @Test
     fun moriaHosterLinksAreOmittedWhenNoSupportedHosterProviderIsConfigured() {
         val original = source("moria-host").copy(debridLinkUrl = "https://hoster.example/video")
         val variants = hosterDebridVariants(
