@@ -12,6 +12,7 @@ import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONArray
 import org.json.JSONObject
+import org.json.JSONTokener
 import java.io.IOException
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -97,7 +98,7 @@ class OffcloudLinkResolverImpl @Inject constructor(
         return files.maxByOrNull { it.size } ?: throw IOException("Offcloud no encontró un archivo reproducible")
     }
 
-    private fun post(path: String, key: String, payload: JSONObject): JSONObject {
+    private fun post(path: String, key: String, payload: JSONObject): Any {
         val body = payload.toString().toRequestBody(JSON)
         val request = Request.Builder()
             .url("$BASE$path")
@@ -107,22 +108,26 @@ class OffcloudLinkResolverImpl @Inject constructor(
             .build()
         http.client.newCall(request).execute().use { response ->
             val raw = response.body?.string().orEmpty()
-            val json = runCatching { JSONObject(raw) }
+            val data = runCatching { JSONTokener(raw).nextValue() }
                 .getOrElse { throw IOException("Offcloud devolvió una respuesta no válida") }
-            if (!response.isSuccessful || json.has("error")) {
-                throw IOException(json.optString("error").takeIf { it.isNotBlank() }
+            val error = (data as? JSONObject)?.optString("error").orEmpty()
+            if (!response.isSuccessful || error.isNotBlank()) {
+                throw IOException(error.takeIf { it.isNotBlank() }
                     ?: "Offcloud respondió con error HTTP ${response.code}")
             }
-            return json
+            return data
         }
     }
 
-    private fun responseArray(json: JSONObject): JSONArray {
-        json.optJSONArray("data")?.let { return it }
-        json.optJSONArray("files")?.let { return it }
-        json.optJSONArray("results")?.let { return it }
-        // cache/info y cache/download devuelven arrays en la API actual; se acepta también un
-        // objeto con una propiedad de datos por compatibilidad entre versiones del backend.
+    private fun responseArray(value: Any): JSONArray {
+        if (value is JSONArray) return value
+        if (value is JSONObject) {
+            value.optJSONArray("data")?.let { return it }
+            value.optJSONArray("files")?.let { return it }
+            value.optJSONArray("results")?.let { return it }
+        }
+        // La API actual devuelve arrays; se acepta también un objeto con una propiedad de datos
+        // para mantener compatibilidad si el backend envuelve la respuesta.
         return JSONArray()
     }
 
