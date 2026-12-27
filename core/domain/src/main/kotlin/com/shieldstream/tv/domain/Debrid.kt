@@ -5,7 +5,7 @@ import com.shieldstream.tv.model.tr
 /**
  * Servicios Debrid que D+ puede utilizar. Las búsquedas de Torrentio y Comet consultan en paralelo
  * todas las cuentas que tengan clave guardada; los buscadores de magnets mantienen sus rutas nativas
- * cuando no ofrecen integración multi-cuenta. Los resolvers nativos cubren además TorBox, Premiumize y Offcloud.
+ * cuando no ofrecen integración multi-cuenta. Los resolvers nativos cubren además TorBox, Premiumize, Offcloud y Debrid-Link.
  *
  * [torrentioKey] y [shortName] son los identificadores que usan Torrentio y Comet.
  */
