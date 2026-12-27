@@ -23,9 +23,9 @@ data class StreamSource(
     val softwareDecode: Boolean = false,
     /** Debrid vía Torrentio: enlace /resolve/ que se convierte en el enlace directo al reproducir. */
     val resolveUrl: String? = null,
-    /** Enlace original de un hoster de Moria, pendiente de desbloquear con AllDebrid. */
+    /** Enlace hoster de Moria: Real-Debrid/AllDebrid, o TorBox si confirma que ya está cacheado. */
     val debridLinkUrl: String? = null,
-    /** URL opaca de PeLis; se valida antes de abrirla en el reproductor. */
+    /** URL /play de PeLis 3.x; el addon gestiona sus propios Debrid y su failover. */
     val pelisPlayUrl: String? = null,
     /** Nombre del servicio debrid si no es Real-Debrid ("TorBox"…), para los textos. */
     val debrid: String? = null,
