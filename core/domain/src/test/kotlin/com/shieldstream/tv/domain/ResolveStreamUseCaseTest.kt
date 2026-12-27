@@ -72,6 +72,15 @@ class ResolveStreamUseCaseTest {
         }
     }
 
+
+    private class FakeDebridLink : DebridLinkMagnetResolver {
+        var calls = 0
+        override suspend fun resolve(source: StreamSource): String {
+            calls++
+            return "https://debridlink.example/video.mkv"
+        }
+    }
+
     private class FakeOffcloud : OffcloudLinkResolver {
         var calls = 0
         override suspend fun cachedHashes(infoHashes: List<String>) = infoHashes.toSet()
@@ -231,6 +240,23 @@ class ResolveStreamUseCaseTest {
 
         assertTrue(states.last() is ResolveState.Ready)
         assertEquals(1, premiumize.calls)
+        assertEquals(0, torrentio.calls)
+        assertEquals(0, rd.calls)
+    }
+
+
+    @Test
+    fun explicitlyTaggedDebridLinkUsesSeedboxResolverEvenWhenNotCached() = runBlocking {
+        val rd = FakeRealDebrid()
+        val torrentio = FakeTorrentio()
+        val debridLink = FakeDebridLink()
+        val states = ResolveStreamUseCase(
+            rd, torrentio, FakeAllDebrid(), FakeAllDebridMagnets(),
+            FakePremiumize(), FakeTorBox(), FakeOffcloud(), debridLink,
+        ).invoke(source(provider = "KNABEN", debrid = "Debrid-Link", resolveUrl = "https://torrentio.example/resolve").copy(isCached = false)).toList()
+
+        assertTrue(states.last() is ResolveState.Ready)
+        assertEquals(1, debridLink.calls)
         assertEquals(0, torrentio.calls)
         assertEquals(0, rd.calls)
     }
