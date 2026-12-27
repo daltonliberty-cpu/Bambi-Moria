@@ -113,7 +113,21 @@ class OffcloudLinkResolverImpl private constructor(
                 ?: throw IOException("Offcloud no devolvió el estado de la descarga")
             when (status.optString("status").lowercase()) {
                 "error", "failed" -> throw IOException(status.optString("error").ifBlank { "Offcloud no pudo descargar el torrent" })
-                "downloaded", "finished", "complete" -> return getJson("/cloud/explore/$requestId?key=$key")
+                "downloaded", "finished", "complete" -> {
+                    val explored = runCatching { getJson("/cloud/explore/$requestId?key=$key") }.getOrNull()
+                    if (explored != null && OffcloudApiResponseParser.responseArray(explored).length() > 0) {
+                        return explored
+                    }
+                    val directUrl = created.optString("url").takeIf { it.startsWith("http", true) }
+                        ?: throw IOException("Offcloud terminó la descarga pero no devolvió archivos ni enlace directo")
+                    return JSONObject().put(
+                        "files",
+                        JSONArray().put(
+                            JSONObject().put("filename", created.optString("fileName"))
+                                .put("url", directUrl),
+                        ),
+                    )
+                }
             }
             status.optString("error").takeIf { it.isNotBlank() }?.let { throw IOException(it) }
         }
