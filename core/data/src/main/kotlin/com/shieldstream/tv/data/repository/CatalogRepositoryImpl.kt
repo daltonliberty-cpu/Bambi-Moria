@@ -72,6 +72,7 @@ class CatalogRepositoryImpl @Inject constructor(
     private val pelisApi: PelisApi,
     private val torbox: com.shieldstream.tv.domain.TorBoxLinkResolver,
     private val premiumize: com.shieldstream.tv.domain.PremiumizeLinkResolver,
+    private val offcloud: com.shieldstream.tv.domain.OffcloudLinkResolver,
 ) : CatalogRepository {
 
     /** Perfil infantil activo: Inicio, portada y búsqueda solo con contenido para niños. */
@@ -784,16 +785,31 @@ class CatalogRepositoryImpl @Inject constructor(
 
         // TorBox se consulta también contra los hashes hallados por los buscadores propios.
         // Solo etiquetamos resultados que TorBox confirma en caché: su resolver añade únicamente cacheados.
-        val torboxCached = if (configured.any { it.first == DebridService.TORBOX }) {
-            runCatching { torbox.cachedHashes(rawSources.map { it.infoHash }) }
-                .onFailure { Log.w("Catalog", "TorBox cache check falló: ${it.message}") }
-                .getOrDefault(emptySet())
-        } else emptySet()
-        val premiumizeCached = if (configured.any { it.first == DebridService.PREMIUMIZE }) {
-            runCatching { premiumize.cachedHashes(rawSources.map { it.infoHash }) }
-                .onFailure { Log.w("Catalog", "Premiumize cache check falló: ${it.message}") }
-                .getOrDefault(emptySet())
-        } else emptySet()
+        val (torboxCached, premiumizeCached, offcloudCached) = coroutineScope {
+            val hashesToCheck = rawSources.map { it.infoHash }
+            val torboxCheck = async {
+                if (configured.any { it.first == DebridService.TORBOX }) {
+                    runCatching { torbox.cachedHashes(hashesToCheck) }
+                        .onFailure { Log.w("Catalog", "TorBox cache check falló: ${it.message}") }
+                        .getOrDefault(emptySet())
+                } else emptySet()
+            }
+            val premiumizeCheck = async {
+                if (configured.any { it.first == DebridService.PREMIUMIZE }) {
+                    runCatching { premiumize.cachedHashes(hashesToCheck) }
+                        .onFailure { Log.w("Catalog", "Premiumize cache check falló: ${it.message}") }
+                        .getOrDefault(emptySet())
+                } else emptySet()
+            }
+            val offcloudCheck = async {
+                if (configured.any { it.first == DebridService.OFFCLOUD }) {
+                    runCatching { offcloud.cachedHashes(hashesToCheck) }
+                        .onFailure { Log.w("Catalog", "Offcloud cache check falló: ${it.message}") }
+                        .getOrDefault(emptySet())
+                } else emptySet()
+            }
+            Triple(torboxCheck.await(), premiumizeCheck.await(), offcloudCheck.await())
+        }
 
         return rawSources.mapNotNull { raw ->
             val match = bridged.asSequence()
@@ -815,6 +831,8 @@ class CatalogRepositoryImpl @Inject constructor(
                 raw.copy(debrid = DebridService.TORBOX.title, isCached = true)
             } else if (raw.infoHash.lowercase() in premiumizeCached) {
                 raw.copy(debrid = DebridService.PREMIUMIZE.title, isCached = true)
+            } else if (raw.infoHash.lowercase() in offcloudCached) {
+                raw.copy(debrid = DebridService.OFFCLOUD.title, isCached = true)
             } else {
                 // Peerflix y TPB conservan AllDebrid como resolver nativo preferido;
                 // Knaben y Nyaa conservan Real-Debrid. Si falta la cuenta preferida, se usa la otra.
@@ -869,7 +887,9 @@ class CatalogRepositoryImpl @Inject constructor(
             // necesita el proveedor exacto asociado al resolveUrl elegido. Se conserva el proveedor
             // del resultado preferido (prioridad a caché) y se unifica solo el indicador de caché.
             preferred.copy(
-                isCached = matches.any { it.isCached },
+                // La fuente conserva el proveedor del resolveUrl elegido; no marcar como cacheada
+                // una cuenta que no lo está solo porque otra cuenta tenga el mismo hash.
+                isCached = preferred.isCached,
             )
         }
 
