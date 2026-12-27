@@ -29,7 +29,7 @@ class ResolveStreamUseCase(
     operator fun invoke(source: StreamSource): Flow<ResolveState> = flow {
         // Los proveedores nativos pueden añadir y descargar el torrent si no está cacheado.
 
-        if (source.debrid.equals("Debrid-Link", ignoreCase = true)) {
+        if (source.debrid.equals("Debrid-Link", ignoreCase = true) && source.debridLinkUrl == null) {
             val resolver = debridLink ?: error(tr("Debrid-Link no está disponible. Comprueba su clave API.", "Debrid-Link is unavailable. Check its API key."))
             emit(ResolveState.Progress(tr("Enviando torrent a Debrid-Link…", "Sending torrent to Debrid-Link…")))
             emit(ResolveState.Ready(resolver.resolve(source)))
@@ -109,6 +109,19 @@ class ResolveStreamUseCase(
                 source.debrid.equals("TorBox", ignoreCase = true) -> {
                     emit(ResolveState.Progress(tr("Comprobando caché hoster de TorBox…", "Checking TorBox hoster cache…")))
                     emit(ResolveState.Ready(torbox.resolveHoster(url, source)))
+                }
+                source.debrid.equals("Premiumize", ignoreCase = true) -> {
+                    emit(ResolveState.Progress(tr("Desbloqueando enlace con Premiumize…", "Unlocking link with Premiumize…")))
+                    emit(ResolveState.Ready(premiumize.resolveHoster(url, source)))
+                }
+                source.debrid.equals("Offcloud", ignoreCase = true) -> {
+                    emit(ResolveState.Progress(tr("Descargando enlace con Offcloud…", "Downloading link with Offcloud…")))
+                    emit(ResolveState.Ready(offcloud.resolveHoster(url, source)))
+                }
+                source.debrid.equals("Debrid-Link", ignoreCase = true) -> {
+                    emit(ResolveState.Progress(tr("Desbloqueando enlace con Debrid-Link…", "Unlocking link with Debrid-Link…")))
+                    val resolver = debridLink ?: error(tr("Debrid-Link no está disponible. Comprueba su clave API.", "Debrid-Link is unavailable. Check its API key."))
+                    emit(ResolveState.Ready(resolver.resolveHoster(url, source)))
                 }
                 else -> emit(ResolveState.Failed(
                     tr("No hay un desbloqueador de hosters compatible para ${source.debrid ?: "este proveedor"}.", "There is no compatible hoster unlocker for ${source.debrid ?: "this provider"}."),
