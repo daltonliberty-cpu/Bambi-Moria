@@ -1,0 +1,113 @@
+package com.shieldstream.tv.data.repository
+
+import com.shieldstream.tv.domain.DebridService
+import com.shieldstream.tv.model.HdrType
+import com.shieldstream.tv.model.Quality
+import com.shieldstream.tv.model.StreamSource
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class MultiDebridScraperMergeTest {
+    private val hash = "0123456789012345678901234567890123456789"
+
+    private fun source(
+        id: String,
+        provider: String? = null,
+        cached: Boolean = false,
+        hashValue: String = hash,
+    ) = StreamSource(
+        id = id,
+        title = id,
+        infoHash = hashValue,
+        fileIdx = 0,
+        magnet = "magnet:?xt=urn:btih:$hashValue",
+        quality = Quality.fromName("1080p"),
+        hdrType = HdrType.fromName(""),
+        sizeBytes = 1_000L,
+        seeders = 12,
+        isCached = cached,
+        debrid = provider,
+        resolveUrl = provider?.let { "https://torrentio.example/resolve/$it" },
+    )
+
+    @Test
+    fun cachedTorrentioBridgeKeepsExactProviderAndScraperMetadata() {
+        val raw = source("scraper-release")
+        val bridged = source("torrentio-release", "Premiumize", true, hash.uppercase())
+
+        val result = mergeScraperDebridResults(
+            rawSources = listOf(raw),
+            bridged = listOf(bridged),
+            torboxCached = setOf(hash),
+            premiumizeCached = emptySet(),
+            offcloudCached = emptySet(),
+            preferredFallback = DebridService.ALLDEBRID,
+            configuredServices = listOf(DebridService.ALLDEBRID, DebridService.PREMIUMIZE),
+        )
+
+        assertEquals(1, result.size)
+        assertEquals("Premiumize", result.single().debrid)
+        assertEquals(bridged.resolveUrl, result.single().resolveUrl)
+        assertEquals(raw.id, result.single().id)
+        assertEquals(raw.title, result.single().title)
+        assertTrue(result.single().isCached)
+    }
+
+    @Test
+    fun nativeCacheProvidersAreAssociatedOnlyWhenTheirCacheConfirmsHash() {
+        val raw = source("release")
+        val result = mergeScraperDebridResults(
+            rawSources = listOf(raw),
+            bridged = emptyList(),
+            torboxCached = emptySet(),
+            premiumizeCached = emptySet(),
+            offcloudCached = setOf(hash),
+            preferredFallback = DebridService.REAL_DEBRID,
+            configuredServices = listOf(DebridService.OFFCLOUD, DebridService.REAL_DEBRID),
+        )
+
+        assertEquals("Offcloud", result.single().debrid)
+        assertTrue(result.single().isCached)
+        assertEquals(null, result.single().resolveUrl)
+    }
+
+    @Test
+    fun uncachedTorrentioBridgeIsKeptBeforeNativeFallback() {
+        val raw = source("scraper-release")
+        val bridged = source("torrentio-release", "Real-Debrid", false)
+
+        val result = mergeScraperDebridResults(
+            rawSources = listOf(raw),
+            bridged = listOf(bridged),
+            torboxCached = emptySet(),
+            premiumizeCached = emptySet(),
+            offcloudCached = emptySet(),
+            preferredFallback = DebridService.ALLDEBRID,
+            configuredServices = listOf(DebridService.ALLDEBRID, DebridService.REAL_DEBRID),
+        )
+
+        assertEquals("Real-Debrid", result.single().debrid)
+        assertFalse(result.single().isCached)
+        assertEquals(bridged.resolveUrl, result.single().resolveUrl)
+    }
+
+    @Test
+    fun scraperFallbackUsesPreferredAccountAndThenOtherConfiguredAccount() {
+        val raw = source("release")
+        val alldebridPreferred = mergeScraperDebridResults(
+            listOf(raw), emptyList(), emptySet(), emptySet(), emptySet(),
+            DebridService.ALLDEBRID,
+            listOf(DebridService.REAL_DEBRID, DebridService.ALLDEBRID),
+        )
+        val realDebridFallback = mergeScraperDebridResults(
+            listOf(raw), emptyList(), emptySet(), emptySet(), emptySet(),
+            DebridService.ALLDEBRID,
+            listOf(DebridService.REAL_DEBRID),
+        )
+
+        assertEquals("AllDebrid", alldebridPreferred.single().debrid)
+        assertEquals("Real-Debrid", realDebridFallback.single().debrid)
+    }
+}
