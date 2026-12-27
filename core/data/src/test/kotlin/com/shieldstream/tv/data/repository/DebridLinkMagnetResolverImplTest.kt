@@ -71,6 +71,51 @@ class DebridLinkMagnetResolverImplTest {
     }
 
     @Test
+    fun removesSeedboxTorrentWhenProviderReportsFailure() = runBlocking {
+        MockWebServer().use { server ->
+            server.enqueue(MockResponse().setBody("""{"success":true,"value":{"id":"torrent-failed"}}"""))
+            server.enqueue(MockResponse().setBody("""{"success":true,"value":[{"id":"torrent-failed","status":"error","downloadPercent":12}]}"""))
+            server.enqueue(MockResponse().setBody("""{"success":true}"""))
+            server.start()
+            val resolver = DebridLinkMagnetResolverImpl(
+                "secret", OkHttpClient(), server.url("/api/v2").toString().trimEnd('/'), 0L, 2,
+            )
+
+            val error = runCatching { resolver.resolve(source()) }.exceptionOrNull()
+            assertTrue(error?.message.orEmpty().contains("no pudo descargar"))
+            assertEquals("/api/v2/seedbox/add", server.takeRequest().path)
+            assertEquals("/api/v2/seedbox/list", server.takeRequest().path)
+            val delete = server.takeRequest()
+            assertEquals("DELETE", delete.method)
+            assertEquals("/api/v2/seedbox/torrent-failed/remove", delete.path)
+            assertEquals("Bearer secret", delete.getHeader("Authorization"))
+            assertEquals(3, server.requestCount)
+        }
+    }
+
+    @Test
+    fun removesSeedboxTorrentWhenPollingTimesOut() = runBlocking {
+        MockWebServer().use { server ->
+            server.enqueue(MockResponse().setBody("""{"success":true,"value":{"id":"torrent-timeout"}}"""))
+            server.enqueue(MockResponse().setBody("""{"success":true,"value":[{"id":"torrent-timeout","status":"downloading","downloadPercent":10}]}"""))
+            server.enqueue(MockResponse().setBody("""{"success":true}"""))
+            server.start()
+            val resolver = DebridLinkMagnetResolverImpl(
+                "secret", OkHttpClient(), server.url("/api/v2").toString().trimEnd('/'), 0L, 1,
+            )
+
+            val error = runCatching { resolver.resolve(source()) }.exceptionOrNull()
+            assertTrue(error?.message.orEmpty().contains("Se agotó el tiempo"))
+            assertEquals("/api/v2/seedbox/add", server.takeRequest().path)
+            assertEquals("/api/v2/seedbox/list", server.takeRequest().path)
+            val delete = server.takeRequest()
+            assertEquals("DELETE", delete.method)
+            assertEquals("/api/v2/seedbox/torrent-timeout/remove", delete.path)
+            assertEquals(3, server.requestCount)
+        }
+    }
+
+    @Test
     fun unlocksMoriaHosterWithDownloaderAddInsteadOfSeedbox() = runBlocking {
         MockWebServer().use { server ->
             server.enqueue(MockResponse().setBody(
