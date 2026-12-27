@@ -820,7 +820,7 @@ class CatalogRepositoryImpl @Inject constructor(
             val match = bridged.asSequence()
                 .filter { it.infoHash.equals(raw.infoHash, ignoreCase = true) }
                 .maxByOrNull { if (it.isCached) 1 else 0 }
-            if (match != null) {
+            if (match?.isCached == true) {
                 match.copy(
                     id = raw.id,
                     title = raw.title,
@@ -838,6 +838,20 @@ class CatalogRepositoryImpl @Inject constructor(
                 raw.copy(debrid = DebridService.PREMIUMIZE.title, isCached = true)
             } else if (raw.infoHash.lowercase() in offcloudCached) {
                 raw.copy(debrid = DebridService.OFFCLOUD.title, isCached = true)
+            } else if (match != null) {
+                // Si ningún resolver nativo confirma caché, se conserva la alternativa Torrentio
+                // aunque sea no cacheada (p. ej. Real-Debrid puede resolverla al reproducir).
+                match.copy(
+                    id = raw.id,
+                    title = raw.title,
+                    quality = raw.quality,
+                    hdrType = raw.hdrType,
+                    sizeBytes = raw.sizeBytes,
+                    seeders = raw.seeders,
+                    languages = raw.languages,
+                    season = raw.season,
+                    episode = raw.episode,
+                )
             } else {
                 // Peerflix y TPB conservan AllDebrid como resolver nativo preferido;
                 // Knaben y Nyaa conservan Real-Debrid. Si falta la cuenta preferida, se usa la otra.
