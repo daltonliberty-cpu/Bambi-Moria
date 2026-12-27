@@ -634,7 +634,19 @@ private fun SourcesPanel(
     onToggleSpanishOnly: () -> Unit,
 ) {
     val firstRequester = remember { FocusRequester() }
-    val sources = (state.sources as? SourcesState.Ready)?.sources.orEmpty()
+    val allSources = (state.sources as? SourcesState.Ready)?.sources.orEmpty()
+    var selectedDebrid by remember { mutableStateOf("Todos") }
+    val debridOptions = remember(allSources) {
+        listOf("Todos") + allSources.map(::streamDebridLabel).distinct().sorted()
+    }
+    LaunchedEffect(debridOptions) {
+        if (selectedDebrid !in debridOptions) selectedDebrid = "Todos"
+    }
+    // El filtro solo afecta a lo que se ve; no modifica ni elimina las fuentes originales.
+    val sources = remember(allSources, selectedDebrid) {
+        if (selectedDebrid == "Todos") allSources
+        else allSources.filter { streamDebridLabel(it) == selectedDebrid }
+    }
     // PeLis no forma parte de los buscadores configurables, pero su sección debe permanecer visible
     // aunque un título concreto no tenga enlaces del addon.
     val order = (listOf("Moria", "PeLis", "Peerflix") + SourceProvider.entries.map { it.section }.filterNot { it == "Moria" || it == "PeLis" || it == "Peerflix" }).distinct()
@@ -694,6 +706,18 @@ private fun SourcesPanel(
             state.selectedEpisode?.takeIf { state.isSeries }?.let {
                 Text("${it.code} · ${it.title}", color = Grey, style = MaterialTheme.typography.bodyMedium)
             }
+            if (debridOptions.size > 1) {
+                Spacer(Modifier.height(10.dp))
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(debridOptions, key = { it }) { service ->
+                        DebridFilterChip(
+                            label = service,
+                            selected = selectedDebrid == service,
+                            onClick = { selectedDebrid = service },
+                        )
+                    }
+                }
+            }
             Spacer(Modifier.height(16.dp))
             when (val s = state.sources) {
                 SourcesState.Idle -> Text(tr("Elige un episodio primero", "Pick an episode first"), color = Grey)
@@ -729,6 +753,44 @@ private fun SourcesPanel(
             }
         }
     }
+}
+
+/** Nombre del servicio que resolverá la fuente; PeLis se identifica como gestión propia. */
+private fun streamDebridLabel(source: StreamSource): String = when {
+    source.pelisPlayUrl != null -> tr("PeLis", "PeLis")
+    !source.debrid.isNullOrBlank() -> source.debrid.orEmpty()
+    source.provider.contains("AllDebrid", ignoreCase = true) -> "AllDebrid"
+    source.provider.contains("Real-Debrid", ignoreCase = true) -> "Real-Debrid"
+    source.provider.contains("TorBox", ignoreCase = true) -> "TorBox"
+    source.provider.contains("Premiumize", ignoreCase = true) -> "Premiumize"
+    source.provider.contains("Debrid-Link", ignoreCase = true) -> "Debrid-Link"
+    source.provider.contains("Offcloud", ignoreCase = true) -> "Offcloud"
+    source.sourceProvider == "PEERFLIX" || source.sourceProvider == "THEPIRATEBAY" -> "AllDebrid"
+    source.sourceProvider == "AIOSTREAMS" -> tr("Debrid del addon", "Addon-managed Debrid")
+    else -> "Real-Debrid"
+}
+
+/** Selector horizontal del servicio Debrid; "Todos" mantiene el listado completo. */
+@Composable
+private fun DebridFilterChip(label: String, selected: Boolean, onClick: () -> Unit) {
+    var focused by remember { mutableStateOf(false) }
+    Text(
+        text = if (selected) "✓ $label" else label,
+        color = if (focused) Color.Black else Color.White,
+        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+        modifier = Modifier
+            .background(
+                when {
+                    focused -> Color.White
+                    selected -> Color.White.copy(alpha = 0.22f)
+                    else -> Color.White.copy(alpha = 0.08f)
+                },
+                RoundedCornerShape(50),
+            )
+            .onFocusChanged { focused = it.isFocused }
+            .tvClickable(onClick = onClick)
+            .padding(horizontal = 13.dp, vertical = 7.dp),
+    )
 }
 
 /** Píldora "Solo en español" del panel de Fuentes (marcada = filtro puesto). */
@@ -800,19 +862,7 @@ private fun SourceRow(source: StreamSource, blocked: Boolean, onClick: () -> Uni
             else -> Color.White
         }
         val sub = if (focused) Color.Black.copy(alpha = 0.7f) else Grey.copy(alpha = if (blocked) 0.5f else 1f)
-        val debridLabel = when {
-            source.pelisPlayUrl != null -> tr("Debrid propio de PeLis", "PeLis-managed Debrid")
-            !source.debrid.isNullOrBlank() -> source.debrid.orEmpty()
-            source.provider.contains("AllDebrid", ignoreCase = true) -> "AllDebrid"
-            source.provider.contains("Real-Debrid", ignoreCase = true) -> "Real-Debrid"
-            source.provider.contains("TorBox", ignoreCase = true) -> "TorBox"
-            source.provider.contains("Premiumize", ignoreCase = true) -> "Premiumize"
-            source.provider.contains("Debrid-Link", ignoreCase = true) -> "Debrid-Link"
-            source.provider.contains("Offcloud", ignoreCase = true) -> "Offcloud"
-            source.sourceProvider == "PEERFLIX" || source.sourceProvider == "THEPIRATEBAY" -> "AllDebrid"
-            source.sourceProvider == "AIOSTREAMS" -> tr("Debrid del addon", "Addon-managed Debrid")
-            else -> "Real-Debrid"
-        }
+        val debridLabel = streamDebridLabel(source)
         Box(Modifier.width(26.dp)) {
             if (source.isCached) Icon(AppIcons.Bolt, contentDescription = tr("En tu Real-Debrid", "In your Real-Debrid"), tint = if (focused) Color(0xFF0A8F3C) else Green)
         }
