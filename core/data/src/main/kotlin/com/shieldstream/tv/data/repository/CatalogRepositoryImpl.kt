@@ -82,6 +82,13 @@ internal fun mergeDebridDuplicates(sources: List<StreamSource>): List<StreamSour
  * Asocia cada magnet encontrado por un scraper con una cuenta Debrid que pueda resolverlo.
  * Las cachés nativas solo se usan si confirman el hash; Torrentio conserva su resolver exacto.
  */
+/** Deduplica fuentes sin colapsar las variantes del mismo hoster resueltas por cuentas distintas. */
+internal fun distinctCatalogStreamSources(sources: List<StreamSource>): List<StreamSource> =
+    sources.distinctBy {
+        it.provider + ":" + (it.debrid.orEmpty()) + ":" +
+            if (it.resolveUrl == null) it.infoHash.lowercase() else it.id
+    }
+
 /** Cada enlace de hoster se publica solo para los proveedores con desbloqueo implementado. */
 internal fun hosterDebridVariants(
     source: StreamSource,
@@ -664,12 +671,11 @@ class CatalogRepositoryImpl @Inject constructor(
         val lock = Mutex()
         // Orden fijo: Moria, PeLis, Peerflix, Torrentio y después los demás buscadores.
         fun snapshot(): StreamResults {
-            val sources = moriaSources + pelisSources + providers.flatMap { p ->
-                done[p]?.getOrNull().orEmpty().map { it.copy(id = "${p.name}:${it.id}", provider = p.section, sourceProvider = p.name) }
-            }.distinctBy {
-                it.provider + ":" + (it.debrid.orEmpty()) + ":" +
-                    if (it.resolveUrl == null) it.infoHash.lowercase() else it.id
-            }
+            val sources = distinctCatalogStreamSources(
+                moriaSources + pelisSources + providers.flatMap { p ->
+                    done[p]?.getOrNull().orEmpty().map { it.copy(id = "${p.name}:${it.id}", provider = p.section, sourceProvider = p.name) }
+                },
+            )
             val sections = providers.groupBy { it.section }
             val withSources = sources.map { it.provider }.toSet()
             val pending = sections.filter { (_, ps) -> ps.any { it !in done } }.keys
