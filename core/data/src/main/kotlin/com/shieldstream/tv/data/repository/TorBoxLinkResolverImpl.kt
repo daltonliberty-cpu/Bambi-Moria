@@ -117,7 +117,7 @@ class TorBoxLinkResolverImpl private constructor(
         client.newCall(Request.Builder().url(requestUrl).get().build()).execute().use { response ->
             if (!response.isSuccessful) {
                 val detail = response.body?.string().orEmpty()
-                throw IOException(errorMessage(detail, "TorBox no pudo generar el enlace hoster (HTTP ${response.code})"))
+                throw IOException(errorMessage(detail, "TorBox no pudo generar el enlace hoster (HTTP ${response.code})", response.code, response.header("Retry-After")))
             }
             if (response.request.url.host != requestUrl.host ||
                 response.request.url.encodedPath != requestUrl.encodedPath
@@ -199,7 +199,7 @@ class TorBoxLinkResolverImpl private constructor(
             client.newCall(Request.Builder().url(requestUrl).get().build()).execute().use { response ->
                 if (!response.isSuccessful) {
                     val detail = response.body?.string().orEmpty()
-                    throw IOException(errorMessage(detail, "TorBox no pudo generar el enlace de reproducción (HTTP ${response.code})"))
+                    throw IOException(errorMessage(detail, "TorBox no pudo generar el enlace de reproducción (HTTP ${response.code})", response.code, response.header("Retry-After")))
                 }
                 val finalUrl = response.request.url.toString()
                 if (response.request.url.host != "api.torbox.app") return@withContext finalUrl
@@ -268,13 +268,23 @@ class TorBoxLinkResolverImpl private constructor(
             val json = runCatching { JSONObject(raw) }
                 .getOrElse { throw IOException("TorBox devolvió una respuesta no válida") }
             if (!response.isSuccessful || !json.optBoolean("success", false)) {
-                throw IOException(errorMessage(raw, json.optString("detail").ifBlank { "TorBox respondió con error HTTP ${response.code}" }))
+                throw IOException(errorMessage(raw, json.optString("detail").ifBlank { "TorBox respondió con error HTTP ${response.code}" }, response.code, response.header("Retry-After")))
             }
             json
         }
 
-    private fun errorMessage(raw: String, fallback: String): String =
-        runCatching { JSONObject(raw).optString("detail").takeIf { it.isNotBlank() } }.getOrNull() ?: fallback
+    private fun errorMessage(
+        raw: String,
+        fallback: String,
+        httpCode: Int? = null,
+        retryAfter: String? = null,
+    ): String {
+        if (httpCode == 429) {
+            val wait = retryAfter?.takeIf { it.isNotBlank() }?.let { " Espera $it segundos antes de volver a intentarlo." }.orEmpty()
+            return "TorBox ha alcanzado el límite de peticiones de la API.$wait"
+        }
+        return runCatching { JSONObject(raw).optString("detail").takeIf { it.isNotBlank() } }.getOrNull() ?: fallback
+    }
 
     private companion object {
         val JSON = "application/json; charset=utf-8".toMediaType()
