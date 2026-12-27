@@ -87,6 +87,84 @@ class TorBoxLinkResolverImplTest {
         }
     }
 
+    @Test
+    fun hosterCacheLookupUsesMd5WebDownloadHashesAndBearerToken() = runBlocking {
+        MockWebServer().use { server ->
+            val url = "https://hoster.example/video.mkv"
+            val other = "https://hoster.example/other.mkv"
+            val hash = md5(url)
+            server.enqueue(
+                MockResponse().setBody(
+                    JSONObject().put("success", true)
+                        .put("data", JSONObject().put(hash, JSONObject().put("cached", true))
+                            .put(md5(other), JSONObject.NULL))
+                        .toString(),
+                ),
+            )
+            server.start()
+            val resolver = resolver(server)
+
+            assertEquals(setOf(url), resolver.cachedHosterLinks(listOf(url, other)))
+
+            val request = server.takeRequest()
+            assertEquals("/v1/api/webdl/checkcached?format=object&list_files=false", request.path)
+            assertEquals("Bearer test-api-key", request.getHeader("Authorization"))
+            val hashes = JSONObject(request.body.readUtf8()).getJSONArray("hashes")
+            assertEquals(setOf(hash, md5(other)), (0 until hashes.length()).map(hashes::getString).toSet())
+        }
+    }
+
+    @Test
+    fun resolveHosterUsesAddOnlyIfCachedAndFollowsWebDlCdnRedirect() = runBlocking {
+        MockWebServer().use { server ->
+            val url = "https://hoster.example/video.mkv"
+            server.start()
+            server.enqueue(
+                MockResponse().setBody(
+                    JSONObject().put("success", true).put(
+                        "data",
+                        JSONObject().put("details", JSONObject()
+                            .put("id", 77)
+                            .put("files", JSONArray().put(
+                                JSONObject().put("id", 2).put("name", "video.mkv")
+                                    .put("mimetype", "video/x-matroska").put("size", 2048),
+                            ))),
+                    ).toString(),
+                ),
+            )
+            server.enqueue(
+                MockResponse().setResponseCode(302)
+                    .addHeader("Location", server.url("/cdn/hoster-video.mkv").toString()),
+            )
+            server.enqueue(MockResponse().setBody("video"))
+
+            val resolver = resolver(server)
+            assertEquals(
+                server.url("/cdn/hoster-video.mkv").toString(),
+                resolver.resolveHoster(url, source().copy(debridLinkUrl = url, debrid = "TorBox")),
+            )
+
+            val create = server.takeRequest()
+            assertEquals("/v1/api/webdl/createwebdownload", create.path)
+            assertEquals("Bearer test-api-key", create.getHeader("Authorization"))
+            val form = create.body.readUtf8()
+            assertTrue(form.contains("name=\"link\"") || form.contains("link=https%3A%2F%2Fhoster.example%2Fvideo.mkv"))
+            assertTrue(form.contains("add_only_if_cached"))
+            assertTrue(form.contains("true"))
+            val requestDl = server.takeRequest()
+            assertTrue(requestDl.path.orEmpty().startsWith("/v1/api/webdl/requestdl?"))
+            assertTrue(requestDl.path.orEmpty().contains("web_id=77"))
+            assertTrue(requestDl.path.orEmpty().contains("file_id=2"))
+            assertTrue(requestDl.path.orEmpty().contains("redirect=true"))
+            assertEquals("/cdn/hoster-video.mkv", server.takeRequest().path)
+            assertEquals(3, server.requestCount)
+        }
+    }
+
+    private fun md5(value: String): String = java.security.MessageDigest.getInstance("MD5")
+        .digest(value.toByteArray(Charsets.UTF_8))
+        .joinToString("") { "%02x".format(it) }
+
     private fun resolver(server: MockWebServer) = TorBoxLinkResolverImpl(
         apiKey = "test-api-key",
         client = OkHttpClient(),
