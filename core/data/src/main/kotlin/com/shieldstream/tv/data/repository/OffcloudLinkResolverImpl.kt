@@ -67,6 +67,15 @@ class OffcloudLinkResolverImpl private constructor(
         } else {
             cloudDownload(key, magnet)
         }
+        chooseResponse(response, source)
+    }
+
+    override suspend fun resolveHoster(url: String, source: StreamSource): String = withContext(Dispatchers.IO) {
+        require(url.startsWith("http://") || url.startsWith("https://")) { "Enlace hoster no válido" }
+        chooseResponse(cloudDownload(apiKey(), url), source)
+    }
+
+    private fun chooseResponse(response: Any, source: StreamSource): String {
         val files = OffcloudApiResponseParser.responseArray(response)
         val candidates = buildList {
             for (i in 0 until files.length()) {
@@ -90,19 +99,19 @@ class OffcloudLinkResolverImpl private constructor(
                         file.optString("downloadUrl").ifBlank { file.optString("download_url") }
                     }
                 }
-                if (url.startsWith("http", true) && VIDEO_EXTENSIONS.any { path.endsWith(it, true) }) {
-                    add(DirectFile(path, url, file.optLong("size", 0L), i))
-                } else if (url.startsWith("http", true) && path.isBlank()) {
+                if (url.startsWith("http", true) &&
+                    (VIDEO_EXTENSIONS.any { path.endsWith(it, true) } || path.isBlank())
+                ) {
                     add(DirectFile(path, url, file.optLong("size", 0L), i))
                 }
             }
         }
-        if (candidates.isEmpty()) throw IOException("Offcloud no devolvió enlaces directos para los archivos cacheados")
-        choose(candidates, source).url
+        if (candidates.isEmpty()) throw IOException("Offcloud no devolvió enlaces directos para la fuente")
+        return choose(candidates, source).url
     }
 
-    private suspend fun cloudDownload(key: String, magnet: String): Any {
-        val created = post("/cloud", key, JSONObject().put("url", magnet)) as? JSONObject
+    private suspend fun cloudDownload(key: String, magnetOrUrl: String): Any {
+        val created = post("/cloud", key, JSONObject().put("url", magnetOrUrl)) as? JSONObject
             ?: throw IOException("Offcloud no devolvió la transferencia")
         val requestId = created.optString("requestId").takeIf { it.isNotBlank() }
             ?: throw IOException(created.optString("error").ifBlank { "Offcloud no devolvió el identificador de descarga" })
@@ -112,7 +121,7 @@ class OffcloudLinkResolverImpl private constructor(
             val status = post("/cloud/status", key, JSONObject().put("requestId", requestId)) as? JSONObject
                 ?: throw IOException("Offcloud no devolvió el estado de la descarga")
             when (status.optString("status").lowercase()) {
-                "error", "failed" -> throw IOException(status.optString("error").ifBlank { "Offcloud no pudo descargar el torrent" })
+                "error", "failed" -> throw IOException(status.optString("error").ifBlank { "Offcloud no pudo descargar la fuente" })
                 "downloaded", "finished", "complete" -> {
                     val explored = runCatching { getJson("/cloud/explore/$requestId?format=detailed", key) }.getOrNull()
                     if (explored != null && OffcloudApiResponseParser.responseArray(explored).length() > 0) {
