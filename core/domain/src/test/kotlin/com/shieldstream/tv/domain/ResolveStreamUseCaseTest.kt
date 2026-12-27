@@ -220,6 +220,34 @@ class ResolveStreamUseCaseTest {
     }
 
     @Test
+    fun cacheOnlyProvidersCannotBypassGuardThroughDirectUrl() = runBlocking {
+        listOf("Debrid-Link", "TorBox", "Premiumize", "Offcloud").forEach { provider ->
+            val rd = FakeRealDebrid()
+            val torrentio = FakeTorrentio()
+            val torbox = FakeTorBox()
+            val premiumize = FakePremiumize()
+            val offcloud = FakeOffcloud()
+            val states = useCase(
+                rd = rd,
+                torrentio = torrentio,
+                torbox = torbox,
+                premiumize = premiumize,
+                offcloud = offcloud,
+            ).invoke(
+                source(provider = "AIOSTREAMS", debrid = provider)
+                    .copy(isCached = false, directUrl = "https://cdn.example/uncached.mkv"),
+            ).toList()
+
+            assertTrue("$provider must reject an uncached direct URL", states.last() is ResolveState.Failed)
+            assertEquals(0, rd.calls)
+            assertEquals(0, torrentio.calls)
+            assertEquals(0, torbox.calls)
+            assertEquals(0, premiumize.calls)
+            assertEquals(0, offcloud.calls)
+        }
+    }
+
+    @Test
     fun unknownTaggedDebridDoesNotFallBackToRealDebrid() = runBlocking {
         val rd = FakeRealDebrid()
         val torrentio = FakeTorrentio()
