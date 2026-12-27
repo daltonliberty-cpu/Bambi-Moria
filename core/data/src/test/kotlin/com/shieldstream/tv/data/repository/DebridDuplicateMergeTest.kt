@@ -78,4 +78,75 @@ class DebridDuplicateMergeTest {
         assertTrue(variants.all { it.debridLinkUrl == "https://hoster.example/file" })
     }
 
+
+    @Test
+    fun uncachedScraperTorrentFallsBackToAnyConfiguredDebridAccount() {
+        val hash = "0123456789012345678901234567890123456789"
+        val raw = source("raw", hash, 0, "Scraper", false).copy(resolveUrl = null)
+        val providers = listOf(
+            DebridService.TORBOX,
+            DebridService.PREMIUMIZE,
+            DebridService.DEBRID_LINK,
+            DebridService.OFFCLOUD,
+        )
+
+        providers.forEach { provider ->
+            val merged = mergeScraperDebridResults(
+                rawSources = listOf(raw),
+                bridged = emptyList(),
+                torboxCached = emptySet(),
+                premiumizeCached = emptySet(),
+                offcloudCached = emptySet(),
+                preferredFallback = DebridService.REAL_DEBRID,
+                configuredServices = listOf(provider),
+            )
+
+            assertEquals("Fallback must use configured " + provider.title, provider.title, merged.single().debrid)
+        }
+    }
+
+    @Test
+    fun scraperKeepsExactNonCachedTorrentioAccountForNativeFallback() {
+        val hash = "0123456789012345678901234567890123456789"
+        val raw = source("raw", hash, 0, "Scraper", false).copy(resolveUrl = null)
+        val bridged = source("bridged", hash, 0, "Premiumize", false)
+
+        val merged = mergeScraperDebridResults(
+            rawSources = listOf(raw),
+            bridged = listOf(bridged),
+            torboxCached = emptySet(),
+            premiumizeCached = emptySet(),
+            offcloudCached = emptySet(),
+            preferredFallback = DebridService.ALLDEBRID,
+            configuredServices = listOf(DebridService.ALLDEBRID, DebridService.PREMIUMIZE),
+        )
+
+        assertEquals("Premiumize", merged.single().debrid)
+        assertEquals(bridged.resolveUrl, merged.single().resolveUrl)
+    }
+
+    @Test
+    fun torboxHosterVariantIsOnlyPublishedAfterCacheConfirmation() {
+        val hash = "0123456789012345678901234567890123456789"
+        val original = source("moria", hash, 0, "Moria", false).copy(
+            debridLinkUrl = "https://hoster.example/file",
+        )
+
+        val unavailable = hosterDebridVariants(
+            original,
+            listOf(DebridService.TORBOX),
+            torboxCacheConfirmed = false,
+        )
+        val cached = hosterDebridVariants(
+            original,
+            listOf(DebridService.TORBOX),
+            torboxCacheConfirmed = true,
+        )
+
+        assertTrue(unavailable.isEmpty())
+        assertEquals(1, cached.size)
+        assertEquals("TorBox", cached.single().debrid)
+        assertTrue(cached.single().isCached)
+    }
+
 }
