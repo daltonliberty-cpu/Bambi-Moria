@@ -96,7 +96,7 @@ internal fun hosterDebridVariants(
     torboxCacheConfirmed: Boolean = false,
 ): List<StreamSource> = configuredServices
     .filter {
-        it == DebridService.REAL_DEBRID || it == DebridService.ALLDEBRID ||
+        it == DebridService.REAL_DEBRID || it == DebridService.ALLDEBRID || it == DebridService.DEBRID_LINK ||
             (it == DebridService.TORBOX && torboxCacheConfirmed)
     }
     .distinct()
