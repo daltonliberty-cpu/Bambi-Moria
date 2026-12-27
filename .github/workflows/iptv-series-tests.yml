@@ -12,6 +12,7 @@ on:
     branches:
       - work/iptv-series-parser-hardening
       - work/iptv-owntv-redesign
+      - work/dplus-iptv-v108-multidebrid
   workflow_dispatch:
 
 permissions:
