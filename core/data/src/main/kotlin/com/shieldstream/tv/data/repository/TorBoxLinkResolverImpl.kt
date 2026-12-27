@@ -22,9 +22,8 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
- * Integración TorBox cache-only. La creación del elemento usa add_only_if_cached=true:
- * TorBox rechaza el magnet si no está cacheado y no inicia una descarga. El elemento cacheado
- * se añade a la cuenta para obtener torrent_id/file_id y pedir el enlace CDN oficial.
+ * Integración TorBox: reutiliza la caché cuando existe y añade el magnet a la cuenta cuando no existe.
+ * Espera a que termine la descarga antes de solicitar el enlace CDN oficial.
  */
 @Singleton
 class TorBoxLinkResolverImpl private constructor(
@@ -149,7 +148,7 @@ class TorBoxLinkResolverImpl private constructor(
 
         val body = MultipartBody.Builder().setType(MultipartBody.FORM)
             .addFormDataPart("magnet", magnet)
-            .addFormDataPart("add_only_if_cached", "true")
+            .addFormDataPart("add_only_if_cached", "false")
             .addFormDataPart("details", "true")
             .build()
         val create = executeJson(
@@ -157,18 +156,35 @@ class TorBoxLinkResolverImpl private constructor(
                 .header("Authorization", "Bearer $key")
                 .post(body).build(),
         )
-        val data = create.optJSONObject("data")
-            ?: throw IOException("TorBox no devolvió los datos del torrent cacheado")
+        val data = create.optJSONObject("data") ?: throw IOException("TorBox no devolvió los datos del torrent")
         val details = data.optJSONObject("details") ?: data
         val torrentId = details.optLong("id", data.optLong("torrent_id", -1L))
-            .takeIf { it > 0L }
-            ?: throw IOException("TorBox no devolvió el identificador del torrent")
-        val files = details.optJSONArray("files")
-            ?: throw IOException("TorBox no devolvió la lista de archivos")
+            .takeIf { it > 0L } ?: throw IOException("TorBox no devolvió el identificador del torrent")
+
+        var completedFiles: JSONArray? = details.optJSONArray("files")
+        repeat(60) { attempt ->
+            if (completedFiles == null || completedFiles!!.length() == 0) {
+                if (attempt > 0) kotlinx.coroutines.delay(3_000L)
+                val statusUrl = "$baseUrl/torrents/myitem".toHttpUrl().newBuilder()
+                    .addQueryParameter("id", torrentId.toString())
+                    .addQueryParameter("bypass_cache", "true")
+                    .build()
+                val status = executeJson(Request.Builder().url(statusUrl)
+                    .header("Authorization", "Bearer $key").get().build())
+                val item = status.optJSONObject("data") ?: throw IOException("TorBox no devolvió el estado del torrent")
+                val state = item.optString("download_state").ifBlank { item.optString("status") }.lowercase()
+                if (state in setOf("error", "dead", "failed", "stalled")) {
+                    throw IOException("TorBox no pudo descargar el torrent: $state")
+                }
+                completedFiles = item.optJSONArray("files")
+                if (state in setOf("completed", "cached") && completedFiles != null) return@repeat
+            }
+        }
+        val files = completedFiles?.takeIf { it.length() > 0 }
+            ?: throw IOException("TorBox sigue descargando o no ha devuelto los archivos. Vuelve a intentarlo más tarde.")
         val selected = chooseFile(files, source)
             ?: throw IOException("TorBox no encontró un archivo de vídeo reproducible")
-        val fileId = selected.optLong("id", -1L)
-            .takeIf { it >= 0L }
+        val fileId = selected.optLong("id", -1L).takeIf { it >= 0L }
             ?: throw IOException("TorBox no devolvió el identificador del archivo")
 
         val requestUrl = "$baseUrl/torrents/requestdl".toHttpUrl().newBuilder()
