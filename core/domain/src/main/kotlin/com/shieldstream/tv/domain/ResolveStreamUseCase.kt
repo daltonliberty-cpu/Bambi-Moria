@@ -95,6 +95,26 @@ class ResolveStreamUseCase(
             return@flow
         }
 
+        // Moria devuelve enlaces de hosters, no magnets. Resolverlos con la cuenta exacta
+        // que generó la variante evita etiquetar todas las fuentes como AllDebrid.
+        source.debridLinkUrl?.let { url ->
+            when {
+                source.debrid.equals("Real-Debrid", ignoreCase = true) -> {
+                    emit(ResolveState.Progress(tr("Desbloqueando enlace con Real-Debrid…", "Unlocking link with Real-Debrid…")))
+                    emit(ResolveState.Ready(realDebrid.unrestrict(url)))
+                }
+                source.debrid.equals("AllDebrid", ignoreCase = true) -> {
+                    emit(ResolveState.Progress(tr("Desbloqueando enlace con AllDebrid…", "Unlocking link with AllDebrid…")))
+                    emit(ResolveState.Ready(allDebrid.resolve(url)))
+                }
+                else -> emit(ResolveState.Failed(
+                    tr("No hay un desbloqueador de hosters compatible para ${source.debrid ?: "este proveedor"}.", "There is no compatible hoster unlocker for ${source.debrid ?: "this provider"}."),
+                    notCached = false,
+                ))
+            }
+            return@flow
+        }
+
         // Una fuente etiquetada explícitamente como AllDebrid debe usar esa cuenta aunque proceda
         // de otro buscador. Peerflix/TPB mantienen AllDebrid como ruta heredada si no hay proveedor.
         val scraperNeedsAllDebrid = source.sourceProvider == "PEERFLIX" || source.sourceProvider == "THEPIRATEBAY"
@@ -113,13 +133,6 @@ class ResolveStreamUseCase(
                 tr("La fuente pertenece a ${source.debrid}, pero no incluye un enlace de resolución compatible.", "This source belongs to ${source.debrid}, but has no compatible resolver URL."),
                 notCached = false,
             ))
-            return@flow
-        }
-
-        // Enlaces de hosters procedentes de Moria: desbloqueo oficial de AllDebrid.
-        source.debridLinkUrl?.let { url ->
-            emit(ResolveState.Progress(tr("Desbloqueando enlace con AllDebrid…", "Unlocking link with AllDebrid…")))
-            emit(ResolveState.Ready(allDebrid.resolve(url)))
             return@flow
         }
 
