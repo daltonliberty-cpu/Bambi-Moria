@@ -61,11 +61,7 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /** Aplica la política de caché al conjunto de fuentes devuelto por cada cuenta Debrid. */
-internal fun List<StreamSource>.filterForDebridCachePolicy(service: DebridService): List<StreamSource> =
-    when (service) {
-        DebridService.TORBOX, DebridService.PREMIUMIZE, DebridService.OFFCLOUD -> filter { it.isCached }
-        else -> this
-    }
+internal fun List<StreamSource>.filterForDebridCachePolicy(service: DebridService): List<StreamSource> = this
 
 /**
  * Una release encontrada en varias cuentas se muestra una sola vez por hash y archivo.
@@ -139,7 +135,7 @@ internal fun mergeScraperDebridResults(
         match != null -> preserveScraperMetadata(match)
         else -> {
             val fallback = configuredServices.firstOrNull { it == preferredFallback }
-                ?: configuredServices.firstOrNull { it == DebridService.REAL_DEBRID || it == DebridService.ALLDEBRID }
+                ?: configuredServices.firstOrNull()
             fallback?.let { raw.copy(debrid = it.title) }
         }
     }
