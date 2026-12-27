@@ -50,16 +50,25 @@ class TorBoxLinkResolverImplTest {
             server.enqueue(
                 MockResponse().setBody(
                     JSONObject().put("success", true).put(
-                        "data",
-                        JSONObject().put("details", JSONObject()
-                            .put("id", 42)
-                            .put("files", JSONArray().put(
-                                JSONObject().put("id", 0).put("name", "video.mkv")
-                                    .put("mimetype", "video/x-matroska").put("size", 1024),
-                            ))),
+                        "data", JSONObject().put("details", JSONObject().put("id", 42)),
                     ).toString(),
                 ),
             )
+            server.enqueue(MockResponse().setBody(
+                JSONObject().put("success", true).put(
+                    "data", JSONObject().put("id", 42).put("download_state", "downloading"),
+                ).toString(),
+            ))
+            server.enqueue(MockResponse().setBody(
+                JSONObject().put("success", true).put(
+                    "data", JSONObject().put("id", 42).put("download_state", "completed").put(
+                        "files", JSONArray().put(
+                            JSONObject().put("id", 0).put("name", "video.mkv")
+                                .put("mimetype", "video/x-matroska").put("size", 1024),
+                        ),
+                    ),
+                ).toString(),
+            ))
             server.enqueue(
                 MockResponse().setResponseCode(302)
                     .addHeader("Location", server.url("/cdn/video.mkv").toString()),
@@ -77,13 +86,18 @@ class TorBoxLinkResolverImplTest {
             assertTrue(multipart.contains("false"))
             assertTrue(multipart.contains("magnet:?xt=urn:btih:$HASH"))
 
+            val firstStatus = server.takeRequest()
+            assertTrue(firstStatus.path.orEmpty().startsWith("/v1/api/torrents/myitem?"))
+            assertTrue(firstStatus.path.orEmpty().contains("bypass_cache=true"))
+            val secondStatus = server.takeRequest()
+            assertTrue(secondStatus.path.orEmpty().startsWith("/v1/api/torrents/myitem?"))
             val requestDl = server.takeRequest()
             assertTrue(requestDl.path.orEmpty().startsWith("/v1/api/torrents/requestdl?"))
             assertTrue(requestDl.path.orEmpty().contains("torrent_id=42"))
             assertTrue(requestDl.path.orEmpty().contains("file_id=0"))
             assertTrue(requestDl.path.orEmpty().contains("redirect=true"))
             assertEquals("/cdn/video.mkv", server.takeRequest().path)
-            assertEquals(3, server.requestCount)
+            assertEquals(5, server.requestCount)
         }
     }
 
