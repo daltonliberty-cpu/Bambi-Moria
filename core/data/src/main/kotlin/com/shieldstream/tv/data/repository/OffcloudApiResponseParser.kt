@@ -24,15 +24,16 @@ internal object OffcloudApiResponseParser {
 
     fun cachedHashes(hashes: List<String>, response: Any): Set<String> {
         val entries = responseArray(response)
-        return hashes.filterIndexedTo(LinkedHashSet()) { index, hash ->
-            val entry = entries.optJSONObject(index) ?: return@filterIndexedTo false
+        val result = LinkedHashSet<String>()
+        for (index in 0 until entries.length()) {
+            val entry = entries.optJSONObject(index) ?: continue
             val cached = when (val value = entry.opt("cached")) {
                 is Boolean -> value
                 is Number -> value.toInt() == 1
                 is String -> value.equals("true", true) || value == "1" || value.equals("yes", true)
                 else -> false
             }
-            if (!cached) return@filterIndexedTo false
+            if (!cached) continue
 
             val identities = listOf(
                 entry.optString("url"),
@@ -41,12 +42,14 @@ internal object OffcloudApiResponseParser {
                 entry.optString("hash"),
             ).filter { it.isNotBlank() }
 
-            if (identities.isEmpty()) {
-                // La API documenta una respuesta posicional: una entrada por cada URL enviada.
-                entries.length() == hashes.size
-            } else {
-                identities.any { it.contains(hash, ignoreCase = true) }
+            if (identities.isNotEmpty()) {
+                hashes.firstOrNull { hash -> identities.any { it.contains(hash, ignoreCase = true) } }
+                    ?.let(result::add)
+            } else if (entries.length() == hashes.size) {
+                // cache/info devuelve una entrada por URL, en el mismo orden de la petición.
+                result.add(hashes[index])
             }
         }
+        return result
     }
 }
