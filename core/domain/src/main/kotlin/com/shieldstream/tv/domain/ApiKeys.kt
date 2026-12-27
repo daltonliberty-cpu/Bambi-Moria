@@ -100,7 +100,7 @@ enum class ApiService(
         keyName = tr("Clave de API", "API key"),
         whereToGet = "debrid-link.com/webapp/apikey",
         url = "https://debrid-link.com/webapp/apikey",
-        usedFor = tr("No habilitado en D+", "Not enabled in D+"),
+        usedFor = tr("Añade torrents a la seedbox y reproduce los archivos al terminar", "Adds torrents to the seedbox and plays files when complete"),
         required = false,
         isDebrid = true,
     ),
