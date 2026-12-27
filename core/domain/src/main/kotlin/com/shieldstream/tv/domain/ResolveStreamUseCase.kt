@@ -24,6 +24,7 @@ class ResolveStreamUseCase(
     private val allDebridMagnets: AllDebridMagnetResolver,
     private val premiumize: PremiumizeLinkResolver,
     private val torbox: TorBoxLinkResolver,
+    private val offcloud: OffcloudLinkResolver,
 ) {
     operator fun invoke(source: StreamSource): Flow<ResolveState> = flow {
         source.directUrl?.let {
@@ -69,6 +70,13 @@ class ResolveStreamUseCase(
         if (source.debrid.equals("Premiumize", ignoreCase = true)) {
             emit(ResolveState.Progress(tr("Comprobando caché de Premiumize…", "Checking Premiumize cache…")))
             emit(ResolveState.Ready(premiumize.resolve(source)))
+            return@flow
+        }
+
+        // Offcloud usa exclusivamente cache/info + cache/download; nunca llama a cloud ni encola torrents.
+        if (source.debrid.equals("Offcloud", ignoreCase = true)) {
+            emit(ResolveState.Progress(tr("Comprobando caché de Offcloud…", "Checking Offcloud cache…")))
+            emit(ResolveState.Ready(offcloud.resolve(source)))
             return@flow
         }
 
