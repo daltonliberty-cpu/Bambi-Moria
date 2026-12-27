@@ -38,7 +38,7 @@ class AllDebridMagnetResolverImpl private constructor(
         http.client,
         linkResolver,
         "https://api.alldebrid.com",
-        1_500L,
+        5_000L,
     )
 
     internal constructor(
@@ -65,7 +65,7 @@ class AllDebridMagnetResolverImpl private constructor(
         var keep = false
         try {
             var ready = uploaded.optBoolean("ready", false)
-            repeat(60) {
+            // Igual que el resto de proveedores: permitir hasta 10 minutos para completar la descarga.\n            repeat(120) {
                 if (!ready) {
                     delay(pollDelayMs)
                     val status = post("/v4.1/magnet/status", key, listOf("id" to id.toString()))
@@ -76,7 +76,7 @@ class AllDebridMagnetResolverImpl private constructor(
                     ready = code == 4
                 }
             }
-            if (!ready) throw IOException("El torrent no está disponible en la caché de AllDebrid")
+            if (!ready) throw IOException("AllDebrid sigue preparando el torrent. Se agotó el tiempo de espera; vuelve a intentarlo más tarde.")
             // Una vez listo, conservar el magnet aunque falle temporalmente el desbloqueo del enlace.
             keep = true
             val response = post("/v4/magnet/files", key, listOf("id[]" to id.toString()))
