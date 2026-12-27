@@ -12,6 +12,7 @@ import org.junit.Test
 class ResolveStreamUseCaseTest {
     private class FakeRealDebrid : RealDebridRepository {
         var calls = 0
+        var unrestrictCalls = 0
         override suspend fun validateToken(token: String) = true
         override suspend fun cachedHashes(): Set<String> = emptySet()
         override suspend fun findDownloaded(infoHash: String): String? { calls++; return null }
@@ -20,7 +21,7 @@ class ResolveStreamUseCaseTest {
         override suspend fun selectFiles(torrentId: String, fileIds: List<Int>) = Unit
         override fun isBlocked(infoHash: String) = false
         override suspend fun deleteTorrent(torrentId: String) = Unit
-        override suspend fun unrestrict(link: String): String = error("not expected")
+        override suspend fun unrestrict(link: String): String { unrestrictCalls++; return "https://rd.example/video.mkv" }
     }
 
     private class FakeTorrentio : TorrentioLinkResolver {
@@ -34,7 +35,8 @@ class ResolveStreamUseCaseTest {
     }
 
     private class FakeAllDebrid : AllDebridLinkResolver {
-        override suspend fun resolve(url: String): String = url
+        var calls = 0
+        override suspend fun resolve(url: String): String { calls++; return "https://alldebrid.example/video.mkv" }
     }
 
     private class FakeAllDebridMagnets : AllDebridMagnetResolver {
@@ -148,6 +150,38 @@ class ResolveStreamUseCaseTest {
         assertTrue(states.last() is ResolveState.Ready)
         assertEquals(1, allDebrid.calls)
         assertEquals(0, rd.calls)
+        assertEquals(0, torrentio.calls)
+    }
+
+    @Test
+    fun moriaHosterVariantTaggedRealDebridUsesRealDebridUnrestrict() = runBlocking {
+        val rd = FakeRealDebrid()
+        val torrentio = FakeTorrentio()
+        val allDebridLink = FakeAllDebrid()
+        val states = ResolveStreamUseCase(
+            rd, torrentio, allDebridLink, FakeAllDebridMagnets(),
+            FakePremiumize(), FakeTorBox(), FakeOffcloud(),
+        ).invoke(source(debrid = "Real-Debrid").copy(debridLinkUrl = "https://hoster.example/video")).toList()
+
+        assertTrue(states.last() is ResolveState.Ready)
+        assertEquals(1, rd.unrestrictCalls)
+        assertEquals(0, allDebridLink.calls)
+        assertEquals(0, torrentio.calls)
+    }
+
+    @Test
+    fun moriaHosterVariantTaggedAllDebridUsesAllDebridUnlocker() = runBlocking {
+        val rd = FakeRealDebrid()
+        val torrentio = FakeTorrentio()
+        val allDebridLink = FakeAllDebrid()
+        val states = ResolveStreamUseCase(
+            rd, torrentio, allDebridLink, FakeAllDebridMagnets(),
+            FakePremiumize(), FakeTorBox(), FakeOffcloud(),
+        ).invoke(source(debrid = "AllDebrid").copy(debridLinkUrl = "https://hoster.example/video")).toList()
+
+        assertTrue(states.last() is ResolveState.Ready)
+        assertEquals(1, allDebridLink.calls)
+        assertEquals(0, rd.unrestrictCalls)
         assertEquals(0, torrentio.calls)
     }
 
