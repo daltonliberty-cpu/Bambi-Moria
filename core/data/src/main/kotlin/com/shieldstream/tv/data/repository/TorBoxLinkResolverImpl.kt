@@ -218,12 +218,14 @@ class TorBoxLinkResolverImpl private constructor(
     }
 
     private fun chooseFile(files: JSONArray, source: StreamSource): JSONObject? {
-        val candidates = (0 until files.length()).mapNotNull { files.optJSONObject(it) }
-            .filter { file ->
-                val name = file.optString("name")
-                val mime = file.optString("mimetype")
-                VIDEO_EXTENSIONS.any { name.endsWith(it, true) } || mime.startsWith("video/", true)
-            }
+        fun isVideo(file: JSONObject): Boolean {
+            val name = file.optString("name")
+            val mime = file.optString("mimetype")
+            return VIDEO_EXTENSIONS.any { name.endsWith(it, true) } || mime.startsWith("video/", true)
+        }
+
+        val orderedFiles = (0 until files.length()).mapNotNull { files.optJSONObject(it) }
+        val candidates = orderedFiles.filter(::isVideo)
         if (candidates.isEmpty()) return null
         source.fileName?.let { wanted ->
             candidates.firstOrNull { it.optString("name").substringAfterLast('/').equals(wanted.substringAfterLast('/'), true) }
@@ -235,9 +237,11 @@ class TorBoxLinkResolverImpl private constructor(
             val rx = Regex("(?i)s0*$s\\W?e0*$e(?!\\d)|(?<!\\d)$s[x.]0*$e(?!\\d)")
             candidates.firstOrNull { rx.containsMatchIn(it.optString("name")) }?.let { return it }
         }
+        // Torrentio fileIdx is a zero-based position in the original torrent file list,
+        // not TorBox's file id. Resolve against the unfiltered API array and then verify
+        // that the selected entry is a video; never guess with id == index or index + 1.
         source.fileIdx?.let { index ->
-            candidates.firstOrNull { it.optInt("id", -1) == index || it.optInt("id", -1) == index + 1 }
-                ?.let { return it }
+            orderedFiles.getOrNull(index)?.takeIf(::isVideo)?.let { return it }
         }
         return candidates.maxByOrNull { it.optLong("size", 0L) }
     }
