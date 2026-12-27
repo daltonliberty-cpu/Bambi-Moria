@@ -37,7 +37,7 @@ class OffcloudLinkResolverImplTest {
             val request = server.takeRequest()
             assertEquals("/api/cache/info", request.requestUrl?.encodedPath)
             assertEquals("POST", request.method)
-            assertEquals("test-api-key", request.requestUrl?.queryParameter("key"))
+            assertEquals("Bearer test-api-key", request.getHeader("Authorization"))
             val body = JSONObject(request.body.readUtf8())
             assertEquals(false, body.getBoolean("includeFiles"))
             assertEquals("magnet:?xt=urn:btih:${hashes[0]}", body.getJSONArray("urls").getString(0))
@@ -70,7 +70,7 @@ class OffcloudLinkResolverImplTest {
             val downloadRequest = server.takeRequest()
             assertEquals("/api/cache/download", downloadRequest.requestUrl?.encodedPath)
             assertEquals("POST", downloadRequest.method)
-            assertEquals("test-api-key", downloadRequest.requestUrl?.queryParameter("key"))
+            assertEquals("Bearer test-api-key", downloadRequest.getHeader("Authorization"))
             assertEquals(
                 "magnet:?xt=urn:btih:${HASH}",
                 JSONObject(downloadRequest.body.readUtf8()).getString("url"),
@@ -98,15 +98,15 @@ class OffcloudLinkResolverImplTest {
             val create = server.takeRequest()
             assertEquals("/api/cloud", create.requestUrl?.encodedPath)
             assertEquals("POST", create.method)
-            assertEquals("test-api-key", create.requestUrl?.queryParameter("key"))
+            assertEquals("Bearer test-api-key", create.getHeader("Authorization"))
             assertEquals("magnet:?xt=urn:btih:${HASH}", JSONObject(create.body.readUtf8()).getString("url"))
             val status = server.takeRequest()
             assertEquals("/api/cloud/status", status.requestUrl?.encodedPath)
-            assertEquals("test-api-key", status.requestUrl?.queryParameter("key"))
+            assertEquals("Bearer test-api-key", status.getHeader("Authorization"))
             assertEquals("cloud-17", JSONObject(status.body.readUtf8()).getString("requestId"))
             val explore = server.takeRequest()
             assertEquals("/api/cloud/explore/cloud-17", explore.requestUrl?.encodedPath)
-            assertEquals("test-api-key", explore.requestUrl?.queryParameter("key"))
+            assertEquals("Bearer test-api-key", explore.getHeader("Authorization"))
             assertEquals(4, server.requestCount)
         }
     }
@@ -128,14 +128,14 @@ class OffcloudLinkResolverImplTest {
             assertEquals("/api/cache/info", server.takeRequest().requestUrl?.encodedPath)
             val create = server.takeRequest()
             assertEquals("/api/cloud", create.requestUrl?.encodedPath)
-            assertEquals("test-api-key", create.requestUrl?.queryParameter("key"))
+            assertEquals("Bearer test-api-key", create.getHeader("Authorization"))
             assertEquals("magnet:?xt=urn:btih:${HASH}", JSONObject(create.body.readUtf8()).getString("url"))
             val status = server.takeRequest()
             assertEquals("/api/cloud/status", status.requestUrl?.encodedPath)
             assertEquals("cloud-single", JSONObject(status.body.readUtf8()).getString("requestId"))
             val explore = server.takeRequest()
             assertEquals("/api/cloud/explore/cloud-single", explore.requestUrl?.encodedPath)
-            assertEquals("test-api-key", explore.requestUrl?.queryParameter("key"))
+            assertEquals("Bearer test-api-key", explore.getHeader("Authorization"))
             assertEquals(4, server.requestCount)
         }
     }
