@@ -8,6 +8,7 @@ import com.shieldstream.tv.model.StreamSource
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.FormBody
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.MultipartBody
 import okhttp3.OkHttpClient
@@ -16,6 +17,7 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.IOException
+import java.security.MessageDigest
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -62,6 +64,79 @@ class TorBoxLinkResolverImpl private constructor(
         val data = json.optJSONObject("data") ?: return@withContext emptySet()
         hashes.filterTo(LinkedHashSet()) { hash -> data.has(hash) && !data.isNull(hash) }
     }
+
+    override suspend fun cachedHosterLinks(urls: List<String>): Set<String> = withContext(Dispatchers.IO) {
+        val unique = urls.distinct().filter { it.startsWith("http://") || it.startsWith("https://") }
+        if (unique.isEmpty()) return@withContext emptySet()
+        val hashes = unique.associateWith(::md5)
+        val query = "$baseUrl/webdl/checkcached?format=object&list_files=false".toHttpUrl()
+        val body = JSONObject().put("hashes", JSONArray(hashes.values.distinct())).toString().toRequestBody(JSON)
+        val response = executeJson(
+            Request.Builder().url(query).header("Authorization", "Bearer ${apiKey()}")
+                .post(body).build(),
+        )
+        val data = response.optJSONObject("data") ?: return@withContext emptySet()
+        unique.filterTo(LinkedHashSet()) { url ->
+            val hash = hashes[url] ?: return@filterTo false
+            data.has(hash) && !data.isNull(hash)
+        }
+    }
+
+    override suspend fun resolveHoster(url: String, source: StreamSource): String = withContext(Dispatchers.IO) {
+        require(url.startsWith("http://") || url.startsWith("https://")) { "Enlace hoster no válido" }
+        val key = apiKey()
+        val body = FormBody.Builder()
+            .add("link", url)
+            .add("add_only_if_cached", "true")
+            .add("details", "true")
+            .build()
+        val create = executeJson(
+            Request.Builder().url("$baseUrl/webdl/createwebdownload")
+                .header("Authorization", "Bearer $key")
+                .post(body).build(),
+        )
+        val data = create.optJSONObject("data")
+            ?: throw IOException("TorBox no devolvió los datos del enlace hoster cacheado")
+        val details = data.optJSONObject("details") ?: data
+        val webId = details.optLong("id", data.optLong("web_id", -1L))
+            .takeIf { it > 0L }
+            ?: throw IOException("TorBox no devolvió el identificador WebDL")
+        val files = details.optJSONArray("files")
+            ?: throw IOException("TorBox no devolvió los archivos del hoster")
+        val selected = chooseFile(files, source)
+            ?: throw IOException("TorBox no encontró un vídeo cacheado en este hoster")
+        val fileId = selected.optLong("id", -1L)
+            .takeIf { it >= 0L }
+            ?: throw IOException("TorBox no devolvió el identificador del archivo hoster")
+        val requestUrl = "$baseUrl/webdl/requestdl".toHttpUrl().newBuilder()
+            .addQueryParameter("token", key)
+            .addQueryParameter("web_id", webId.toString())
+            .addQueryParameter("file_id", fileId.toString())
+            .addQueryParameter("redirect", "true")
+            .addQueryParameter("append_name", "true")
+            .build()
+        client.newCall(Request.Builder().url(requestUrl).get().build()).execute().use { response ->
+            if (!response.isSuccessful) {
+                val detail = response.body?.string().orEmpty()
+                throw IOException(errorMessage(detail, "TorBox no pudo generar el enlace hoster (HTTP ${response.code})"))
+            }
+            if (response.request.url.host != "api.torbox.app") return@withContext response.request.url.toString()
+            val raw = response.body?.string().orEmpty()
+            val json = runCatching { JSONObject(raw) }.getOrNull()
+            val value = json?.opt("data")
+            val direct = when (value) {
+                is String -> value
+                is JSONObject -> value.optString("url").ifBlank { value.optString("download_url") }
+                else -> ""
+            }
+            direct.takeIf { it.startsWith("http", true) }
+                ?: throw IOException("TorBox no devolvió el enlace CDN del hoster")
+        }
+    }
+
+    private fun md5(value: String): String = MessageDigest.getInstance("MD5")
+        .digest(value.toByteArray(Charsets.UTF_8))
+        .joinToString("") { "%02x".format(it) }
 
     override suspend fun resolve(source: StreamSource): String = withContext(Dispatchers.IO) {
         val key = apiKey()
