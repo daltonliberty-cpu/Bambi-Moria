@@ -154,29 +154,19 @@ class ResolveStreamUseCaseTest {
     }
 
     @Test
-    fun pelisHosterVariantTaggedRealDebridUsesRealDebridUnrestrict() = runBlocking {
+    fun pelisPlaybackUsesItsOwnProviderResolutionAndDoesNotOverrideWithDplusKeys() = runBlocking {
         val rd = FakeRealDebrid()
+        val torrentio = FakeTorrentio()
         val allDebridMagnets = FakeAllDebridMagnets()
-        val states = useCase(rd = rd, allDebrid = allDebridMagnets)
-            .invoke(source(debrid = "Real-Debrid").copy(pelisPlayUrl = "https://pelis-addon.com/play/test"))
+        val states = useCase(rd = rd, torrentio = torrentio, allDebrid = allDebridMagnets)
+            .invoke(source().copy(pelisPlayUrl = "https://pelis-addon.com/play/test"))
             .toList()
 
         assertTrue(states.last() is ResolveState.Ready)
-        assertEquals(1, rd.unrestrictCalls)
-        assertEquals(0, allDebridMagnets.calls)
-    }
-
-    @Test
-    fun pelisHosterVariantTaggedAllDebridUsesAllDebridPelisResolver() = runBlocking {
-        val rd = FakeRealDebrid()
-        val allDebridMagnets = FakeAllDebridMagnets()
-        val states = useCase(rd = rd, allDebrid = allDebridMagnets)
-            .invoke(source(debrid = "AllDebrid").copy(pelisPlayUrl = "https://pelis-addon.com/play/test"))
-            .toList()
-
-        assertTrue(states.last() is ResolveState.Ready)
-        assertEquals(1, allDebridMagnets.calls)
+        assertEquals(1, torrentio.calls)
+        assertEquals("PeLis", torrentio.lastService)
         assertEquals(0, rd.unrestrictCalls)
+        assertEquals(0, allDebridMagnets.calls)
     }
 
     @Test
