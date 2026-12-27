@@ -78,9 +78,7 @@ class ApiKeysRepositoryImpl @Inject constructor(
                 ApiService.TORBOX -> debridKeyValidator.check(service, key)
                 ApiService.PREMIUMIZE -> debridKeyValidator.check(service, key)
                 ApiService.ALLDEBRID -> debridKeyValidator.check(service, key)
-                ApiService.DEBRID_LINK -> KeyCheck.Invalid(
-                    tr("Debrid-Link no está habilitado como proveedor en D+.", "Debrid-Link is not enabled as a provider in D+"),
-                )
+                ApiService.DEBRID_LINK -> debridKeyValidator.check(service, key)
                 ApiService.OFFCLOUD -> debridKeyValidator.check(service, key)
             }
         }.getOrElse { describe(it) }
