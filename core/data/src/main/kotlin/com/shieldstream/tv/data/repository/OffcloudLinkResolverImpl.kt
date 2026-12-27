@@ -8,6 +8,7 @@ import com.shieldstream.tv.model.StreamSource
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONArray
@@ -22,10 +23,28 @@ import javax.inject.Singleton
  * No usa /cloud, /instant ni endpoints que encolen transferencias: solo enlaces de elementos cacheados.
  */
 @Singleton
-class OffcloudLinkResolverImpl @Inject constructor(
-    private val store: TokenStore,
-    private val http: SubtitleHttp,
+class OffcloudLinkResolverImpl private constructor(
+    private val apiKeyProvider: () -> String,
+    private val client: OkHttpClient,
+    private val baseUrl: String,
 ) : OffcloudLinkResolver {
+
+    @Inject
+    constructor(store: TokenStore, http: SubtitleHttp) : this(
+        apiKeyProvider = {
+            store.getSecret(TokenStore.keyNameFor(ApiService.OFFCLOUD))
+                ?.takeIf { it.isNotBlank() }
+                ?: throw IOException("Configura la clave de Offcloud en Ajustes")
+        },
+        client = http.client,
+        baseUrl = "https://offcloud.com/api",
+    )
+
+    internal constructor(apiKey: String, client: OkHttpClient, baseUrl: String) : this(
+        apiKeyProvider = { apiKey },
+        client = client,
+        baseUrl = baseUrl.trimEnd('/'),
+    )
 
     override suspend fun cachedHashes(infoHashes: List<String>): Set<String> = withContext(Dispatchers.IO) {
         val hashes = infoHashes.map { it.lowercase() }.filter { HASH.matches(it) }.distinct()
@@ -98,12 +117,12 @@ class OffcloudLinkResolverImpl @Inject constructor(
     private fun post(path: String, key: String, payload: JSONObject): Any {
         val body = payload.toString().toRequestBody(JSON)
         val request = Request.Builder()
-            .url("$BASE$path")
+            .url("$baseUrl$path")
             .header("Authorization", "Bearer $key")
             .header("User-Agent", "D+ Android TV")
             .post(body)
             .build()
-        http.client.newCall(request).execute().use { response ->
+        client.newCall(request).execute().use { response ->
             val raw = response.body?.string().orEmpty()
             val data = runCatching { JSONTokener(raw).nextValue() }
                 .getOrElse { throw IOException("Offcloud devolvió una respuesta no válida") }
@@ -116,15 +135,11 @@ class OffcloudLinkResolverImpl @Inject constructor(
         }
     }
 
-    private fun apiKey(): String =
-        store.getSecret(TokenStore.keyNameFor(ApiService.OFFCLOUD))
-            ?.takeIf { it.isNotBlank() }
-            ?: throw IOException("Configura la clave de Offcloud en Ajustes")
+    private fun apiKey(): String = apiKeyProvider()
 
     private data class DirectFile(val path: String, val url: String, val size: Long, val index: Int)
 
     private companion object {
-        const val BASE = "https://offcloud.com/api"
         val JSON = "application/json; charset=utf-8".toMediaType()
         val HASH = Regex("^[a-f0-9]{40}$")
         val VIDEO_EXTENSIONS = setOf(".mkv", ".mp4", ".avi", ".mov", ".m4v", ".wmv", ".ts", ".webm", ".mpg", ".mpeg")
