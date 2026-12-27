@@ -117,7 +117,7 @@ enum class ApiService(
         keyName = tr("Clave de API", "API key"),
         whereToGet = tr("offcloud.com (Cuenta → API key)", "offcloud.com (Account → API key)"),
         url = "https://offcloud.com/#/account",
-        usedFor = tr("Reproduce las fuentes (a través de Torrentio)", "Plays sources (through Torrentio)"),
+        usedFor = tr("Reproduce fuentes ya cacheadas (resolución propia y Torrentio)", "Plays cached sources (native resolver and Torrentio)"),
         required = false,
         isDebrid = true,
     ),
