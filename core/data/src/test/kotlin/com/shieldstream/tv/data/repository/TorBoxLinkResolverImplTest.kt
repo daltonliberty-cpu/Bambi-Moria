@@ -134,6 +134,42 @@ class TorBoxLinkResolverImplTest {
     }
 
     @Test
+    fun deletesNewTorrentWhenPlaybackLinkGenerationFails() = runBlocking {
+        MockWebServer().use { server ->
+            server.start()
+            server.enqueue(MockResponse().setBody(
+                JSONObject().put("success", true).put(
+                    "data", JSONObject().put("details", JSONObject().put("id", 44)),
+                ).toString(),
+            ))
+            server.enqueue(MockResponse().setBody(
+                JSONObject().put("success", true).put(
+                    "data", JSONObject().put("id", 44).put("download_state", "completed").put(
+                        "files", JSONArray().put(
+                            JSONObject().put("id", 5).put("name", "video.mkv")
+                                .put("mimetype", "video/x-matroska").put("size", 1024),
+                        ),
+                    ),
+                ).toString(),
+            ))
+            server.enqueue(MockResponse().setResponseCode(503).setBody("""{"detail":"temporarily unavailable"}"""))
+            server.enqueue(MockResponse().setBody("""{"success":true,"data":true}"""))
+
+            val error = runCatching { resolver(server).resolve(source()) }.exceptionOrNull()
+            assertTrue(error?.message.orEmpty().contains("temporarily unavailable"))
+            server.takeRequest()
+            server.takeRequest()
+            server.takeRequest()
+            val cleanup = server.takeRequest()
+            assertEquals("/v1/api/torrents/controltorrent", cleanup.path)
+            val body = JSONObject(cleanup.body.readUtf8())
+            assertEquals(44, body.getInt("torrent_id"))
+            assertEquals("delete", body.getString("operation"))
+            assertEquals(4, server.requestCount)
+        }
+    }
+
+    @Test
     fun fileIdxUsesOriginalTorrentFileOrderNotTorBoxFileIdsOrFilteredVideoOrder() = runBlocking {
         MockWebServer().use { server ->
             server.start()
