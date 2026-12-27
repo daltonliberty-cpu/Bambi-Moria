@@ -66,6 +66,38 @@ class PremiumizeLinkResolverImplTest {
         }
     }
 
+    @Test
+    fun resolveHosterUsesDirectdlThenQueuesTransferWhenNotAvailable() = runBlocking {
+        MockWebServer().use { server ->
+            server.enqueue(MockResponse().setBody("""{"status":"error","message":"not cached"}"""))
+            server.enqueue(MockResponse().setBody("""{"status":"success","id":"hoster-transfer"}"""))
+            server.enqueue(MockResponse().setBody("""{"status":"success","transfers":[{"id":"hoster-transfer","status":"finished","progress":1.0}]}"""))
+            server.enqueue(MockResponse().setBody(
+                JSONObject().put("status", "success").put(
+                    "content", JSONArray().put(JSONObject().put("path", "Film.mkv")
+                        .put("link", "https://cdn.example/film.mkv").put("size", 2048)),
+                ).toString(),
+            ))
+            server.start()
+            val resolver = resolver(server)
+
+            assertEquals(
+                "https://cdn.example/film.mkv",
+                resolver.resolveHoster("https://hoster.example/film", source()),
+            )
+
+            val direct = server.takeRequest()
+            assertEquals("/api/transfer/directdl", direct.path)
+            assertTrue(direct.body.readUtf8().contains("src=https%3A%2F%2Fhoster.example%2Ffilm"))
+            val create = server.takeRequest()
+            assertEquals("/api/transfer/create", create.path)
+            assertTrue(create.body.readUtf8().contains("src=https%3A%2F%2Fhoster.example%2Ffilm"))
+            assertEquals("/api/transfer/list", server.takeRequest().path)
+            assertEquals("/api/transfer/directdl", server.takeRequest().path)
+            assertEquals(4, server.requestCount)
+        }
+    }
+
     private fun resolver(server: MockWebServer) = PremiumizeLinkResolverImpl(
         apiKey = "test-api-key",
         client = OkHttpClient(),
