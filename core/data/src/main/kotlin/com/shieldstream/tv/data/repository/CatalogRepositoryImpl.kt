@@ -798,8 +798,11 @@ class CatalogRepositoryImpl @Inject constructor(
                 )
             } else {
                 // Estos dos proveedores tienen resolver de magnet nativo en D+.
-                val fallback = configured.firstOrNull { it.first == DebridService.REAL_DEBRID }
-                    ?: configured.firstOrNull { it.first == DebridService.ALLDEBRID }
+                // Conserva la ruta histórica de TPB (AllDebrid) y la de Knaben/Nyaa (Real-Debrid),
+                // usando el otro como respaldo si la cuenta preferida no está configurada.
+                val preferred = if (p == SourceProvider.THEPIRATEBAY) DebridService.ALLDEBRID else DebridService.REAL_DEBRID
+                val fallback = configured.firstOrNull { it.first == preferred }
+                    ?: configured.firstOrNull { it.first == DebridService.REAL_DEBRID || it.first == DebridService.ALLDEBRID }
                 fallback?.let { (service, _) -> raw.copy(debrid = service.title) }
             }
         }.distinctBy { "${it.infoHash.lowercase()}:${it.fileIdx ?: -1}" }
