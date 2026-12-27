@@ -279,7 +279,7 @@ private fun ColumnScope.WelcomeStep(onStart: () -> Unit, onLater: () -> Unit, on
         Spacer(Modifier.height(16.dp))
         Text(tr("Vamos a dejar Dalton+ listo", "Let's get Dalton+ ready"), fontFamily = DisplayFont, fontSize = 44.sp, color = Color.White)
         Text(
-            tr("Son 3 pasos y solo se hace una vez. Puedes configurar uno o varios servicios Debrid; D+ aprovechará todas sus claves.", "It takes 3 steps and you only do it once. You can configure one or more Debrid services; D+ will use all their keys."),
+            tr("Son 3 pasos y solo se hace una vez. Puedes configurar uno o varios servicios Debrid; D+ aprovechará las cuentas en los buscadores compatibles.", "It takes 3 steps and you only do it once. You can configure one or more Debrid services; D+ will use all their keys."),
             style = MaterialTheme.typography.bodyLarge,
             color = Muted,
             textAlign = TextAlign.Center,
