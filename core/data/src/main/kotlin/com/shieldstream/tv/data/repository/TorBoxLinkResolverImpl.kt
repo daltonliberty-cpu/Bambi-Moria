@@ -161,26 +161,29 @@ class TorBoxLinkResolverImpl private constructor(
         val torrentId = details.optLong("id", data.optLong("torrent_id", -1L))
             .takeIf { it > 0L } ?: throw IOException("TorBox no devolvió el identificador del torrent")
 
-        var completedFiles: JSONArray? = details.optJSONArray("files")
-        repeat(60) { attempt ->
-            if (completedFiles == null || completedFiles!!.length() == 0) {
-                if (attempt > 0) kotlinx.coroutines.delay(3_000L)
-                val statusUrl = "$baseUrl/torrents/myitem".toHttpUrl().newBuilder()
-                    .addQueryParameter("id", torrentId.toString())
-                    .addQueryParameter("bypass_cache", "true")
-                    .build()
-                val status = executeJson(Request.Builder().url(statusUrl)
-                    .header("Authorization", "Bearer $key").get().build())
-                val item = status.optJSONObject("data") ?: throw IOException("TorBox no devolvió el estado del torrent")
-                val state = item.optString("download_state").ifBlank { item.optString("status") }.lowercase()
-                if (state in setOf("error", "dead", "failed", "stalled")) {
-                    throw IOException("TorBox no pudo descargar el torrent: $state")
-                }
-                completedFiles = item.optJSONArray("files")
-                if (state in setOf("completed", "cached") && completedFiles != null) return@repeat
+        var completedFiles: JSONArray? = null
+        var finished = false
+        for (attempt in 0 until 60) {
+            val statusUrl = "$baseUrl/torrents/myitem".toHttpUrl().newBuilder()
+                .addQueryParameter("id", torrentId.toString())
+                .addQueryParameter("bypass_cache", "true")
+                .build()
+            val status = executeJson(Request.Builder().url(statusUrl)
+                .header("Authorization", "Bearer $key").get().build())
+            val item = status.optJSONObject("data") ?: throw IOException("TorBox no devolvió el estado del torrent")
+            val state = item.optString("download_state").ifBlank { item.optString("status") }.lowercase()
+            if (state in setOf("error", "dead", "failed", "stalled", "paused")) {
+                throw IOException("TorBox no pudo descargar el torrent: $state")
             }
+            val files = item.optJSONArray("files")
+            if (state in setOf("completed", "cached") && files != null && files.length() > 0) {
+                completedFiles = files
+                finished = true
+                break
+            }
+            if (attempt < 59) kotlinx.coroutines.delay(3_000L)
         }
-        val files = completedFiles?.takeIf { it.length() > 0 }
+        val files = completedFiles?.takeIf { finished && it.length() > 0 }
             ?: throw IOException("TorBox sigue descargando o no ha devuelto los archivos. Vuelve a intentarlo más tarde.")
         val selected = chooseFile(files, source)
             ?: throw IOException("TorBox no encontró un archivo de vídeo reproducible")
