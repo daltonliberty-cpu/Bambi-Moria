@@ -113,10 +113,9 @@ internal fun mergeScraperDebridResults(
     offcloudCached: Set<String>,
     preferredFallback: DebridService,
     configuredServices: List<DebridService>,
-): List<StreamSource> = rawSources.mapNotNull { raw ->
-    val match = bridged.asSequence()
-        .filter { it.infoHash.equals(raw.infoHash, ignoreCase = true) }
-        .maxByOrNull { if (it.isCached) 1 else 0 }
+): List<StreamSource> = rawSources.flatMap { raw ->
+    val hash = raw.infoHash.lowercase()
+    val matches = bridged.filter { it.infoHash.equals(raw.infoHash, ignoreCase = true) }
     fun preserveScraperMetadata(source: StreamSource) = source.copy(
         id = raw.id,
         title = raw.title,
@@ -128,19 +127,33 @@ internal fun mergeScraperDebridResults(
         season = raw.season,
         episode = raw.episode,
     )
-    when {
-        match?.isCached == true -> preserveScraperMetadata(match)
-        raw.infoHash.lowercase() in torboxCached -> raw.copy(debrid = DebridService.TORBOX.title, isCached = true)
-        raw.infoHash.lowercase() in premiumizeCached -> raw.copy(debrid = DebridService.PREMIUMIZE.title, isCached = true)
-        raw.infoHash.lowercase() in offcloudCached -> raw.copy(debrid = DebridService.OFFCLOUD.title, isCached = true)
-        match != null -> preserveScraperMetadata(match)
-        else -> {
-            val fallback = configuredServices.firstOrNull { it == preferredFallback }
-                ?: configuredServices.firstOrNull()
-            fallback?.let { raw.copy(debrid = it.title) }
-        }
+
+    // No escoger una única cuenta: si el mismo hash está disponible en varias, cada variante
+    // conserva su URL /resolve/ y su proveedor para que el usuario pueda elegir.
+    val variants = matches.map(::preserveScraperMetadata).toMutableList()
+    if (DebridService.TORBOX in configuredServices && hash in torboxCached &&
+        variants.none { it.debrid == DebridService.TORBOX.title }
+    ) {
+        variants += raw.copy(debrid = DebridService.TORBOX.title, isCached = true)
     }
-}.distinctBy { "${it.infoHash.lowercase()}:${it.fileIdx ?: -1}" }
+    if (DebridService.PREMIUMIZE in configuredServices && hash in premiumizeCached &&
+        variants.none { it.debrid == DebridService.PREMIUMIZE.title }
+    ) {
+        variants += raw.copy(debrid = DebridService.PREMIUMIZE.title, isCached = true)
+    }
+    if (DebridService.OFFCLOUD in configuredServices && hash in offcloudCached &&
+        variants.none { it.debrid == DebridService.OFFCLOUD.title }
+    ) {
+        variants += raw.copy(debrid = DebridService.OFFCLOUD.title, isCached = true)
+    }
+
+    if (variants.isNotEmpty()) variants
+    else {
+        val fallback = configuredServices.firstOrNull { it == preferredFallback }
+            ?: configuredServices.firstOrNull()
+        listOfNotNull(fallback?.let { raw.copy(debrid = it.title) })
+    }
+}.distinctBy { "${it.infoHash.lowercase()}:${it.fileIdx ?: -1}:${it.debrid.orEmpty()}" }
 
 @Singleton
 class CatalogRepositoryImpl @Inject constructor(
