@@ -134,6 +134,24 @@ class TorBoxLinkResolverImplTest {
     }
 
     @Test
+    fun reportsTorBoxRateLimitAndRetryAfterWithoutStartingPolling() = runBlocking {
+        MockWebServer().use { server ->
+            server.start()
+            server.enqueue(
+                MockResponse().setResponseCode(429)
+                    .addHeader("Retry-After", "37")
+                    .setBody("""{"success":false,"error":"RATE_LIMIT_EXCEEDED","detail":"Rate limit reached"}"""),
+            )
+
+            val error = runCatching { resolver(server).resolve(source()) }.exceptionOrNull()
+            assertTrue(error?.message.orEmpty().contains("límite de peticiones"))
+            assertTrue(error?.message.orEmpty().contains("37 segundos"))
+            assertEquals("/v1/api/torrents/createtorrent", server.takeRequest().path)
+            assertEquals(1, server.requestCount)
+        }
+    }
+
+    @Test
     fun deletesNewTorrentWhenPlaybackLinkGenerationFails() = runBlocking {
         MockWebServer().use { server ->
             server.start()
