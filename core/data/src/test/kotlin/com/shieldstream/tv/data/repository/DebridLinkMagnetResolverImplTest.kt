@@ -1,0 +1,63 @@
+package com.shieldstream.tv.data.repository
+
+import com.shieldstream.tv.model.HdrType
+import com.shieldstream.tv.model.Quality
+import com.shieldstream.tv.model.StreamSource
+import kotlinx.coroutines.runBlocking
+import okhttp3.OkHttpClient
+import okhttp3.mockwebserver.MockResponse
+import okhttp3.mockwebserver.MockWebServer
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class DebridLinkMagnetResolverImplTest {
+    private fun source() = StreamSource(
+        id = "test",
+        title = "Test 1080p",
+        infoHash = "0123456789012345678901234567890123456789",
+        fileIdx = 0,
+        magnet = "magnet:?xt=urn:btih:0123456789012345678901234567890123456789",
+        quality = Quality.fromName("1080p"),
+        hdrType = HdrType.fromName(""),
+        sizeBytes = 1L,
+        seeders = 1,
+        isCached = false,
+    )
+
+    @Test
+    fun addsMagnetPollsSeedboxAndReturnsCompletedVideoDownloadUrl() = runBlocking {
+        MockWebServer().use { server ->
+            server.enqueue(MockResponse().setBody("""{"success":true,"value":{"id":"torrent-7"}}"""))
+            server.enqueue(MockResponse().setBody("""{"success":true,"value":[{"id":"torrent-7","status":"complete","downloadPercent":100,"files":[{"path":"Film.mkv","downloadUrl":"https://cdn.example/film.mkv","size":1000}]}]}"""))
+            server.start()
+            val resolver = DebridLinkMagnetResolverImpl("secret", OkHttpClient(), server.url("/api/v2").toString().trimEnd('/'), 1L, 2)
+
+            assertEquals("https://cdn.example/film.mkv", resolver.resolve(source()))
+
+            val add = server.takeRequest()
+            assertEquals("/api/v2/seedbox/add", add.path)
+            assertEquals("POST", add.method)
+            assertEquals("Bearer secret", add.getHeader("Authorization"))
+            assertTrue(add.body.readUtf8().contains("magnet%3A"))
+            val poll = server.takeRequest()
+            assertEquals("/api/v2/seedbox/list", poll.path)
+            assertEquals("GET", poll.method)
+            assertEquals("Bearer secret", poll.getHeader("Authorization"))
+            assertEquals(2, server.requestCount)
+        }
+    }
+
+    @Test
+    fun reportsFailureWhenSeedboxCannotCompleteTorrent() = runBlocking {
+        MockWebServer().use { server ->
+            server.enqueue(MockResponse().setBody("""{"success":true,"value":{"id":"torrent-8"}}"""))
+            server.enqueue(MockResponse().setBody("""{"success":true,"value":[{"id":"torrent-8","status":"error","downloadPercent":12}]}"""))
+            server.start()
+            val resolver = DebridLinkMagnetResolverImpl("secret", OkHttpClient(), server.url("/api/v2").toString().trimEnd('/'), 1L, 2)
+
+            val error = runCatching { resolver.resolve(source()) }.exceptionOrNull()
+            assertTrue(error?.message.orEmpty().contains("no pudo descargar"))
+        }
+    }
+}
