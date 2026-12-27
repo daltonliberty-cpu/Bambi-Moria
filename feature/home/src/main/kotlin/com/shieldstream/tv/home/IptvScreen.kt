@@ -1450,9 +1450,11 @@ private fun IptvTdtChannelManagerDialog(
     onSave: (Set<String>) -> Unit,
 ) {
     var search by rememberSaveable { mutableStateOf("") }
+    val tdtChannelIds = remember(channels) { channels.map { it.id }.toSet() }
     var hiddenDraft by remember(channels, hiddenIds) {
-        mutableStateOf(hiddenIds.intersect(channels.map { it.id }.toSet()))
+        mutableStateOf(hiddenIds.toSet())
     }
+    val hiddenTdtCount = hiddenDraft.intersect(tdtChannelIds).size
     val filtered = remember(channels, search) {
         channels.filter { search.isBlank() || it.name.contains(search.trim(), ignoreCase = true) }
     }
@@ -1474,7 +1476,7 @@ private fun IptvTdtChannelManagerDialog(
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
-                Text("${hiddenDraft.size} canales ocultos · ${channels.size} en total", color = IptvSkin.Accent, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                Text("${hiddenTdtCount} canales ocultos · ${channels.size} en total", color = IptvSkin.Accent, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                 LazyColumn(Modifier.heightIn(max = 340.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     items(filtered, key = { it.id }) { channel ->
                         val checked = channel.id in hiddenDraft
@@ -1499,7 +1501,7 @@ private fun IptvTdtChannelManagerDialog(
         },
         dismissButton = {
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                TextButton(onClick = { hiddenDraft = emptySet() }) { Text("MOSTRAR TODOS") }
+                TextButton(onClick = { hiddenDraft = hiddenDraft - tdtChannelIds }) { Text("MOSTRAR TODOS") }
                 TextButton(onClick = onDismiss) { Text("CANCELAR") }
             }
         },
