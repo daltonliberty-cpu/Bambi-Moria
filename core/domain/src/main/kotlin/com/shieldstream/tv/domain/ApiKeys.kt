@@ -82,7 +82,7 @@ enum class ApiService(
         keyName = tr("Clave de API", "API key"),
         whereToGet = "premiumize.me/account",
         url = "https://www.premiumize.me/account",
-        usedFor = tr("Reproduce fuentes cacheadas (Torrentio y resolución propia)", "Plays cached sources (Torrentio and native resolver)"),
+        usedFor = tr("Usa la caché y descarga torrents si no están disponibles", "Uses cache and downloads torrents when they are not already available"),
         required = false,
         isDebrid = true,
     ),
