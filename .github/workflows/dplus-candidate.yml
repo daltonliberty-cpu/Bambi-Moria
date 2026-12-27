@@ -9,6 +9,7 @@ on:
       - work/iptv-owntv-redesign
       - work/iptv-spain-curated-hidden-channels
       - work/iptv-spain-hidden-v107
+      - work/dplus-iptv-v108-multidebrid
 
 permissions:
   contents: read
