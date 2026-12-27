@@ -163,7 +163,7 @@ class TorBoxLinkResolverImpl private constructor(
 
         var completedFiles: JSONArray? = null
         var finished = false
-        for (attempt in 0 until 60) {
+        for (attempt in 0 until 120) {
             val statusUrl = "$baseUrl/torrents/myitem".toHttpUrl().newBuilder()
                 .addQueryParameter("id", torrentId.toString())
                 .addQueryParameter("bypass_cache", "true")
@@ -181,7 +181,7 @@ class TorBoxLinkResolverImpl private constructor(
                 finished = true
                 break
             }
-            if (attempt < 59) kotlinx.coroutines.delay(3_000L)
+            if (attempt < 119) kotlinx.coroutines.delay(5_000L)
         }
         val files = completedFiles?.takeIf { finished && it.length() > 0 }
             ?: throw IOException("TorBox sigue descargando o no ha devuelto los archivos. Vuelve a intentarlo más tarde.")
