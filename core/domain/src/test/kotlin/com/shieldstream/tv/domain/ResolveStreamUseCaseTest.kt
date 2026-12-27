@@ -113,7 +113,7 @@ class ResolveStreamUseCaseTest {
         premiumize: FakePremiumize = FakePremiumize(),
         torbox: FakeTorBox = FakeTorBox(),
         offcloud: FakeOffcloud = FakeOffcloud(),
-        debridLink: FakeDebridLink = FakeDebridLink(),
+        debridLink: FakeDebridLink? = FakeDebridLink(),
     ) = ResolveStreamUseCase(rd, torrentio, FakeAllDebrid(), allDebrid, premiumize, torbox, offcloud, debridLink)
 
     private fun source(
@@ -338,14 +338,16 @@ class ResolveStreamUseCaseTest {
     }
 
     @Test
-    fun uncachedDebridLinkIsNeverSentToTorrentioResolver() = runBlocking {
+    fun uncachedDebridLinkUsesItsNativeSeedboxResolverInsteadOfTorrentio() = runBlocking {
         val rd = FakeRealDebrid()
         val torrentio = FakeTorrentio()
-        val states = useCase(rd = rd, torrentio = torrentio)
+        val debridLink = FakeDebridLink()
+        val states = useCase(rd = rd, torrentio = torrentio, debridLink = debridLink)
             .invoke(source(provider = "KNABEN", debrid = "Debrid-Link", resolveUrl = "https://torrentio.example/resolve").copy(isCached = false))
             .toList()
 
-        assertTrue(states.last() is ResolveState.Failed)
+        assertTrue(states.last() is ResolveState.Ready)
+        assertEquals(1, debridLink.calls)
         assertEquals(0, torrentio.calls)
         assertEquals(0, rd.calls)
     }
@@ -400,19 +402,21 @@ class ResolveStreamUseCaseTest {
             val torbox = FakeTorBox()
             val premiumize = FakePremiumize()
             val offcloud = FakeOffcloud()
+            val debridLink = FakeDebridLink()
             val states = useCase(
                 rd = rd,
                 torrentio = torrentio,
                 torbox = torbox,
                 premiumize = premiumize,
                 offcloud = offcloud,
+                debridLink = debridLink,
             ).invoke(
                 source(provider = "AIOSTREAMS", debrid = provider)
                     .copy(isCached = false, directUrl = "https://cdn.example/uncached.mkv"),
             ).toList()
 
             if (provider == "Debrid-Link") {
-                assertTrue("Debrid-Link must use its seedbox resolver", states.last() is ResolveState.Failed)
+                assertTrue("Debrid-Link must use its seedbox resolver", states.last() is ResolveState.Ready)
             } else {
                 assertTrue("$provider already has a resolved direct URL", states.last() is ResolveState.Ready)
             }
@@ -421,6 +425,7 @@ class ResolveStreamUseCaseTest {
             assertEquals(0, torbox.calls)
             assertEquals(0, premiumize.calls)
             assertEquals(0, offcloud.calls)
+            if (provider == "Debrid-Link") assertEquals(1, debridLink.calls)
         }
     }
 
@@ -469,7 +474,7 @@ class ResolveStreamUseCaseTest {
     fun debridLinkDoesNotFallBackToTorrentioWhenItsResolverIsMissing() = runBlocking {
         val rd = FakeRealDebrid()
         val torrentio = FakeTorrentio()
-        val states = useCase(rd = rd, torrentio = torrentio)
+        val states = useCase(rd = rd, torrentio = torrentio, debridLink = null)
             .invoke(source(provider = "KNABEN", debrid = "Debrid-Link", resolveUrl = "https://torrentio.example/resolve"))
             .toList()
 
