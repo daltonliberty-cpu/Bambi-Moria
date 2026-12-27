@@ -29,8 +29,8 @@ class OffcloudApiResponseParserTest {
                 .put(JSONObject().put("cached", true).put("hash", requested[0])),
         )
 
-        // Las respuestas con identificador explícito no deben asignarse a otro hash por posición.
-        assertEquals(emptySet<String>(), OffcloudApiResponseParser.cachedHashes(requested, response))
+        // Si la API devuelve identificadores, se emparejan por hash aunque cambie el orden.
+        assertEquals(requested.toSet(), OffcloudApiResponseParser.cachedHashes(requested, response))
     }
 
     @Test
