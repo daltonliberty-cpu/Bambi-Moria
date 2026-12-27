@@ -801,9 +801,10 @@ class CatalogRepositoryImpl @Inject constructor(
     private fun mergeDebridDuplicates(sources: List<StreamSource>): List<StreamSource> =
         sources.groupBy { "${it.infoHash.lowercase()}:${it.fileIdx ?: -1}" }.values.map { matches ->
             val preferred = matches.maxByOrNull { if (it.isCached) 1 else 0 } ?: matches.first()
-            val services = matches.mapNotNull { it.debrid }.distinct()
+            // No concatenar nombres de servicios en StreamSource.debrid: ResolveStreamUseCase
+            // necesita el proveedor exacto asociado al resolveUrl elegido. Se conserva el proveedor
+            // del resultado preferido (prioridad a caché) y se unifica solo el indicador de caché.
             preferred.copy(
-                debrid = services.takeIf { it.isNotEmpty() }?.joinToString(" + ") ?: preferred.debrid,
                 isCached = matches.any { it.isCached },
             )
         }
