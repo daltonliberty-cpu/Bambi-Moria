@@ -205,7 +205,7 @@ private fun SettingsList(
             }
             item {
                 Text(
-                    tr("Torrentio, Comet y los buscadores propios aprovechan en paralelo todas las cuentas configuradas. Si un hash no aparece en Torrentio, se mantiene el resolver nativo compatible. Puedes añadir, cambiar o quitar cada cuenta por separado.", "Torrentio, Comet and the built-in scrapers use all configured accounts in parallel. If Torrentio has no matching hash, the compatible native resolver is kept. You can add, change or remove each account separately."),
+                    tr("Torrentio, Comet y los buscadores propios consultan en paralelo las cuentas configuradas. Si Torrentio no reconoce un hash, solo se conserva el respaldo nativo de Real-Debrid o AllDebrid cuando está disponible. Puedes añadir, cambiar o quitar cada cuenta por separado.", "Torrentio, Comet and the built-in scrapers query all configured accounts in parallel. If Torrentio does not recognize a hash, only the native Real-Debrid or AllDebrid fallback is available where supported. You can add, change or remove each account separately."),
                     style = MaterialTheme.typography.bodyMedium,
                     color = Muted,
                     modifier = Modifier.padding(start = 4.dp, top = 2.dp),
