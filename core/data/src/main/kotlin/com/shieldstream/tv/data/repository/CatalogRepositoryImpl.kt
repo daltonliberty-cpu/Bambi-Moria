@@ -666,7 +666,10 @@ class CatalogRepositoryImpl @Inject constructor(
         fun snapshot(): StreamResults {
             val sources = moriaSources + pelisSources + providers.flatMap { p ->
                 done[p]?.getOrNull().orEmpty().map { it.copy(id = "${p.name}:${it.id}", provider = p.section, sourceProvider = p.name) }
-            }.distinctBy { it.provider + ":" + if (it.resolveUrl == null) it.infoHash.lowercase() else it.id }
+            }.distinctBy {
+                it.provider + ":" + (it.debrid.orEmpty()) + ":" +
+                    if (it.resolveUrl == null) it.infoHash.lowercase() else it.id
+            }
             val sections = providers.groupBy { it.section }
             val withSources = sources.map { it.provider }.toSet()
             val pending = sections.filter { (_, ps) -> ps.any { it !in done } }.keys
