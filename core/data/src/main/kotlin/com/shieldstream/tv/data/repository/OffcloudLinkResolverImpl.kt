@@ -33,23 +33,7 @@ class OffcloudLinkResolverImpl @Inject constructor(
         val key = apiKey()
         val urls = JSONArray().apply { hashes.forEach { put("magnet:?xt=urn:btih:$it") } }
         val response = post("/cache/info", key, JSONObject().put("urls", urls).put("includeFiles", false))
-        val entries = responseArray(response)
-        hashes.filterIndexedTo(LinkedHashSet()) { index, hash ->
-            val entry = entries.optJSONObject(index) ?: return@filterIndexedTo false
-            val cached = entry.opt("cached")
-            when (cached) {
-                is Boolean -> cached
-                is Number -> cached.toInt() == 1
-                is String -> cached.equals("true", true) || cached == "1" || cached.equals("yes", true)
-                else -> false
-            } && (
-                entry.optString("url").contains(hash, true) ||
-                    entry.optString("magnet").contains(hash, true) ||
-                    entry.optString("infoHash").equals(hash, true) ||
-                    entry.optString("hash").equals(hash, true) ||
-                    entries.length() == hashes.size
-                )
-        }
+        OffcloudApiResponseParser.cachedHashes(hashes, response)
     }
 
     override suspend fun resolve(source: StreamSource): String = withContext(Dispatchers.IO) {
@@ -62,7 +46,7 @@ class OffcloudLinkResolverImpl @Inject constructor(
         val magnet = source.magnet.takeIf { it.startsWith("magnet:", true) }
             ?: "magnet:?xt=urn:btih:$hash"
         val response = post("/cache/download", key, JSONObject().put("url", magnet))
-        val files = responseArray(response)
+        val files = OffcloudApiResponseParser.responseArray(response)
         val candidates = buildList {
             for (i in 0 until files.length()) {
                 val file = files.optJSONObject(i) ?: continue
@@ -130,18 +114,6 @@ class OffcloudLinkResolverImpl @Inject constructor(
             }
             return data
         }
-    }
-
-    private fun responseArray(value: Any): JSONArray {
-        if (value is JSONArray) return value
-        if (value is JSONObject) {
-            value.optJSONArray("data")?.let { return it }
-            value.optJSONArray("files")?.let { return it }
-            value.optJSONArray("results")?.let { return it }
-        }
-        // La API actual devuelve arrays; se acepta también un objeto con una propiedad de datos
-        // para mantener compatibilidad si el backend envuelve la respuesta.
-        return JSONArray()
     }
 
     private fun apiKey(): String =
