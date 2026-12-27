@@ -76,7 +76,7 @@ class DebridLinkMagnetResolverImplTest {
     fun explainsFloodDetectedWithoutSuggestingImmediateRetry() = runBlocking {
         MockWebServer().use { server ->
             server.enqueue(MockResponse().setResponseCode(429).setBody(
-                """{"success":false,"error":"Too many requests","error_id":"floodDetected"}""",
+                """{"success":false,"error":"Too many requests","ERR":"floodDetected"}""",
             ))
             server.start()
             val resolver = DebridLinkMagnetResolverImpl("secret", OkHttpClient(), server.url("/api/v2").toString().trimEnd('/'), 1L, 2)
@@ -90,7 +90,7 @@ class DebridLinkMagnetResolverImplTest {
     fun explainsDailyLinkQuotaError() = runBlocking {
         MockWebServer().use { server ->
             server.enqueue(MockResponse().setResponseCode(400).setBody(
-                """{"success":false,"error":"Daily link limit reached","error_id":"maxLink"}""",
+                """{"success":false,"error":"Daily link limit reached","ERR":"maxLink"}""",
             ))
             server.start()
             val resolver = DebridLinkMagnetResolverImpl("secret", OkHttpClient(), server.url("/api/v2").toString().trimEnd('/'), 1L, 2)
