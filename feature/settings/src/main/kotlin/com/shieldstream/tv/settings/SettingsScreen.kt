@@ -119,7 +119,6 @@ fun SettingsScreen(
                     onEditKey = viewModel::openEditor,
                     onBuffer = viewModel::changeBuffer,
                     onSeekMode = viewModel::setSeekThumbnails,
-                    onDebrid = viewModel::setDebrid,
                     onOpenSetup = onOpenSetup,
                     onLanguage = { language -> viewModel.setLanguage(language) { restartApp(context) } },
                     providers = providers,
@@ -154,7 +153,6 @@ private fun SettingsList(
     onEditKey: (ApiService) -> Unit,
     onBuffer: (Int) -> Unit,
     onSeekMode: (Boolean) -> Unit,
-    onDebrid: (DebridService) -> Unit,
     onOpenSetup: () -> Unit,
     onLanguage: (AppLanguage) -> Unit,
     providers: Set<SourceProvider>,
@@ -168,16 +166,15 @@ private fun SettingsList(
     onImportMoria: () -> Unit,
 ) {
     val requesters = remember { ApiService.entries.associateWith { FocusRequester() } }
-    val debridRequester = remember { FocusRequester() }
     // El foco vuelve a la tarjeta del servicio que se estaba editando (al entrar: el selector de debrid).
     var lastEdited by rememberSaveable { mutableStateOf<ApiService?>(null) }
     LaunchedEffect(state.editor == null) {
         if (state.editor == null) {
             withFrameNanos { }
-            runCatching { (lastEdited?.let { requesters.getValue(it) } ?: debridRequester).requestFocus() }
+            runCatching { requesters.getValue(lastEdited ?: state.services.first { it.service.isDebrid }.service).requestFocus() }
         }
     }
-    val debridUi = state.services.first { it.service == state.debrid.apiService }
+    val debridServices = state.services.filter { it.service.isDebrid }
     val otherServices = state.services.filter { !it.service.isDebrid && it.service != ApiService.TMDB }
     ProvideMinimalScroll(margin = 56.dp) {
         LazyColumn(
@@ -195,33 +192,20 @@ private fun SettingsList(
                     )
                 }
             }
-            item { SectionTitle(tr("Servicio debrid", "Debrid service")) }
-            item {
-                DebridSelectorCard(
-                    active = state.debrid,
-                    onChange = onDebrid,
-                    modifier = Modifier.focusRequester(debridRequester),
-                )
-            }
-            item(key = "debrid_key") {
+            item { SectionTitle(tr("Servicios Debrid", "Debrid services")) }
+            items(debridServices, key = { it.service.name }) { ui ->
                 ServiceCard(
-                    ui = debridUi,
+                    ui = ui,
                     onClick = {
-                        lastEdited = debridUi.service
-                        onEditKey(debridUi.service)
+                        lastEdited = ui.service
+                        onEditKey(ui.service)
                     },
-                    modifier = Modifier.focusRequester(requesters.getValue(debridUi.service)),
+                    modifier = Modifier.focusRequester(requesters.getValue(ui.service)),
                 )
             }
             item {
                 Text(
-                    if (state.debrid.viaTorrentio) {
-                        tr("${state.debrid.title} funciona a través de Torrentio, como en Stremio: tu clave se envía a ", "${state.debrid.title} works through Torrentio, like in Stremio: your key is sent to ") +
-                            tr("Torrentio para que consulte la caché y pida los enlaces. Real-Debrid, en cambio, se conecta ", "Torrentio so it can check the cache and request the links. Real-Debrid, on the other hand, connects ") +
-                            tr("directamente.", "directly.")
-                    } else {
-                        tr("Real-Debrid se conecta directamente desde la Shield: la clave no sale de tu casa.", "Real-Debrid connects directly from the Shield: your key never leaves your home.")
-                    },
+                    tr("Torrentio, Comet y los buscadores propios consultan en paralelo las cuentas configuradas. Si Torrentio no reconoce un hash, D+ conserva la fuente para descargarla con el proveedor configurado: Real-Debrid, AllDebrid, TorBox, Premiumize, Offcloud o Debrid-Link. Puedes añadir, cambiar o quitar cada cuenta por separado.", "Torrentio, Comet and the built-in scrapers query all configured accounts in parallel. If Torrentio does not recognize a hash, D+ keeps the source and downloads it through the configured provider: Real-Debrid, AllDebrid, TorBox, Premiumize, Offcloud or Debrid-Link. You can add, change or remove each account separately."),
                     style = MaterialTheme.typography.bodyMedium,
                     color = Muted,
                     modifier = Modifier.padding(start = 4.dp, top = 2.dp),
@@ -800,7 +784,7 @@ private fun ProviderCard(provider: SourceProvider, enabled: Boolean, onClick: ()
 
 private fun providerNote(p: SourceProvider): String = when (p) {
     SourceProvider.TORRENTIO -> tr("El buscador principal, como en Stremio.", "The main finder, like in Stremio.")
-    SourceProvider.PEERFLIX -> tr("Torrents en castellano de webs españolas (DonTorrent, MejorTorrent, Wolfmax4k…) y algunos en inglés. Solo con Real-Debrid.", "Spanish torrents from Spanish sites (DonTorrent, MejorTorrent, Wolfmax4k…) plus some in English. Real-Debrid only.")
+    SourceProvider.PEERFLIX -> tr("Torrents en castellano de webs españolas (DonTorrent, MejorTorrent, Wolfmax4k…) y algunos en inglés. Compatible con Real-Debrid y AllDebrid.", "Spanish torrents from Spanish sites (DonTorrent, MejorTorrent, Wolfmax4k…) plus some in English. Supports Real-Debrid and AllDebrid.")
     SourceProvider.KNABEN -> tr("Buscadores propios de Bambi, juntos: The Pirate Bay, Knaben (1337x, Nyaa…), Nyaa (anime) y Comet. Solo con Real-Debrid.", "Bambi's own finders together: The Pirate Bay, Knaben (1337x, Nyaa…), Nyaa (anime) and Comet. Real-Debrid only.")
     SourceProvider.THEPIRATEBAY -> tr("Buscadores propios de Bambi, juntos: The Pirate Bay, Knaben (1337x, Nyaa…), Nyaa (anime) y Comet. Solo con Real-Debrid.", "Bambi's own finders together: The Pirate Bay, Knaben (1337x, Nyaa…), Nyaa (anime) and Comet. Real-Debrid only.")
     SourceProvider.NYAA -> tr("Buscador propio de anime (CocoScrapers). Solo con Real-Debrid.", "Own anime finder (CocoScrapers). Real-Debrid only.")
@@ -908,7 +892,7 @@ private fun AboutCard() {
                     color = Color.White,
                 )
                 Text(
-                    tr("Catálogo de TMDB · fuentes de Torrentio · reproducción con Real-Debrid", "Catalog by TMDB · sources from Torrentio · playback via Real-Debrid"),
+                    tr("Catálogo de TMDB · fuentes de varios buscadores · reproducción con tus servicios Debrid", "Catalog by TMDB · sources from multiple finders · playback via your Debrid services"),
                     style = MaterialTheme.typography.bodyMedium,
                     color = Muted,
                 )
