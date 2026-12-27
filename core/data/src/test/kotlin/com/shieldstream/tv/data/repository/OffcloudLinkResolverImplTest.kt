@@ -80,18 +80,30 @@ class OffcloudLinkResolverImplTest {
     }
 
     @Test
-    fun resolveStopsBeforeDownloadWhenOffcloudDoesNotConfirmCache() = runBlocking {
+    fun resolveQueuesCloudDownloadWhenMagnetIsNotCached() = runBlocking {
         MockWebServer().use { server ->
             server.enqueue(MockResponse().setBody(JSONArray().put(JSONObject().put("cached", false)).toString()))
+            server.enqueue(MockResponse().setBody("""{"requestId":"cloud-17","status":"created"}"""))
+            server.enqueue(MockResponse().setBody("""{"requestId":"cloud-17","status":"downloaded"}"""))
+            server.enqueue(MockResponse().setBody(
+                JSONArray().put(JSONObject().put("path", "Season 01/Episode 01.mkv")
+                    .put("url", "https://cdn.example/episode.mkv").put("size", 2048)).toString(),
+            ))
             server.start()
             val resolver = resolver(server)
 
-            val error = assertThrows(java.io.IOException::class.java) {
-                runBlocking { resolver.resolve(source()) }
-            }
-            assertTrue(error.message.orEmpty().contains("no se ha iniciado ninguna descarga", ignoreCase = true))
-            assertEquals(1, server.requestCount)
+            assertEquals("https://cdn.example/episode.mkv", resolver.resolve(source()))
+
             assertEquals("/api/cache/info", server.takeRequest().path)
+            val create = server.takeRequest()
+            assertEquals("/api/cloud?key=test-api-key", create.path)
+            assertEquals("POST", create.method)
+            assertTrue(create.body.readUtf8().contains("url=magnet%3A"))
+            val status = server.takeRequest()
+            assertEquals("/api/cloud/status?key=test-api-key", status.path)
+            assertTrue(status.body.readUtf8().contains("requestId=cloud-17"))
+            assertEquals("/api/cloud/explore/cloud-17?key=test-api-key", server.takeRequest().path)
+            assertEquals(4, server.requestCount)
         }
     }
 
