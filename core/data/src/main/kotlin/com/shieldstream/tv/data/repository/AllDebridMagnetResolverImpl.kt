@@ -10,6 +10,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import okhttp3.FormBody
+import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONArray
 import org.json.JSONObject
@@ -19,14 +20,39 @@ import javax.inject.Singleton
 
 /** Resuelve magnets usando la clave AllDebrid ya almacenada en TokenStore. */
 @Singleton
-class AllDebridMagnetResolverImpl @Inject constructor(
-    private val store: TokenStore,
-    private val http: SubtitleHttp,
+class AllDebridMagnetResolverImpl private constructor(
+    private val apiKeyProvider: () -> String?,
+    private val client: OkHttpClient,
     private val linkResolver: AllDebridLinkResolver,
+    private val baseUrl: String,
+    private val pollDelayMs: Long,
 ) : AllDebridMagnetResolver {
+
+    @Inject
+    constructor(
+        store: TokenStore,
+        http: SubtitleHttp,
+        linkResolver: AllDebridLinkResolver,
+    ) : this(
+        { store.getSecret(TokenStore.keyNameFor(ApiService.ALLDEBRID)) },
+        http.client,
+        linkResolver,
+        "https://api.alldebrid.com",
+        5_000L,
+    )
+
+    internal constructor(
+        apiKeyProvider: () -> String?,
+        client: OkHttpClient,
+        linkResolver: AllDebridLinkResolver,
+        baseUrl: String,
+        pollDelayMs: Long,
+        testMode: Boolean,
+    ) : this(apiKeyProvider, client, linkResolver, baseUrl, pollDelayMs)
+
     override suspend fun resolve(source: StreamSource): String = withContext(Dispatchers.IO) {
-        val key = store.getSecret(TokenStore.keyNameFor(ApiService.ALLDEBRID))
-            ?.takeIf { it.isNotBlank() } ?: throw IllegalStateException("Configura la clave de AllDebrid en Ajustes")
+        val key = apiKeyProvider()?.takeIf { it.isNotBlank() }
+            ?: throw IllegalStateException("Configura la clave de AllDebrid en Ajustes")
         val magnet = source.magnet.takeIf { it.startsWith("magnet:", true) }
             ?: source.infoHash.takeIf { it.matches(Regex("(?i)^[a-f0-9]{40}$")) }
             ?: throw IOException("La fuente no contiene un magnet o hash válido")
@@ -39,9 +65,10 @@ class AllDebridMagnetResolverImpl @Inject constructor(
         var keep = false
         try {
             var ready = uploaded.optBoolean("ready", false)
-            repeat(20) {
+            // Igual que el resto de proveedores: permitir hasta 10 minutos para completar la descarga.
+            repeat(120) {
                 if (!ready) {
-                    delay(1_500)
+                    delay(pollDelayMs)
                     val status = post("/v4.1/magnet/status", key, listOf("id" to id.toString()))
                     val magnetStatus = status.optJSONObject("data")?.optJSONArray("magnets")?.optJSONObject(0)
                         ?: throw IOException("AllDebrid no devolvió el estado del torrent")
@@ -50,7 +77,9 @@ class AllDebridMagnetResolverImpl @Inject constructor(
                     ready = code == 4
                 }
             }
-            if (!ready) throw IOException("El torrent no está disponible en la caché de AllDebrid")
+            if (!ready) throw IOException("AllDebrid sigue preparando el torrent. Se agotó el tiempo de espera; vuelve a intentarlo más tarde.")
+            // Una vez listo, conservar el magnet aunque falle temporalmente el desbloqueo del enlace.
+            keep = true
             val response = post("/v4/magnet/files", key, listOf("id[]" to id.toString()))
             val tree = response.optJSONObject("data")?.optJSONArray("magnets")?.optJSONObject(0)?.optJSONArray("files")
                 ?: throw IOException("AllDebrid no devolvió los archivos del torrent")
@@ -81,27 +110,34 @@ class AllDebridMagnetResolverImpl @Inject constructor(
             val rx = Regex("(?i)s0*$s\\W?e0*$e(?!\\d)|(?<!\\d)$s[x.]0*$e(?!\\d)")
             files.firstOrNull { rx.containsMatchIn(it.name) }?.let { return it }
         }
+        source.fileIdx?.let { index ->
+            files.firstOrNull { it.index == index }?.let { return it }
+        }
         return files.maxByOrNull { it.size } ?: throw IOException("No hay archivos de vídeo")
     }
 
-    private fun flatten(nodes: JSONArray, parent: String = ""): List<VideoFile> {
+    private fun flatten(
+        nodes: JSONArray,
+        parent: String = "",
+        nextIndex: IntArray = intArrayOf(0),
+    ): List<VideoFile> {
         val result = mutableListOf<VideoFile>()
         for (i in 0 until nodes.length()) {
             val node = nodes.optJSONObject(i) ?: continue
             val name = node.optString("n")
             val path = listOf(parent, name).filter { it.isNotBlank() }.joinToString("/")
             val children = node.optJSONArray("e")
-            if (children != null) result += flatten(children, path)
-            else result += VideoFile(path, node.optLong("s"), node.optString("l"))
+            if (children != null) result += flatten(children, path, nextIndex)
+            else result += VideoFile(path, node.optLong("s"), node.optString("l"), nextIndex[0]++)
         }
         return result
     }
 
     private fun post(path: String, key: String, fields: List<Pair<String, String>>): JSONObject {
         val body = FormBody.Builder().apply { fields.forEach { (name, value) -> add(name, value) } }.build()
-        val request = Request.Builder().url("https://api.alldebrid.com$path")
+        val request = Request.Builder().url("${baseUrl.trimEnd('/')}$path")
             .header("Authorization", "Bearer $key").header("User-Agent", "D+ Android TV").post(body).build()
-        http.client.newCall(request).execute().use { response ->
+        client.newCall(request).execute().use { response ->
             val raw = response.body?.string().orEmpty()
             val json = runCatching { JSONObject(raw) }.getOrElse { throw IOException("Respuesta no válida de AllDebrid") }
             if (!response.isSuccessful || json.optString("status") != "success") {
@@ -112,7 +148,7 @@ class AllDebridMagnetResolverImpl @Inject constructor(
         }
     }
 
-    private data class VideoFile(val name: String, val size: Long, val url: String)
+    private data class VideoFile(val name: String, val size: Long, val url: String, val index: Int)
     private companion object {
         val VIDEO_EXTENSIONS = setOf(".mkv", ".mp4", ".avi", ".mov", ".m4v", ".wmv", ".ts", ".webm", ".mpg", ".mpeg")
     }
