@@ -1,0 +1,155 @@
+package com.shieldstream.tv.data.repository
+
+import com.shieldstream.tv.data.security.TokenStore
+import com.shieldstream.tv.data.subtitles.SubtitleHttp
+import com.shieldstream.tv.domain.ApiService
+import com.shieldstream.tv.domain.TorBoxLinkResolver
+import com.shieldstream.tv.model.StreamSource
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.MultipartBody
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.IOException
+import javax.inject.Inject
+import javax.inject.Singleton
+
+/**
+ * Integración TorBox cache-only. La creación del elemento usa add_only_if_cached=true:
+ * TorBox rechaza el magnet si no está cacheado y no inicia una descarga. El elemento cacheado
+ * se añade a la cuenta para obtener torrent_id/file_id y pedir el enlace CDN oficial.
+ */
+@Singleton
+class TorBoxLinkResolverImpl @Inject constructor(
+    private val store: TokenStore,
+    private val http: SubtitleHttp,
+) : TorBoxLinkResolver {
+
+    override suspend fun cachedHashes(infoHashes: List<String>): Set<String> = withContext(Dispatchers.IO) {
+        val hashes = infoHashes.map { it.lowercase() }.filter { HASH.matches(it) }.distinct()
+        if (hashes.isEmpty()) return@withContext emptySet()
+        val key = apiKey()
+        val url = "$BASE/torrents/checkcached".toHttpUrl().newBuilder()
+            .addQueryParameter("format", "object")
+            .addQueryParameter("list_files", "false")
+            .build()
+        val body = JSONObject().put("hashes", JSONArray(hashes)).toString()
+            .toRequestBody(JSON)
+        val json = executeJson(Request.Builder().url(url).header("Authorization", "Bearer $key").post(body).build())
+        val data = json.optJSONObject("data") ?: return@withContext emptySet()
+        hashes.filterTo(LinkedHashSet()) { hash -> data.has(hash) && !data.isNull(hash) }
+    }
+
+    override suspend fun resolve(source: StreamSource): String = withContext(Dispatchers.IO) {
+        val key = apiKey()
+        val hash = source.infoHash.lowercase().takeIf { HASH.matches(it) }
+            ?: throw IOException("La fuente no contiene un hash válido")
+        val magnet = source.magnet.takeIf { it.startsWith("magnet:", true) }
+            ?: "magnet:?xt=urn:btih:$hash"
+
+        val body = MultipartBody.Builder().setType(MultipartBody.FORM)
+            .addFormDataPart("magnet", magnet)
+            .addFormDataPart("add_only_if_cached", "true")
+            .addFormDataPart("details", "true")
+            .build()
+        val create = executeJson(
+            Request.Builder().url("$BASE/torrents/createtorrent")
+                .header("Authorization", "Bearer $key")
+                .post(body).build(),
+        )
+        val data = create.optJSONObject("data")
+            ?: throw IOException("TorBox no devolvió los datos del torrent cacheado")
+        val details = data.optJSONObject("details") ?: data
+        val torrentId = details.optLong("id", data.optLong("torrent_id", -1L))
+            .takeIf { it > 0L }
+            ?: throw IOException("TorBox no devolvió el identificador del torrent")
+        val files = details.optJSONArray("files")
+            ?: throw IOException("TorBox no devolvió la lista de archivos")
+        val selected = chooseFile(files, source)
+            ?: throw IOException("TorBox no encontró un archivo de vídeo reproducible")
+        val fileId = selected.optLong("id", -1L)
+            .takeIf { it >= 0L }
+            ?: throw IOException("TorBox no devolvió el identificador del archivo")
+
+        val requestUrl = "$BASE/torrents/requestdl".toHttpUrl().newBuilder()
+            .addQueryParameter("token", key)
+            .addQueryParameter("torrent_id", torrentId.toString())
+            .addQueryParameter("file_id", fileId.toString())
+            .addQueryParameter("redirect", "true")
+            .addQueryParameter("append_name", "true")
+            .build()
+        http.client.newCall(Request.Builder().url(requestUrl).get().build()).execute().use { response ->
+            if (!response.isSuccessful) {
+                val detail = response.body?.string().orEmpty()
+                throw IOException(errorMessage(detail, "TorBox no pudo generar el enlace de reproducción (HTTP ${response.code})"))
+            }
+            val finalUrl = response.request.url.toString()
+            if (response.request.url.host != "api.torbox.app") return@withContext finalUrl
+            val raw = response.body?.string().orEmpty()
+            val json = runCatching { JSONObject(raw) }.getOrNull()
+            val dataValue = json?.opt("data")
+            val direct = when (dataValue) {
+                is String -> dataValue
+                is JSONObject -> dataValue.optString("url").ifBlank { dataValue.optString("download_url") }
+                else -> ""
+            }
+            direct.takeIf { it.startsWith("http", true) }
+                ?: throw IOException("TorBox no devolvió el enlace CDN de reproducción")
+        }
+    }
+
+    private fun chooseFile(files: JSONArray, source: StreamSource): JSONObject? {
+        val candidates = (0 until files.length()).mapNotNull { files.optJSONObject(it) }
+            .filter { file ->
+                val name = file.optString("name")
+                val mime = file.optString("mimetype")
+                VIDEO_EXTENSIONS.any { name.endsWith(it, true) } || mime.startsWith("video/", true)
+            }
+        if (candidates.isEmpty()) return null
+        source.fileName?.let { wanted ->
+            candidates.firstOrNull { it.optString("name").substringAfterLast('/').equals(wanted.substringAfterLast('/'), true) }
+                ?.let { return it }
+        }
+        if (source.season != null && source.episode != null) {
+            val s = source.season
+            val e = source.episode
+            val rx = Regex("(?i)s0*$s\\W?e0*$e(?!\\d)|(?<!\\d)$s[x.]0*$e(?!\\d)")
+            candidates.firstOrNull { rx.containsMatchIn(it.optString("name")) }?.let { return it }
+        }
+        source.fileIdx?.let { index ->
+            candidates.firstOrNull { it.optInt("id", -1) == index || it.optInt("id", -1) == index + 1 }
+                ?.let { return it }
+        }
+        return candidates.maxByOrNull { it.optLong("size", 0L) }
+    }
+
+    private fun apiKey(): String =
+        store.getSecret(TokenStore.keyNameFor(ApiService.TORBOX))
+            ?.takeIf { it.isNotBlank() }
+            ?: throw IOException("Configura la clave de TorBox en Ajustes")
+
+    private fun executeJson(request: Request): JSONObject =
+        http.client.newCall(request).execute().use { response ->
+            val raw = response.body?.string().orEmpty()
+            val json = runCatching { JSONObject(raw) }
+                .getOrElse { throw IOException("TorBox devolvió una respuesta no válida") }
+            if (!response.isSuccessful || !json.optBoolean("success", false)) {
+                throw IOException(errorMessage(raw, json.optString("detail").ifBlank { "TorBox respondió con error HTTP ${response.code}" }))
+            }
+            json
+        }
+
+    private fun errorMessage(raw: String, fallback: String): String =
+        runCatching { JSONObject(raw).optString("detail").takeIf { it.isNotBlank() } }.getOrNull() ?: fallback
+
+    private companion object {
+        const val BASE = "https://api.torbox.app/v1/api"
+        val JSON = "application/json; charset=utf-8".toMediaType()
+        val HASH = Regex("^[a-f0-9]{40}$")
+        val VIDEO_EXTENSIONS = setOf(".mkv", ".mp4", ".avi", ".mov", ".m4v", ".wmv", ".ts", ".webm", ".mpg", ".mpeg")
+    }
+}
