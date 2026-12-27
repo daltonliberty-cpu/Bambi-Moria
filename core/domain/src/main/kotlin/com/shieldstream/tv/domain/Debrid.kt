@@ -98,3 +98,9 @@ interface AllDebridMagnetResolver {
     suspend fun resolve(source: com.shieldstream.tv.model.StreamSource): String
     suspend fun resolvePelis(url: String): String
 }
+
+
+/** Añade un magnet o enlace a la seedbox Debrid-Link y espera a que sus archivos estén listos. */
+interface DebridLinkMagnetResolver {
+    suspend fun resolve(source: com.shieldstream.tv.model.StreamSource): String
+}
