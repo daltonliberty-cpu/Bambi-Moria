@@ -33,4 +33,4 @@ jobs:
       - name: Run data module unit tests
         run: |
           chmod +x ./gradlew
-          ./gradlew --no-daemon :core:domain:test :core:data:testDebugUnitTest
+          ./gradlew --no-daemon :core:domain:test :core:data:testDebugUnitTest :app:compileDebugKotlin
