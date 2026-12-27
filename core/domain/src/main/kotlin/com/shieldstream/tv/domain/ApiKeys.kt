@@ -100,7 +100,7 @@ enum class ApiService(
         keyName = tr("Clave de API", "API key"),
         whereToGet = "debrid-link.com/webapp/apikey",
         url = "https://debrid-link.com/webapp/apikey",
-        usedFor = tr("Solo reproduce fuentes que Torrentio confirma como cacheadas", "Only plays sources Torrentio confirms as cached"),
+        usedFor = tr("No habilitado en D+", "Not enabled in D+"),
         required = false,
         isDebrid = true,
     ),
