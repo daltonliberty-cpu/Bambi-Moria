@@ -358,7 +358,7 @@ internal fun IptvScreen(
                                 }
                             }
                         }
-                        val channels = remember(visibleChannels, selectedCategoryId, showFavorites, favoriteIds, searchQuery) {
+                        val channels = remember(visibleChannels, selectedCategoryId, showFavorites, favoriteIds, searchQuery, showHiddenChannels, state.hiddenChannelIds) {
                             visibleChannels.filter { channel ->
                                 (!showFavorites || channel.id in favoriteIds) &&
                                     (showHiddenChannels == (channel.id in state.hiddenChannelIds)) &&
