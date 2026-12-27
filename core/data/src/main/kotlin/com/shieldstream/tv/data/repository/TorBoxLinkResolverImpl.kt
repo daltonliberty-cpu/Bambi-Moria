@@ -120,7 +120,9 @@ class TorBoxLinkResolverImpl private constructor(
                 val detail = response.body?.string().orEmpty()
                 throw IOException(errorMessage(detail, "TorBox no pudo generar el enlace hoster (HTTP ${response.code})"))
             }
-            if (response.request.url.host != "api.torbox.app") return@withContext response.request.url.toString()
+            if (response.request.url.host != requestUrl.host ||
+                response.request.url.encodedPath != requestUrl.encodedPath
+            ) return@withContext response.request.url.toString()
             val raw = response.body?.string().orEmpty()
             val json = runCatching { JSONObject(raw) }.getOrNull()
             val value = json?.opt("data")
