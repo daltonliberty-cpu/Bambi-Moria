@@ -50,10 +50,16 @@ class ResolveStreamUseCaseTest {
 
     private class FakeTorBox : TorBoxLinkResolver {
         var calls = 0
+        var hosterCalls = 0
         override suspend fun cachedHashes(infoHashes: List<String>) = infoHashes.toSet()
         override suspend fun resolve(source: StreamSource): String {
             calls++
             return "https://torbox.example/video.mkv"
+        }
+        override suspend fun cachedHosterLinks(urls: List<String>) = urls.toSet()
+        override suspend fun resolveHoster(url: String, source: StreamSource): String {
+            hosterCalls++
+            return "https://torbox.example/hoster-video.mkv"
         }
     }
 
@@ -167,6 +173,20 @@ class ResolveStreamUseCaseTest {
         assertEquals("PeLis", torrentio.lastService)
         assertEquals(0, rd.unrestrictCalls)
         assertEquals(0, allDebridMagnets.calls)
+    }
+
+    @Test
+    fun cachedMoriaHosterVariantTaggedTorBoxUsesCacheOnlyWebDlResolver() = runBlocking {
+        val torbox = FakeTorBox()
+        val source = source(debrid = "TorBox").copy(
+            debridLinkUrl = "https://hoster.example/video",
+            isCached = true,
+        )
+        val states = useCase(torbox = torbox).invoke(source).toList()
+
+        assertTrue(states.last() is ResolveState.Ready)
+        assertEquals(1, torbox.hosterCalls)
+        assertEquals(0, torbox.calls)
     }
 
     @Test
