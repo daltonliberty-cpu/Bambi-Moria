@@ -102,19 +102,19 @@ class OffcloudLinkResolverImpl private constructor(
     }
 
     private suspend fun cloudDownload(key: String, magnet: String): Any {
-        val created = postForm("/cloud?key=$key", listOf("url" to magnet)) as? JSONObject
+        val created = post("/cloud", key, JSONObject().put("url", magnet)) as? JSONObject
             ?: throw IOException("Offcloud no devolvió la transferencia")
         val requestId = created.optString("requestId").takeIf { it.isNotBlank() }
             ?: throw IOException(created.optString("error").ifBlank { "Offcloud no devolvió el identificador de descarga" })
 
         repeat(60) { attempt ->
             if (attempt > 0) kotlinx.coroutines.delay(3_000L)
-            val status = postForm("/cloud/status?key=$key", listOf("requestId" to requestId)) as? JSONObject
+            val status = post("/cloud/status", key, JSONObject().put("requestId", requestId)) as? JSONObject
                 ?: throw IOException("Offcloud no devolvió el estado de la descarga")
             when (status.optString("status").lowercase()) {
                 "error", "failed" -> throw IOException(status.optString("error").ifBlank { "Offcloud no pudo descargar el torrent" })
                 "downloaded", "finished", "complete" -> {
-                    val explored = runCatching { getJson("/cloud/explore/$requestId?key=$key") }.getOrNull()
+                    val explored = runCatching { getJson("/cloud/explore/$requestId?format=detailed", key) }.getOrNull()
                     if (explored != null && OffcloudApiResponseParser.responseArray(explored).length() > 0) {
                         return explored
                     }
@@ -134,15 +134,9 @@ class OffcloudLinkResolverImpl private constructor(
         throw IOException("Offcloud sigue descargando. Se agotó el tiempo de espera; vuelve a intentarlo más tarde.")
     }
 
-    private fun postForm(path: String, fields: List<Pair<String, String>>): Any {
-        val body = okhttp3.FormBody.Builder().apply { fields.forEach { (name, value) -> add(name, value) } }.build()
+    private fun getJson(path: String, key: String): Any {
         val request = Request.Builder().url("$baseUrl$path")
-            .header("User-Agent", "D+ Android TV").post(body).build()
-        return executeAny(request)
-    }
-
-    private fun getJson(path: String): Any {
-        val request = Request.Builder().url("$baseUrl$path")
+            .header("Authorization", "Bearer $key")
             .header("User-Agent", "D+ Android TV").get().build()
         return executeAny(request)
     }
