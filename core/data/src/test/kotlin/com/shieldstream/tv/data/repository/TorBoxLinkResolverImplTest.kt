@@ -44,7 +44,7 @@ class TorBoxLinkResolverImplTest {
     }
 
     @Test
-    fun resolveCreatesOnlyCachedTorrentAndFollowsOfficialCdnRedirect() = runBlocking {
+    fun resolveAddsTorrentAndFollowsOfficialCdnRedirect() = runBlocking {
         MockWebServer().use { server ->
             server.start()
             server.enqueue(
@@ -74,7 +74,7 @@ class TorBoxLinkResolverImplTest {
             assertEquals("Bearer test-api-key", create.getHeader("Authorization"))
             val multipart = create.body.readUtf8()
             assertTrue(multipart.contains("add_only_if_cached"))
-            assertTrue(multipart.contains("true"))
+            assertTrue(multipart.contains("false"))
             assertTrue(multipart.contains("magnet:?xt=urn:btih:$HASH"))
 
             val requestDl = server.takeRequest()
