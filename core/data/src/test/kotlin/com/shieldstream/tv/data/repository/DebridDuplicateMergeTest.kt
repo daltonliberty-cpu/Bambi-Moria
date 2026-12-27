@@ -3,6 +3,7 @@ package com.shieldstream.tv.data.repository
 import com.shieldstream.tv.model.HdrType
 import com.shieldstream.tv.model.Quality
 import com.shieldstream.tv.model.StreamSource
+import com.shieldstream.tv.domain.DebridService
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -59,4 +60,22 @@ class DebridDuplicateMergeTest {
         assertEquals(2, merged.size)
         assertEquals(setOf(0, 1), merged.mapNotNull { it.fileIdx }.toSet())
     }
+    @Test
+    fun moriaHosterLinksIncludeDebridLinkWhenItsAccountIsConfigured() {
+        val hash = "0123456789012345678901234567890123456789"
+        val original = source("moria", hash, 0, "Moria", false).copy(
+            debridLinkUrl = "https://hoster.example/file",
+        )
+        val variants = hosterDebridVariants(
+            original,
+            listOf(DebridService.REAL_DEBRID, DebridService.ALLDEBRID, DebridService.DEBRID_LINK),
+        )
+
+        assertEquals(
+            setOf("Real-Debrid", "AllDebrid", "Debrid-Link"),
+            variants.mapNotNull { it.debrid }.toSet(),
+        )
+        assertTrue(variants.all { it.debridLinkUrl == "https://hoster.example/file" })
+    }
+
 }
