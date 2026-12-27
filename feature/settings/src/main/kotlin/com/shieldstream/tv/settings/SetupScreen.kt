@@ -177,7 +177,7 @@ private fun ColumnScope.DebridChoiceStep(
         Text(tr("CONFIGURA TUS SERVICIOS DEBRID", "CONFIGURE YOUR DEBRID SERVICES"), fontFamily = DisplayFont, fontSize = 38.sp, color = Color.White)
         Spacer(Modifier.height(8.dp))
         Text(
-            tr("Puedes añadir todos los proveedores que tengas contratados. D+ consultará en paralelo cada cuenta configurada. Selecciona uno para introducir su clave.", "Add every provider you subscribe to. D+ will search all configured accounts in parallel. Select one to enter its API key."),
+            tr("Puedes añadir todos los proveedores que tengas contratados. Torrentio y Comet consultarán en paralelo las cuentas configuradas; otros buscadores usarán su ruta compatible. Selecciona uno para introducir su clave.", "Add every provider you subscribe to. D+ will search all configured accounts in parallel. Select one to enter its API key."),
             style = MaterialTheme.typography.bodyLarge,
             color = Muted,
             textAlign = TextAlign.Center,
