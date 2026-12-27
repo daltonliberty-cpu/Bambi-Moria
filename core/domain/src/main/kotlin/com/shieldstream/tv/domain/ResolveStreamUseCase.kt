@@ -14,62 +14,165 @@ import kotlinx.coroutines.withContext
 /**
  * Resuelve una fuente a una URL directa para ExoPlayer, emitiendo el progreso.
  *
- * Flujo (sin instantAvailability, retirado por RD en nov-2024):
- *  1. Si el torrent ya está `downloaded` en tu librería con el archivo seleccionado → unrestrict directo.
- *  2. addMagnet → polling hasta `waiting_files_selection`.
- *  3. selectFiles con el archivo correcto (nombre → fileIdx + 1 → vídeo más grande).
- *  4. Polling corto hasta `downloaded`. Si estaba en caché, RD lo marca en 1–3 s.
- *     Si no llega en [CACHE_TIMEOUT_MS] no está cacheado → se borra y se emite Failed(notCached = true).
- *  5. unrestrict del enlace.
- *
- * Todo torrent añadido que no termine en Ready se borra, también si el usuario sale de la
- * pantalla a mitad (el borrado corre en NonCancellable). Así no se llena la librería ni se
- * gastan huecos de descarga activa.
+ * Los resolvers nativos de cada proveedor se encargan de la caché y, si falta, de iniciar la descarga.
  */
 class ResolveStreamUseCase(
     private val realDebrid: RealDebridRepository,
     private val torrentio: TorrentioLinkResolver,
     private val allDebrid: AllDebridLinkResolver,
     private val allDebridMagnets: AllDebridMagnetResolver,
+    private val premiumize: PremiumizeLinkResolver,
+    private val torbox: TorBoxLinkResolver,
+    private val offcloud: OffcloudLinkResolver,
+    private val debridLink: DebridLinkMagnetResolver? = null,
 ) {
     operator fun invoke(source: StreamSource): Flow<ResolveState> = flow {
+        // Los proveedores nativos pueden añadir y descargar el torrent si no está cacheado.
+
+        if (source.debrid.equals("Debrid-Link", ignoreCase = true) && source.debridLinkUrl == null) {
+            val resolver = debridLink ?: error(tr("Debrid-Link no está disponible. Comprueba su clave API.", "Debrid-Link is unavailable. Check its API key."))
+            emit(ResolveState.Progress(tr("Enviando torrent a Debrid-Link…", "Sending torrent to Debrid-Link…")))
+            emit(ResolveState.Ready(resolver.resolve(source)))
+            return@flow
+        }
+
         source.directUrl?.let {
             emit(ResolveState.Ready(it))
             return@flow
         }
 
         source.pelisPlayUrl?.let { url ->
-            emit(ResolveState.Progress(tr("Validando enlace de PeLis…", "Validating PeLis link…")))
-            emit(ResolveState.Ready(allDebridMagnets.resolvePelis(url)))
-            return@flow
-        }
-
-        // Peerflix y The Pirate Bay son torrents puros: no deben caer nunca en el flujo de Real-Debrid.
-        if (source.sourceProvider == "PEERFLIX" || source.sourceProvider == "THEPIRATEBAY") {
-            emit(ResolveState.Progress(tr("Comprobando torrent con AllDebrid…", "Checking torrent with AllDebrid…")))
-            emit(ResolveState.Ready(allDebridMagnets.resolve(source)))
-            return@flow
-        }
-
-        // Enlaces de hosters procedentes de Moria: desbloqueo oficial de AllDebrid.
-        source.debridLinkUrl?.let { url ->
-            emit(ResolveState.Progress(tr("Desbloqueando enlace con AllDebrid…", "Unlocking link with AllDebrid…")))
-            emit(ResolveState.Ready(allDebrid.resolve(url)))
-            return@flow
-        }
-
-        // Otros debrids (TorBox, Premiumize…): Torrentio convierte su enlace /resolve/ en el enlace directo.
-        source.resolveUrl?.let { url ->
-            val service = source.debrid ?: tr("el servicio debrid", "the debrid service")
-            emit(ResolveState.Progress(tr("Pidiendo el enlace a $service…", "Requesting the link from $service…")))
-            when (val link = torrentio.resolve(url, service)) {
+            // PeLis 3.x elige y desbloquea con los servicios de su propia configuración.
+            // D+ solo sigue su endpoint /play; no sustituye el proveedor que PeLis ya seleccionó.
+            emit(ResolveState.Progress(tr("Abriendo enlace de PeLis…", "Opening PeLis link…")))
+            when (val link = torrentio.resolve(url, "PeLis")) {
                 is DebridLink.Ready -> emit(ResolveState.Ready(link.url))
                 is DebridLink.Problem -> emit(ResolveState.Failed(link.message, notCached = link.notCached))
             }
             return@flow
         }
 
-        // 1. Fast-path: ya está en tu librería (reproducciones repetidas, contenido ya visto).
+        // Una URL /resolve/ de Torrentio conserva prioridad: ya identifica inequívocamente la cuenta.
+        source.resolveUrl?.let { url ->
+            val service = source.debrid ?: tr("el servicio debrid", "the debrid service")
+            emit(ResolveState.Progress(tr("Pidiendo el enlace a $service…", "Requesting the link from $service…")))
+            when (val link = torrentio.resolve(url, service)) {
+                is DebridLink.Ready -> {
+                    emit(ResolveState.Ready(link.url))
+                    return@flow
+                }
+                is DebridLink.Problem -> when {
+                    source.debrid.equals("Real-Debrid", ignoreCase = true) -> {
+                        // La resolución nativa de abajo añade el magnet a la cuenta si Torrentio no lo pudo resolver.
+                        emit(ResolveState.Progress(tr("Torrentio no lo ha resuelto; probando descarga nativa en Real-Debrid…", "Torrentio could not resolve it; trying native Real-Debrid download…")))
+                    }
+                    source.debrid.equals("AllDebrid", ignoreCase = true) -> {
+                        emit(ResolveState.Progress(tr("Añadiendo el magnet a AllDebrid…", "Adding the magnet to AllDebrid…")))
+                        emit(ResolveState.Ready(allDebridMagnets.resolve(source)))
+                        return@flow
+                    }
+                    source.debrid.equals("TorBox", ignoreCase = true) -> {
+                        emit(ResolveState.Progress(tr("Descargando el torrent con TorBox…", "Downloading the torrent with TorBox…")))
+                        emit(ResolveState.Ready(torbox.resolve(source)))
+                        return@flow
+                    }
+                    source.debrid.equals("Premiumize", ignoreCase = true) -> {
+                        emit(ResolveState.Progress(tr("Descargando el torrent con Premiumize…", "Downloading the torrent with Premiumize…")))
+                        emit(ResolveState.Ready(premiumize.resolve(source)))
+                        return@flow
+                    }
+                    source.debrid.equals("Offcloud", ignoreCase = true) -> {
+                        emit(ResolveState.Progress(tr("Descargando el torrent con Offcloud…", "Downloading the torrent with Offcloud…")))
+                        emit(ResolveState.Ready(offcloud.resolve(source)))
+                        return@flow
+                    }
+                    else -> {
+                        emit(ResolveState.Failed(link.message, notCached = link.notCached))
+                        return@flow
+                    }
+                }
+            }
+        }
+
+        // Moria devuelve enlaces de hosters, no magnets. Resolverlos con la cuenta exacta
+        // que generó la variante evita etiquetar todas las fuentes como AllDebrid.
+        source.debridLinkUrl?.let { url ->
+            when {
+                source.debrid.equals("Real-Debrid", ignoreCase = true) -> {
+                    emit(ResolveState.Progress(tr("Desbloqueando enlace con Real-Debrid…", "Unlocking link with Real-Debrid…")))
+                    emit(ResolveState.Ready(realDebrid.unrestrict(url)))
+                }
+                source.debrid.equals("AllDebrid", ignoreCase = true) -> {
+                    emit(ResolveState.Progress(tr("Desbloqueando enlace con AllDebrid…", "Unlocking link with AllDebrid…")))
+                    emit(ResolveState.Ready(allDebrid.resolve(url)))
+                }
+                source.debrid.equals("TorBox", ignoreCase = true) -> {
+                    emit(ResolveState.Progress(tr("Comprobando caché hoster de TorBox…", "Checking TorBox hoster cache…")))
+                    emit(ResolveState.Ready(torbox.resolveHoster(url, source)))
+                }
+                source.debrid.equals("Premiumize", ignoreCase = true) -> {
+                    emit(ResolveState.Progress(tr("Desbloqueando enlace con Premiumize…", "Unlocking link with Premiumize…")))
+                    emit(ResolveState.Ready(premiumize.resolveHoster(url, source)))
+                }
+                source.debrid.equals("Offcloud", ignoreCase = true) -> {
+                    emit(ResolveState.Progress(tr("Descargando enlace con Offcloud…", "Downloading link with Offcloud…")))
+                    emit(ResolveState.Ready(offcloud.resolveHoster(url, source)))
+                }
+                source.debrid.equals("Debrid-Link", ignoreCase = true) -> {
+                    emit(ResolveState.Progress(tr("Desbloqueando enlace con Debrid-Link…", "Unlocking link with Debrid-Link…")))
+                    val resolver = debridLink ?: error(tr("Debrid-Link no está disponible. Comprueba su clave API.", "Debrid-Link is unavailable. Check its API key."))
+                    emit(ResolveState.Ready(resolver.resolveHoster(url, source)))
+                }
+                else -> emit(ResolveState.Failed(
+                    tr("No hay un desbloqueador de hosters compatible para ${source.debrid ?: "este proveedor"}.", "There is no compatible hoster unlocker for ${source.debrid ?: "this provider"}."),
+                    notCached = false,
+                ))
+            }
+            return@flow
+        }
+
+        // TorBox comprueba la caché y, si falta, crea el torrent y espera a que termine la descarga.
+        if (source.debrid.equals("TorBox", ignoreCase = true)) {
+            emit(ResolveState.Progress(tr("Comprobando caché de TorBox…", "Checking TorBox cache…")))
+            emit(ResolveState.Ready(torbox.resolve(source)))
+            return@flow
+        }
+
+        // Premiumize usa directdl si está cacheado; si no, crea una transferencia y espera a que termine.
+        if (source.debrid.equals("Premiumize", ignoreCase = true)) {
+            emit(ResolveState.Progress(tr("Comprobando caché de Premiumize…", "Checking Premiumize cache…")))
+            emit(ResolveState.Ready(premiumize.resolve(source)))
+            return@flow
+        }
+
+        // Offcloud usa la caché si existe y, si no, encola el magnet en Cloud y espera al archivo.
+        if (source.debrid.equals("Offcloud", ignoreCase = true)) {
+            emit(ResolveState.Progress(tr("Comprobando caché de Offcloud…", "Checking Offcloud cache…")))
+            emit(ResolveState.Ready(offcloud.resolve(source)))
+            return@flow
+        }
+
+        // Una fuente etiquetada explícitamente como AllDebrid debe usar esa cuenta aunque proceda
+        // de otro buscador. Peerflix/TPB mantienen AllDebrid como ruta heredada si no hay proveedor.
+        val scraperNeedsAllDebrid = source.sourceProvider == "PEERFLIX" || source.sourceProvider == "THEPIRATEBAY"
+        if (source.debrid.equals("AllDebrid", ignoreCase = true) ||
+            (source.debrid.isNullOrBlank() && scraperNeedsAllDebrid)
+        ) {
+            emit(ResolveState.Progress(tr("Comprobando torrent con AllDebrid…", "Checking torrent with AllDebrid…")))
+            emit(ResolveState.Ready(allDebridMagnets.resolve(source)))
+            return@flow
+        }
+
+        if (!source.debrid.isNullOrBlank() &&
+            !source.debrid.equals("Real-Debrid", ignoreCase = true)
+        ) {
+            emit(ResolveState.Failed(
+                tr("La fuente pertenece a ${source.debrid}, pero no incluye un enlace de resolución compatible.", "This source belongs to ${source.debrid}, but has no compatible resolver URL."),
+                notCached = false,
+            ))
+            return@flow
+        }
+
         emit(ResolveState.Progress(tr("Buscando en tu librería de Real-Debrid…", "Looking in your Real-Debrid library…")))
         val existingId = realDebrid.findDownloaded(source.infoHash)
         if (existingId != null) {
@@ -80,10 +183,8 @@ class ResolveStreamUseCase(
                 emit(ResolveState.Ready(realDebrid.unrestrict(link)))
                 return@flow
             }
-            // Está, pero con otro archivo seleccionado (p. ej. otro episodio del pack): seguimos.
         }
 
-        // 2..5. Añadir y comprobar caché.
         emit(ResolveState.Progress(tr("Añadiendo a Real-Debrid…", "Adding to Real-Debrid…")))
         val torrentId = realDebrid.addMagnet(source.magnet)
         var keep = false
@@ -103,10 +204,9 @@ class ResolveStreamUseCase(
             val ready = poll(torrentId, CACHE_TIMEOUT_MS) { it.status == RdTorrentInfo.STATUS_DOWNLOADED }
             if (ready == null) {
                 emit(ResolveState.Failed(tr("Esta fuente no está en la caché de Real-Debrid. Prueba otra.", "This source isn't cached on Real-Debrid. Try another."), notCached = true))
-                return@flow // el finally borra el torrent
+                return@flow
             }
 
-            // Se vuelve a elegir el archivo sobre la info nueva: los flags `selected` han cambiado.
             val link = pickFile(ready.files, source)?.let { ready.linkFor(it) }
                 ?: ready.links.firstOrNull()
                 ?: error(tr("Real-Debrid no devolvió enlaces", "Real-Debrid returned no links"))
@@ -116,7 +216,6 @@ class ResolveStreamUseCase(
             keep = true
             emit(ResolveState.Ready(url))
         } finally {
-            // Limpieza aunque la corrutina se cancele (usuario pulsa Atrás durante la resolución).
             if (!keep) withContext(NonCancellable) { realDebrid.deleteTorrent(torrentId) }
         }
     }.catch { e ->
@@ -128,19 +227,12 @@ class ResolveStreamUseCase(
         )
     }
 
-    /**
-     * Elige el archivo de vídeo que corresponde a la fuente:
-     *  1. Por nombre (behaviorHints.filename): lo más fiable, imprescindible en packs de temporada.
-     *  2. Por índice: Torrentio da fileIdx en base 0; RD numera los archivos en base 1.
-     *  3. Vídeo más grande (películas de un solo archivo + extras/samples).
-     */
     private fun pickFile(files: List<RdTorrentFile>, source: StreamSource): RdTorrentFile? {
         val videos = files.filter { it.isVideo }.ifEmpty { files }
         source.fileName?.let { name ->
             videos.firstOrNull { it.name.substringAfterLast('/').equals(name, ignoreCase = true) }
                 ?.let { return it }
         }
-        // Pack de temporada de los buscadores propios: el archivo del episodio por su nombre (S01E01, 1x01, E01…).
         if (source.season != null && source.episode != null) {
             val s = source.season
             val e = source.episode
@@ -150,18 +242,11 @@ class ResolveStreamUseCase(
             (names.firstOrNull { exact.containsMatchIn(it.second) } ?: names.takeIf { it.size > 1 }?.firstOrNull { loose.containsMatchIn(it.second) })
                 ?.let { return it.first }
         }
-        source.fileIdx?.let { idx ->
-            files.firstOrNull { it.id == idx + 1 }?.let { return it }
-        }
+        source.fileIdx?.let { idx -> files.firstOrNull { it.id == idx + 1 }?.let { return it } }
         return videos.maxByOrNull { it.sizeBytes }
     }
 
-    /** Consulta el torrent cada [POLL_INTERVAL_MS] hasta que cumpla [done]. Null si expira [timeoutMs]. */
-    private suspend fun poll(
-        torrentId: String,
-        timeoutMs: Long,
-        done: (RdTorrentInfo) -> Boolean,
-    ): RdTorrentInfo? {
+    private suspend fun poll(torrentId: String, timeoutMs: Long, done: (RdTorrentInfo) -> Boolean): RdTorrentInfo? {
         val attempts = (timeoutMs / POLL_INTERVAL_MS).toInt() + 1
         repeat(attempts) { attempt ->
             if (attempt > 0) delay(POLL_INTERVAL_MS)
@@ -175,12 +260,8 @@ class ResolveStreamUseCase(
     }
 
     private companion object {
-        const val POLL_INTERVAL_MS = 1_000L
-
-        /** Conversión de magnet: rápida si RD ya tiene los metadatos; si no, depende de peers. */
-        const val MAGNET_TIMEOUT_MS = 15_000L
-
-        /** Un torrent cacheado pasa a `downloaded` en 1–3 s tras selectFiles. */
-        const val CACHE_TIMEOUT_MS = 6_000L
+        const val POLL_INTERVAL_MS = 5_000L
+        const val MAGNET_TIMEOUT_MS = 30_000L
+        const val CACHE_TIMEOUT_MS = 600_000L
     }
 }
