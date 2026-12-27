@@ -60,6 +60,13 @@ import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import javax.inject.Singleton
 
+/** Aplica la política de caché al conjunto de fuentes devuelto por cada cuenta Debrid. */
+internal fun List<StreamSource>.filterForDebridCachePolicy(service: DebridService): List<StreamSource> =
+    when (service) {
+        DebridService.TORBOX, DebridService.PREMIUMIZE, DebridService.OFFCLOUD -> filter { it.isCached }
+        else -> this
+    }
+
 @Singleton
 class CatalogRepositoryImpl @Inject constructor(
     private val tmdb: TmdbApi,
@@ -781,7 +788,7 @@ class CatalogRepositoryImpl @Inject constructor(
                                 torrentio.streamsWithConfig(config, type, streamId).streams
                                     .mapNotNull { it.toDebridSource(item, service) }
                                     .filter { it.infoHash.lowercase() in hashes }
-                                    .filter { !service.requiresExistingCache() || it.isCached }
+                                    .filterForDebridCachePolicy(service)
                             }.onFailure { Log.w("Catalog", "Torrentio bridge ${service.title} falló: ${it.message}") }
                                 .getOrDefault(emptyList())
                         }
@@ -883,15 +890,11 @@ class CatalogRepositoryImpl @Inject constructor(
                     val b64 = android.util.Base64.encodeToString(params.toByteArray(), android.util.Base64.NO_WRAP)
                     aioStreams("${SourceProvider.COMET.baseUrl}/$b64", item, type, streamId, label = "Comet · ${service.title}")
                         .map { it.copy(debrid = service.title) }
-                        .filter { !service.requiresExistingCache() || it.isCached }
+                        .filterForDebridCachePolicy(service)
                 }.onFailure { Log.w("Catalog", "Comet/${service.title} falló: ${it.message}") }.getOrDefault(emptyList())
             }
         }.awaitAll().flatten().let(::mergeDebridDuplicates)
     }
-
-    /** TorBox, Premiumize y Offcloud solo se muestran si el proveedor confirma caché existente. */
-    private fun DebridService.requiresExistingCache(): Boolean =
-        this == DebridService.TORBOX || this == DebridService.PREMIUMIZE || this == DebridService.OFFCLOUD
 
     /** Todas las claves Debrid guardadas; no existe proveedor preferido en las búsquedas. */
     private fun configuredDebridKeys(): List<Pair<DebridService, String>> =
@@ -1015,7 +1018,7 @@ class CatalogRepositoryImpl @Inject constructor(
                             val config = listOfNotNull(language, torrentioConfig(service, key)).joinToString("|")
                             val streams = torrentio.streamsWithConfig(config, type, streamId).streams
                             val sources = streams.mapNotNull { it.toDebridSource(item, service) }
-                                .filter { !service.requiresExistingCache() || it.isCached }
+                                .filterForDebridCachePolicy(service)
                             if (sources.isEmpty()) streams.firstOrNull { it.isDebridError() }?.let {
                                 error(debridErrorMessage(it.title, service.title))
                             }
