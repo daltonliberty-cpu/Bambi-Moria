@@ -27,6 +27,15 @@ class ResolveStreamUseCase(
     private val offcloud: OffcloudLinkResolver,
 ) {
     operator fun invoke(source: StreamSource): Flow<ResolveState> = flow {
+        // Debrid-Link no está autorizado como proveedor de búsqueda ni de resolución en D+.
+        if (source.debrid.equals("Debrid-Link", ignoreCase = true)) {
+            emit(ResolveState.Failed(
+                tr("Debrid-Link no está habilitado como proveedor en D+.", "Debrid-Link is not enabled as a provider in D+."),
+                notCached = false,
+            ))
+            return@flow
+        }
+
         // Estos proveedores quedan limitados a resultados que ya están cacheados.
         // Aplicar la protección antes de directUrl y pelisPlayUrl evita saltarse el control
         // mediante un enlace directo procedente de un addon.
