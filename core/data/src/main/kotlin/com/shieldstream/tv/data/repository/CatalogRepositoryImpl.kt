@@ -64,14 +64,14 @@ import javax.inject.Singleton
 internal fun List<StreamSource>.filterForDebridCachePolicy(service: DebridService): List<StreamSource> = this
 
 /**
- * Una release encontrada en varias cuentas se muestra una sola vez por hash y archivo.
- * Se prioriza una cuenta que confirme caché y se conserva su proveedor exacto para resolverla.
+ * Elimina duplicados del mismo enlace dentro de una cuenta, pero conserva una variante
+ * independiente por servicio Debrid: el resolver necesita la URL y proveedor exactos.
  */
 internal fun mergeDebridDuplicates(sources: List<StreamSource>): List<StreamSource> =
-    sources.groupBy { "${it.infoHash.lowercase()}:${it.fileIdx ?: -1}" }.values.map { matches ->
-        val preferred = matches.maxByOrNull { if (it.isCached) 1 else 0 } ?: matches.first()
-        // No combinar nombres de servicios: el reproductor necesita el proveedor exacto del enlace elegido.
-        preferred.copy(isCached = preferred.isCached)
+    sources.groupBy {
+        "${it.infoHash.lowercase()}:${it.fileIdx ?: -1}:${it.debrid.orEmpty().lowercase()}"
+    }.values.map { matches ->
+        matches.maxByOrNull { if (it.isCached) 1 else 0 } ?: matches.first()
     }
 
 /**
