@@ -40,7 +40,7 @@ class PremiumizeLinkResolverImplTest {
     @Test
     fun resolveCreatesTransferAndWaitsWhenMagnetIsNotCached() = runBlocking {
         MockWebServer().use { server ->
-            server.enqueue(MockResponse().setBody("""{"status":"error","message":"not cached"}"""))
+            server.enqueue(MockResponse().setBody("""{"status":"error","message":"not cached","code":"not_found"}"""))
             server.enqueue(MockResponse().setBody("""{"status":"success","id":"transfer-9"}"""))
             server.enqueue(MockResponse().setBody("""{"status":"success","transfers":[{"id":"transfer-9","status":"running","progress":0.4}]}"""))
             server.enqueue(MockResponse().setBody("""{"status":"success","transfers":[{"id":"transfer-9","status":"finished","progress":1.0}]}"""))
@@ -67,9 +67,25 @@ class PremiumizeLinkResolverImplTest {
     }
 
     @Test
+    fun doesNotCreateCloudTransferWhenDirectDownloadIsRateLimited() = runBlocking {
+        MockWebServer().use { server ->
+            server.enqueue(MockResponse().setBody(
+                """{"status":"error","message":"Too many requests","code":"rate_limit_reached"}""",
+            ))
+            server.start()
+
+            val error = runCatching { resolver(server).resolve(source()) }.exceptionOrNull()
+            assertTrue(error?.message.orEmpty().contains("limitado temporalmente"))
+            assertTrue(error?.message.orEmpty().contains("rate_limit_reached"))
+            assertEquals("/api/transfer/directdl", server.takeRequest().path)
+            assertEquals(1, server.requestCount)
+        }
+    }
+
+    @Test
     fun resolveHosterUsesDirectdlThenQueuesTransferWhenNotAvailable() = runBlocking {
         MockWebServer().use { server ->
-            server.enqueue(MockResponse().setBody("""{"status":"error","message":"not cached"}"""))
+            server.enqueue(MockResponse().setBody("""{"status":"error","message":"not cached","code":"not_found"}"""))
             server.enqueue(MockResponse().setBody("""{"status":"success","id":"hoster-transfer"}"""))
             server.enqueue(MockResponse().setBody("""{"status":"success","transfers":[{"id":"hoster-transfer","status":"finished","progress":1.0}]}"""))
             server.enqueue(MockResponse().setBody(
@@ -123,7 +139,7 @@ class PremiumizeLinkResolverImplTest {
     @Test
     fun deletesTransferWhenPremiumizeReportsDownloadError() = runBlocking {
         MockWebServer().use { server ->
-            server.enqueue(MockResponse().setBody("""{"status":"error","message":"not cached"}"""))
+            server.enqueue(MockResponse().setBody("""{"status":"error","message":"not cached","code":"not_found"}"""))
             server.enqueue(MockResponse().setBody("""{"status":"success","id":"transfer-failed"}"""))
             server.enqueue(MockResponse().setBody("""{"status":"success","transfers":[{"id":"transfer-failed","status":"error","message":"source unavailable"}]}"""))
             server.enqueue(MockResponse().setBody("""{"status":"success"}"""))
@@ -148,7 +164,7 @@ class PremiumizeLinkResolverImplTest {
     @Test
     fun deletesTransferWhenPollingTimesOut() = runBlocking {
         MockWebServer().use { server ->
-            server.enqueue(MockResponse().setBody("""{"status":"error","message":"not cached"}"""))
+            server.enqueue(MockResponse().setBody("""{"status":"error","message":"not cached","code":"not_found"}"""))
             server.enqueue(MockResponse().setBody("""{"status":"success","id":"transfer-timeout"}"""))
             server.enqueue(MockResponse().setBody("""{"status":"success","transfers":[{"id":"transfer-timeout","status":"running","progress":0.2}]}"""))
             server.enqueue(MockResponse().setBody("""{"status":"success"}"""))
