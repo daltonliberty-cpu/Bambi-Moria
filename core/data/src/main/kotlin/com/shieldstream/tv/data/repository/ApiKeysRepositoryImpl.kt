@@ -75,7 +75,8 @@ class ApiKeysRepositoryImpl @Inject constructor(
                 ApiService.AIOSTREAMS -> checkAioStreams(key)
                 ApiService.PELIS -> checkPelis(key)
                 ApiService.TORBOX, ApiService.PREMIUMIZE, ApiService.ALLDEBRID,
-                ApiService.DEBRID_LINK, ApiService.OFFCLOUD -> checkViaTorrentio(service, key)
+                ApiService.DEBRID_LINK -> checkViaTorrentio(service, key)
+                ApiService.OFFCLOUD -> checkOffcloud(key)
             }
         }.getOrElse { describe(it) }
     }
@@ -95,6 +96,32 @@ class ApiKeysRepositoryImpl @Inject constructor(
      * Debrids vía Torrentio: se piden las fuentes de una película muy conocida (El club de la lucha) con la clave.
      * Clave mala o cuenta caducada → Torrentio devuelve su fuente de error ("Invalid … ApiKey/Token!").
      */
+    /** Comprueba Offcloud con su endpoint propio de cuenta (API actual, Bearer token). */
+    private suspend fun checkOffcloud(key: String): KeyCheck {
+        val request = Request.Builder()
+            .url("https://offcloud.com/api/account/info")
+            .header("Authorization", "Bearer $key")
+            .header("User-Agent", "D+ Android TV")
+            .get()
+            .build()
+        http.client.newCall(request).execute().use { response ->
+            val raw = response.body?.string().orEmpty()
+            if (!response.isSuccessful) {
+                return KeyCheck.Invalid(
+                    tr("Offcloud rechazó la clave (HTTP ${response.code})", "Offcloud rejected the key (HTTP ${response.code})"),
+                )
+            }
+            val json = runCatching { org.json.JSONObject(raw) }.getOrNull()
+                ?: return KeyCheck.Invalid(tr("Offcloud devolvió una respuesta no válida", "Offcloud returned an invalid response"))
+            val error = json.optString("error")
+            if (error.isNotBlank()) return KeyCheck.Invalid(error)
+            return KeyCheck.Valid(
+                json.optString("email").takeIf { it.isNotBlank() }?.let { tr("Conectado · $it", "Connected · $it") }
+                    ?: tr("Conectado", "Connected"),
+            )
+        }
+    }
+
     private suspend fun checkViaTorrentio(service: ApiService, key: String): KeyCheck {
         val debrid = DebridService.of(service) ?: return KeyCheck.Invalid(tr("Servicio desconocido", "Unknown service"))
         val streams = torrentioApi.streamsWithConfig(torrentioConfig(debrid, key), "movie", "tt0137523").streams
