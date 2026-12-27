@@ -78,6 +78,47 @@ internal fun mergeDebridDuplicates(sources: List<StreamSource>): List<StreamSour
         preferred.copy(isCached = preferred.isCached)
     }
 
+/**
+ * Asocia cada magnet encontrado por un scraper con una cuenta Debrid que pueda resolverlo.
+ * Las cachés nativas solo se usan si confirman el hash; Torrentio conserva su resolver exacto.
+ */
+internal fun mergeScraperDebridResults(
+    rawSources: List<StreamSource>,
+    bridged: List<StreamSource>,
+    torboxCached: Set<String>,
+    premiumizeCached: Set<String>,
+    offcloudCached: Set<String>,
+    preferredFallback: DebridService,
+    configuredServices: List<DebridService>,
+): List<StreamSource> = rawSources.mapNotNull { raw ->
+    val match = bridged.asSequence()
+        .filter { it.infoHash.equals(raw.infoHash, ignoreCase = true) }
+        .maxByOrNull { if (it.isCached) 1 else 0 }
+    fun preserveScraperMetadata(source: StreamSource) = source.copy(
+        id = raw.id,
+        title = raw.title,
+        quality = raw.quality,
+        hdrType = raw.hdrType,
+        sizeBytes = raw.sizeBytes,
+        seeders = raw.seeders,
+        languages = raw.languages,
+        season = raw.season,
+        episode = raw.episode,
+    )
+    when {
+        match?.isCached == true -> preserveScraperMetadata(match)
+        raw.infoHash.lowercase() in torboxCached -> raw.copy(debrid = DebridService.TORBOX.title, isCached = true)
+        raw.infoHash.lowercase() in premiumizeCached -> raw.copy(debrid = DebridService.PREMIUMIZE.title, isCached = true)
+        raw.infoHash.lowercase() in offcloudCached -> raw.copy(debrid = DebridService.OFFCLOUD.title, isCached = true)
+        match != null -> preserveScraperMetadata(match)
+        else -> {
+            val fallback = configuredServices.firstOrNull { it == preferredFallback }
+                ?: configuredServices.firstOrNull { it == DebridService.REAL_DEBRID || it == DebridService.ALLDEBRID }
+            fallback?.let { raw.copy(debrid = it.title) }
+        }
+    }
+}.distinctBy { "${it.infoHash.lowercase()}:${it.fileIdx ?: -1}" }
+
 @Singleton
 class CatalogRepositoryImpl @Inject constructor(
     private val tmdb: TmdbApi,
@@ -835,52 +876,18 @@ class CatalogRepositoryImpl @Inject constructor(
         }
         val (torboxCached, premiumizeCached, offcloudCached) = cacheResults
 
-        return rawSources.mapNotNull { raw ->
-            val match = bridged.asSequence()
-                .filter { it.infoHash.equals(raw.infoHash, ignoreCase = true) }
-                .maxByOrNull { if (it.isCached) 1 else 0 }
-            if (match?.isCached == true) {
-                match.copy(
-                    id = raw.id,
-                    title = raw.title,
-                    quality = raw.quality,
-                    hdrType = raw.hdrType,
-                    sizeBytes = raw.sizeBytes,
-                    seeders = raw.seeders,
-                    languages = raw.languages,
-                    season = raw.season,
-                    episode = raw.episode,
-                )
-            } else if (raw.infoHash.lowercase() in torboxCached) {
-                raw.copy(debrid = DebridService.TORBOX.title, isCached = true)
-            } else if (raw.infoHash.lowercase() in premiumizeCached) {
-                raw.copy(debrid = DebridService.PREMIUMIZE.title, isCached = true)
-            } else if (raw.infoHash.lowercase() in offcloudCached) {
-                raw.copy(debrid = DebridService.OFFCLOUD.title, isCached = true)
-            } else if (match != null) {
-                // Si ningún resolver nativo confirma caché, se conserva la alternativa Torrentio
-                // aunque sea no cacheada (p. ej. Real-Debrid puede resolverla al reproducir).
-                match.copy(
-                    id = raw.id,
-                    title = raw.title,
-                    quality = raw.quality,
-                    hdrType = raw.hdrType,
-                    sizeBytes = raw.sizeBytes,
-                    seeders = raw.seeders,
-                    languages = raw.languages,
-                    season = raw.season,
-                    episode = raw.episode,
-                )
-            } else {
-                // Peerflix y TPB conservan AllDebrid como resolver nativo preferido;
-                // Knaben y Nyaa conservan Real-Debrid. Si falta la cuenta preferida, se usa la otra.
-                val preferred = if (p == SourceProvider.PEERFLIX || p == SourceProvider.THEPIRATEBAY)
-                    DebridService.ALLDEBRID else DebridService.REAL_DEBRID
-                val fallback = configured.firstOrNull { it.first == preferred }
-                    ?: configured.firstOrNull { it.first == DebridService.REAL_DEBRID || it.first == DebridService.ALLDEBRID }
-                fallback?.let { (service, _) -> raw.copy(debrid = service.title) }
-            }
-        }.distinctBy { "${it.infoHash.lowercase()}:${it.fileIdx ?: -1}" }
+        // Peerflix y TPB prefieren AllDebrid; Knaben y Nyaa prefieren Real-Debrid.
+        val preferred = if (p == SourceProvider.PEERFLIX || p == SourceProvider.THEPIRATEBAY)
+            DebridService.ALLDEBRID else DebridService.REAL_DEBRID
+        return mergeScraperDebridResults(
+            rawSources = rawSources,
+            bridged = bridged,
+            torboxCached = torboxCached,
+            premiumizeCached = premiumizeCached,
+            offcloudCached = offcloudCached,
+            preferredFallback = preferred,
+            configuredServices = configured.map { it.first },
+        )
 
     }
 
