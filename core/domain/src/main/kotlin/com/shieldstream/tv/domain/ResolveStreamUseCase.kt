@@ -57,10 +57,41 @@ class ResolveStreamUseCase(
             val service = source.debrid ?: tr("el servicio debrid", "the debrid service")
             emit(ResolveState.Progress(tr("Pidiendo el enlace a $service…", "Requesting the link from $service…")))
             when (val link = torrentio.resolve(url, service)) {
-                is DebridLink.Ready -> emit(ResolveState.Ready(link.url))
-                is DebridLink.Problem -> emit(ResolveState.Failed(link.message, notCached = link.notCached))
+                is DebridLink.Ready -> {
+                    emit(ResolveState.Ready(link.url))
+                    return@flow
+                }
+                is DebridLink.Problem -> when {
+                    source.debrid.equals("Real-Debrid", ignoreCase = true) -> {
+                        // La resolución nativa de abajo añade el magnet a la cuenta si Torrentio no lo pudo resolver.
+                        emit(ResolveState.Progress(tr("Torrentio no lo ha resuelto; probando descarga nativa en Real-Debrid…", "Torrentio could not resolve it; trying native Real-Debrid download…")))
+                    }
+                    source.debrid.equals("AllDebrid", ignoreCase = true) -> {
+                        emit(ResolveState.Progress(tr("Añadiendo el magnet a AllDebrid…", "Adding the magnet to AllDebrid…")))
+                        emit(ResolveState.Ready(allDebridMagnets.resolve(source)))
+                        return@flow
+                    }
+                    source.debrid.equals("TorBox", ignoreCase = true) -> {
+                        emit(ResolveState.Progress(tr("Descargando el torrent con TorBox…", "Downloading the torrent with TorBox…")))
+                        emit(ResolveState.Ready(torbox.resolve(source)))
+                        return@flow
+                    }
+                    source.debrid.equals("Premiumize", ignoreCase = true) -> {
+                        emit(ResolveState.Progress(tr("Descargando el torrent con Premiumize…", "Downloading the torrent with Premiumize…")))
+                        emit(ResolveState.Ready(premiumize.resolve(source)))
+                        return@flow
+                    }
+                    source.debrid.equals("Offcloud", ignoreCase = true) -> {
+                        emit(ResolveState.Progress(tr("Descargando el torrent con Offcloud…", "Downloading the torrent with Offcloud…")))
+                        emit(ResolveState.Ready(offcloud.resolve(source)))
+                        return@flow
+                    }
+                    else -> {
+                        emit(ResolveState.Failed(link.message, notCached = link.notCached))
+                        return@flow
+                    }
+                }
             }
-            return@flow
         }
 
         // Moria devuelve enlaces de hosters, no magnets. Resolverlos con la cuenta exacta
