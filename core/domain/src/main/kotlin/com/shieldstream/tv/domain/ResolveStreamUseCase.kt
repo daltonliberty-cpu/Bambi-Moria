@@ -55,10 +55,27 @@ class ResolveStreamUseCase(
             return@flow
         }
 
-        // Peerflix y The Pirate Bay son torrents puros: no deben caer nunca en el flujo de Real-Debrid.
-        if (source.sourceProvider == "PEERFLIX" || source.sourceProvider == "THEPIRATEBAY") {
+        // Una fuente etiquetada explícitamente como AllDebrid debe usar esa cuenta aunque proceda
+        // de otro buscador. Peerflix/TPB mantienen AllDebrid como ruta heredada si no hay proveedor.
+        val scraperNeedsAllDebrid = source.sourceProvider == "PEERFLIX" || source.sourceProvider == "THEPIRATEBAY"
+        if (source.debrid.equals("AllDebrid", ignoreCase = true) ||
+            (source.debrid.isNullOrBlank() && scraperNeedsAllDebrid)
+        ) {
             emit(ResolveState.Progress(tr("Comprobando torrent con AllDebrid…", "Checking torrent with AllDebrid…")))
             emit(ResolveState.Ready(allDebridMagnets.resolve(source)))
+            return@flow
+        }
+
+        // No enviar nunca a Real-Debrid una fuente marcada para otro servicio si falta su URL
+        // /resolve/ de Torrentio: eso usaría una cuenta distinta de la que generó el resultado.
+        if (!source.debrid.isNullOrBlank() &&
+            !source.debrid.equals("Real-Debrid", ignoreCase = true) &&
+            source.resolveUrl.isNullOrBlank()
+        ) {
+            emit(ResolveState.Failed(
+                tr("La fuente pertenece a ${source.debrid}, pero no incluye un enlace de resolución compatible.", "This source belongs to ${source.debrid}, but has no compatible resolver URL."),
+                notCached = false,
+            ))
             return@flow
         }
 
