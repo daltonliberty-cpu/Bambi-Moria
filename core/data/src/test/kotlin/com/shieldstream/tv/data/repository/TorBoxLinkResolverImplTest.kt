@@ -102,6 +102,44 @@ class TorBoxLinkResolverImplTest {
     }
 
     @Test
+    fun fileIdxUsesOriginalTorrentFileOrderNotTorBoxFileIdsOrFilteredVideoOrder() = runBlocking {
+        MockWebServer().use { server ->
+            server.start()
+            server.enqueue(MockResponse().setBody(
+                JSONObject().put("success", true).put(
+                    "data", JSONObject().put("details", JSONObject().put("id", 43)),
+                ).toString(),
+            ))
+            server.enqueue(MockResponse().setBody(
+                JSONObject().put("success", true).put(
+                    "data", JSONObject().put("id", 43).put("download_state", "completed").put(
+                        "files", JSONArray()
+                            .put(JSONObject().put("id", 91).put("name", "sample.nfo")
+                                .put("mimetype", "text/plain").put("size", 10))
+                            .put(JSONObject().put("id", 42).put("name", "Episode 02.mkv")
+                                .put("mimetype", "video/x-matroska").put("size", 2048))
+                            .put(JSONObject().put("id", 7).put("name", "Episode 03.mkv")
+                                .put("mimetype", "video/x-matroska").put("size", 4096)),
+                    ),
+                ).toString(),
+            ))
+            server.enqueue(MockResponse().setResponseCode(302)
+                .addHeader("Location", server.url("/cdn/episode-02.mkv").toString()))
+            server.enqueue(MockResponse().setBody("video"))
+
+            val resolver = resolver(server)
+            val requested = source().copy(fileIdx = 1, fileName = null)
+            assertEquals(server.url("/cdn/episode-02.mkv").toString(), resolver.resolve(requested))
+
+            server.takeRequest()
+            server.takeRequest()
+            val requestDl = server.takeRequest()
+            assertTrue(requestDl.path.orEmpty().contains("file_id=42"))
+            assertEquals(4, server.requestCount)
+        }
+    }
+
+    @Test
     fun hosterCacheLookupUsesMd5WebDownloadHashesAndBearerToken() = runBlocking {
         MockWebServer().use { server ->
             val url = "https://hoster.example/video.mkv"
