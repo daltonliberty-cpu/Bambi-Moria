@@ -66,28 +66,43 @@ class ResolveStreamUseCaseTest {
 
     private class FakePremiumize : PremiumizeLinkResolver {
         var calls = 0
+        var hosterCalls = 0
         override suspend fun cachedHashes(infoHashes: List<String>) = infoHashes.toSet()
         override suspend fun resolve(source: StreamSource): String {
             calls++
             return "https://premiumize.example/video.mkv"
+        }
+        override suspend fun resolveHoster(url: String, source: StreamSource): String {
+            hosterCalls++
+            return "https://premiumize.example/hoster-video.mkv"
         }
     }
 
 
     private class FakeDebridLink : DebridLinkMagnetResolver {
         var calls = 0
+        var hosterCalls = 0
         override suspend fun resolve(source: StreamSource): String {
             calls++
             return "https://debridlink.example/video.mkv"
+        }
+        override suspend fun resolveHoster(url: String, source: StreamSource): String {
+            hosterCalls++
+            return "https://debridlink.example/hoster-video.mkv"
         }
     }
 
     private class FakeOffcloud : OffcloudLinkResolver {
         var calls = 0
+        var hosterCalls = 0
         override suspend fun cachedHashes(infoHashes: List<String>) = infoHashes.toSet()
         override suspend fun resolve(source: StreamSource): String {
             calls++
             return "https://offcloud.example/video.mkv"
+        }
+        override suspend fun resolveHoster(url: String, source: StreamSource): String {
+            hosterCalls++
+            return "https://offcloud.example/hoster-video.mkv"
         }
     }
 
@@ -98,7 +113,8 @@ class ResolveStreamUseCaseTest {
         premiumize: FakePremiumize = FakePremiumize(),
         torbox: FakeTorBox = FakeTorBox(),
         offcloud: FakeOffcloud = FakeOffcloud(),
-    ) = ResolveStreamUseCase(rd, torrentio, FakeAllDebrid(), allDebrid, premiumize, torbox, offcloud)
+        debridLink: FakeDebridLink = FakeDebridLink(),
+    ) = ResolveStreamUseCase(rd, torrentio, FakeAllDebrid(), allDebrid, premiumize, torbox, offcloud, debridLink)
 
     private fun source(
         provider: String? = null,
@@ -260,6 +276,34 @@ class ResolveStreamUseCaseTest {
         assertEquals(1, allDebridLink.calls)
         assertEquals(0, rd.unrestrictCalls)
         assertEquals(0, torrentio.calls)
+    }
+
+    @Test
+    fun premiumizeMoriaHosterVariantUsesNativeHosterResolver() = runBlocking {
+        val premiumize = FakePremiumize()
+        val states = useCase(premiumize = premiumize)
+            .invoke(source(debrid = "Premiumize").copy(debridLinkUrl = "https://hoster.example/file.mkv")).toList()
+        assertTrue(states.last() is ResolveState.Ready)
+        assertEquals(1, premiumize.hosterCalls)
+    }
+
+    @Test
+    fun offcloudMoriaHosterVariantUsesCloudHosterResolver() = runBlocking {
+        val offcloud = FakeOffcloud()
+        val states = useCase(offcloud = offcloud)
+            .invoke(source(debrid = "Offcloud").copy(debridLinkUrl = "https://hoster.example/file.mkv")).toList()
+        assertTrue(states.last() is ResolveState.Ready)
+        assertEquals(1, offcloud.hosterCalls)
+    }
+
+    @Test
+    fun debridLinkMoriaHosterVariantUsesDownloaderUnlockEndpoint() = runBlocking {
+        val debridLink = FakeDebridLink()
+        val states = useCase(debridLink = debridLink)
+            .invoke(source(debrid = "Debrid-Link").copy(debridLinkUrl = "https://hoster.example/file.mkv")).toList()
+        assertTrue(states.last() is ResolveState.Ready)
+        assertEquals(1, debridLink.hosterCalls)
+        assertEquals(0, debridLink.calls)
     }
 
     @Test
