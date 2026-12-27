@@ -80,9 +80,16 @@ class PremiumizeLinkResolverImpl private constructor(
 
     private suspend fun resolveTransfer(key: String, sourceUrl: String, source: StreamSource): String {
         // directdl sirve tanto para magnets cacheados como para enlaces hoster compatibles.
-        runCatching { directDownload(key, sourceUrl, source) }.getOrNull()?.let { return it }
+        try {
+            return directDownload(key, sourceUrl, source)
+        } catch (_: NoDirectDownloadException) {
+            // Un resultado vacío de directdl puede pasar a la cola de transferencias.
+        } catch (failure: PremiumizeApiException) {
+            // No crear una segunda tarea ante credenciales, cuotas o límites de API.
+            if (failure.code !in DIRECTDL_QUEUE_FALLBACK_CODES) throw failure
+        }
 
-        // Si no está disponible en caché, Premiumize puede descargar la URL en su nube.
+        // Si directdl no puede generar el enlace, Premiumize puede descargar la URL en su nube.
         val created = post("/api/transfer/create", key, listOf("src" to sourceUrl))
         val transferId = created.optString("id").takeIf { it.isNotBlank() }
             ?: throw IOException("Premiumize no devolvió el identificador de la transferencia")
@@ -112,7 +119,7 @@ class PremiumizeLinkResolverImpl private constructor(
 
     private fun directDownload(key: String, magnet: String, source: StreamSource): String {
         val direct = post("/api/transfer/directdl", key, listOf("src" to magnet))
-        val files = direct.optJSONArray("content") ?: throw IOException("Premiumize no devolvió archivos")
+        val files = direct.optJSONArray("content") ?: throw NoDirectDownloadException("Premiumize no devolvió archivos")
         val candidates = buildList {
             for (i in 0 until files.length()) {
                 val file = files.optJSONObject(i) ?: continue
@@ -123,7 +130,7 @@ class PremiumizeLinkResolverImpl private constructor(
                 }
             }
         }
-        if (candidates.isEmpty()) throw IOException("Premiumize no encontró archivos de vídeo en la fuente")
+        if (candidates.isEmpty()) throw NoDirectDownloadException("Premiumize no encontró archivos de vídeo en la fuente")
         return choose(candidates, source).url
     }
 
@@ -139,8 +146,7 @@ class PremiumizeLinkResolverImpl private constructor(
             val json = runCatching { JSONObject(raw) }
                 .getOrElse { throw IOException("Premiumize devolvió una respuesta no válida") }
             if (!response.isSuccessful || json.optString("status") != "success") {
-                throw IOException(json.optString("message").takeIf { it.isNotBlank() }
-                    ?: "Premiumize respondió con error HTTP ${response.code}")
+                throw premiumizeApiException(json, response.code)
             }
             return json
         }
@@ -182,18 +188,34 @@ class PremiumizeLinkResolverImpl private constructor(
             val json = runCatching { JSONObject(raw) }
                 .getOrElse { throw IOException("Premiumize devolvió una respuesta no válida") }
             if (!response.isSuccessful || json.optString("status") != "success") {
-                throw IOException(
-                    json.optString("message").takeIf { it.isNotBlank() }
-                        ?: "Premiumize respondió con error HTTP ${response.code}",
-                )
+                throw premiumizeApiException(json, response.code)
             }
             return json
         }
+    }
+
+    private fun premiumizeApiException(json: JSONObject, httpCode: Int): PremiumizeApiException {
+        val code = json.optString("code").ifBlank { "unknown_error" }
+        val message = json.optString("message").ifBlank { "Premiumize respondió con error HTTP $httpCode" }
+        val userMessage = when (code) {
+            "authentication_failed" -> "La clave API de Premiumize no es válida o ha caducado."
+            "permission_denied" -> "Premiumize ha denegado el acceso a esta operación."
+            "rate_limit_reached" -> "Premiumize ha limitado temporalmente las peticiones. Espera un poco antes de volver a intentarlo."
+            "account_limit_reached" -> "Premiumize ha alcanzado el límite de uso o de tareas activas de tu cuenta."
+            "service_limit_reached" -> "Has alcanzado el límite de uso de este servicio en Premiumize."
+            "service_down" -> "El servicio de origen no está disponible ahora mismo en Premiumize."
+            else -> message
+        }
+        return PremiumizeApiException(code, "$userMessage ($code)")
     }
 
     private data class DirectFile(val path: String, val url: String, val size: Long, val index: Int)
 
     private companion object {
         val VIDEO_EXTENSIONS = setOf(".mkv", ".mp4", ".avi", ".mov", ".m4v", ".wmv", ".ts", ".webm", ".mpg", ".mpeg")
+        val DIRECTDL_QUEUE_FALLBACK_CODES = setOf("not_found", "link_generation_failed", "transient_error")
     }
 }
+
+private class NoDirectDownloadException(message: String) : IOException(message)
+private class PremiumizeApiException(val code: String, message: String) : IOException(message)
