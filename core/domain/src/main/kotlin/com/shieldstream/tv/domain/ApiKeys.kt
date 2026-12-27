@@ -15,7 +15,7 @@ enum class ApiService(
     val url: String,
     val usedFor: String,
     val required: Boolean,
-    /** Servicio debrid (solo uno está en uso: ver DebridService y Ajustes). */
+    /** Servicio Debrid; se aprovechan todas las claves configuradas. */
     val isDebrid: Boolean = false,
 ) {
     REAL_DEBRID(
