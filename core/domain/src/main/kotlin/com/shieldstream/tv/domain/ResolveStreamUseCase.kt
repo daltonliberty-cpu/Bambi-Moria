@@ -112,6 +112,10 @@ class ResolveStreamUseCase(
                     emit(ResolveState.Progress(tr("Desbloqueando enlace con AllDebrid…", "Unlocking link with AllDebrid…")))
                     emit(ResolveState.Ready(allDebrid.resolve(url)))
                 }
+                source.debrid.equals("TorBox", ignoreCase = true) -> {
+                    emit(ResolveState.Progress(tr("Comprobando caché hoster de TorBox…", "Checking TorBox hoster cache…")))
+                    emit(ResolveState.Ready(torbox.resolveHoster(url, source)))
+                }
                 else -> emit(ResolveState.Failed(
                     tr("No hay un desbloqueador de hosters compatible para ${source.debrid ?: "este proveedor"}.", "There is no compatible hoster unlocker for ${source.debrid ?: "this provider"}."),
                     notCached = false,
