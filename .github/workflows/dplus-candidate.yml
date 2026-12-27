@@ -8,6 +8,7 @@ on:
       - work/iptv-series-parser-hardening
       - work/iptv-owntv-redesign
       - work/iptv-spain-curated-hidden-channels
+      - work/iptv-spain-hidden-v107
 
 permissions:
   contents: read
