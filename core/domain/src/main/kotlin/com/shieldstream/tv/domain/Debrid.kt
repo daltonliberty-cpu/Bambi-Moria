@@ -3,15 +3,11 @@ package com.shieldstream.tv.domain
 import com.shieldstream.tv.model.tr
 
 /**
- * Servicios debrid que Bambi sabe usar.
+ * Servicios Debrid que D+ puede utilizar. Las búsquedas de Torrentio y Comet consultan en paralelo
+ * todas las cuentas que tengan clave guardada; los buscadores de magnets mantienen sus rutas nativas
+ * cuando no ofrecen integración multi-cuenta.
  *
- *  - Real-Debrid: API propia de RD, directamente desde la Shield (la clave no sale de casa). Es el camino probado.
- *  - El resto: a través de la integración debrid de Torrentio (la misma que usa Stremio). Torrentio recibe la
- *    clave, marca qué fuentes están ya en la caché del servicio ("[TB+]", "[PM+]"…) y convierte cada fuente en un
- *    enlace /resolve/ que redirige al enlace directo del debrid. Así no hace falta una integración propia por
- *    servicio (que no se podría probar sin cuenta).
- *
- * [torrentioKey] y [shortName] son los que usa Torrentio (addon/moch/moch.js).
+ * [torrentioKey] y [shortName] son los identificadores que usan Torrentio y Comet.
  */
 enum class DebridService(
     val title: String,
