@@ -48,6 +48,15 @@ class ResolveStreamUseCase(
             return@flow
         }
 
+        // Offcloud también queda estrictamente limitado a caché, incluso cuando la fuente viene de Torrentio.
+        if (source.debrid.equals("Offcloud", ignoreCase = true) && !source.isCached) {
+            emit(ResolveState.Failed(
+                tr("Offcloud solo puede reproducir fuentes ya cacheadas; no se ha iniciado ninguna descarga.", "Offcloud can only play already cached sources; no download was started."),
+                notCached = true,
+            ))
+            return@flow
+        }
+
         // Una URL /resolve/ de Torrentio conserva prioridad: ya identifica inequívocamente la cuenta.
         source.resolveUrl?.let { url ->
             val service = source.debrid ?: tr("el servicio debrid", "the debrid service")
