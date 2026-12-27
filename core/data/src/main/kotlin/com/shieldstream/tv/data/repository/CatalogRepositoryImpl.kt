@@ -657,10 +657,11 @@ class CatalogRepositoryImpl @Inject constructor(
      * que no sabrían qué archivo elegir).
      */
     private suspend fun scraperStreams(p: SourceProvider, item: CatalogItem, streamId: String): List<StreamSource> {
-        // Peerflix y The Pirate Bay entregan magnets que D+ resuelve directamente con AllDebrid.
-        // Solo se desactivan para servicios distintos de Real-Debrid y AllDebrid.
-        val selectedDebrid = settings.debridService.first()
-        if (selectedDebrid.viaTorrentio && selectedDebrid != DebridService.ALLDEBRID) return emptyList()
+        // TPB entrega magnets que se resuelven con AllDebrid; Knaben y Nyaa usan Real-Debrid.
+        // La búsqueda no depende del proveedor preferido: solo de que exista la cuenta necesaria.
+        val requiredService = if (p == SourceProvider.THEPIRATEBAY) DebridService.ALLDEBRID else DebridService.REAL_DEBRID
+        if (store.getSecret(TokenStore.keyNameFor(requiredService.apiService)).isNullOrBlank()) return emptyList()
+
         val parts = streamId.split(':')
         val season = parts.getOrNull(1)?.toIntOrNull()
         val episode = parts.getOrNull(2)?.toIntOrNull()
@@ -767,18 +768,35 @@ class CatalogRepositoryImpl @Inject constructor(
      * Comet como en CocoScrapers: configuración en base64 con tu token de Real-Debrid. Da enlaces de reproducción
      * de Comet (redirigen al archivo de Real-Debrid): van por resolveUrl como los de AIOStreams.
      */
-    private suspend fun cometStreams(item: CatalogItem, type: String, streamId: String): List<StreamSource> {
-        if (settings.debridService.first().viaTorrentio) return emptyList()
-        val token = store.getSecret(TokenStore.RD_TOKEN)?.takeIf { it.isNotBlank() } ?: return emptyList()
-        val params = org.json.JSONObject()
-            .put("indexers", org.json.JSONArray()).put("maxResults", 0).put("maxSize", 0)
-            .put("resultFormat", org.json.JSONArray().put("All")).put("resolutions", org.json.JSONArray().put("All"))
-            .put("languages", org.json.JSONArray().put("All"))
-            .put("debridService", "realdebrid").put("debridApiKey", token).put("debridStreamProxyPassword", "")
-            .toString()
-        val b64 = android.util.Base64.encodeToString(params.toByteArray(), android.util.Base64.NO_WRAP)
-        return aioStreams("${SourceProvider.COMET.baseUrl}/$b64", item, type, streamId, label = "Comet")
+    /**
+     * Comet se consulta una vez por cada Debrid configurado. Cada resultado conserva el proveedor
+     * que lo generó para que la resolución use el servicio correcto.
+     */
+    private suspend fun cometStreams(item: CatalogItem, type: String, streamId: String): List<StreamSource> = coroutineScope {
+        configuredDebridKeys().map { (service, token) ->
+            async {
+                runCatching {
+                    val params = org.json.JSONObject()
+                        .put("indexers", org.json.JSONArray()).put("maxResults", 0).put("maxSize", 0)
+                        .put("resultFormat", org.json.JSONArray().put("All")).put("resolutions", org.json.JSONArray().put("All"))
+                        .put("languages", org.json.JSONArray().put("All"))
+                        .put("debridService", service.torrentioKey).put("debridApiKey", token).put("debridStreamProxyPassword", "")
+                        .toString()
+                    val b64 = android.util.Base64.encodeToString(params.toByteArray(), android.util.Base64.NO_WRAP)
+                    aioStreams("${SourceProvider.COMET.baseUrl}/$b64", item, type, streamId, label = "Comet · ${service.title}")
+                        .map { it.copy(debrid = service.title) }
+                }.onFailure { Log.w("Catalog", "Comet/${service.title} falló: ${it.message}") }.getOrDefault(emptyList())
+            }
+        }.awaitAll().flatten().distinctBy { "${it.infoHash}:${it.fileIdx}:${it.debrid}" }
     }
+
+    /** Todas las claves Debrid guardadas; no existe proveedor preferido en las búsquedas. */
+    private fun configuredDebridKeys(): List<Pair<DebridService, String>> =
+        DebridService.entries.mapNotNull { service ->
+            store.getSecret(TokenStore.keyNameFor(service.apiService))
+                ?.takeIf { it.isNotBlank() }
+                ?.let { service to it }
+        }
 
     /**
      * Título en inglés de TMDB (las releases van en inglés); si falla, el que se ve en la app.
@@ -858,34 +876,44 @@ class CatalogRepositoryImpl @Inject constructor(
         }
 
     private suspend fun torrentioStreams(p: SourceProvider, item: CatalogItem, type: String, streamId: String): List<StreamSource> {
-        val debrid = settings.debridService.first()
         val base = checkNotNull(p.baseUrl)
-        // "Castellano primero": Torrentio también pone delante las releases en español (opción "language").
         val language = if (settings.spanishFirst.first()) "language=spanish" else null
-        val useDirectAllDebrid = debrid == DebridService.ALLDEBRID &&
-            (p == SourceProvider.PEERFLIX || p == SourceProvider.THEPIRATEBAY)
-        if (!debrid.viaTorrentio || useDirectAllDebrid) {
-            // Real-Debrid y Peerflix/TPB con AllDebrid: buscar sin clave y resolver el magnet en el dispositivo.
-            val streams = when {
-                p != SourceProvider.TORRENTIO -> torrentio.streamsAt("$base/stream/$type/$streamId.json")
-                language != null -> torrentio.streamsWithConfig(language, type, streamId)
-                else -> torrentio.streams(type, streamId)
+
+        // Torrentio admite una configuración por cuenta. Consultamos todos los Debrid activos
+        // en paralelo; el fallo de una clave no cancela los resultados de las demás.
+        if (p == SourceProvider.TORRENTIO) {
+            val configured = configuredDebridKeys()
+            if (configured.isEmpty()) {
+                val streams = if (language != null) torrentio.streamsWithConfig(language, type, streamId)
+                    else torrentio.streams(type, streamId)
+                return streams.streams.mapNotNull { it.toStreamSource(item) }
             }
-            return streams.streams.mapNotNull { it.toStreamSource(item) }
+            return coroutineScope {
+                configured.map { (service, key) ->
+                    async {
+                        runCatching {
+                            val config = listOfNotNull(language, torrentioConfig(service, key)).joinToString("|")
+                            val streams = torrentio.streamsWithConfig(config, type, streamId).streams
+                            val sources = streams.mapNotNull { it.toDebridSource(item, service) }
+                            if (sources.isEmpty()) streams.firstOrNull { it.isDebridError() }?.let {
+                                error(debridErrorMessage(it.title, service.title))
+                            }
+                            sources
+                        }.onFailure { Log.w("Catalog", "Torrentio/${service.title} falló: ${it.message}") }
+                            .getOrDefault(emptyList())
+                    }
+                }.awaitAll().flatten().distinctBy { "${it.infoHash}:${it.fileIdx}:${it.debrid}" }
+            }
         }
-        // Otros debrids: solo los buscadores con la API de Torrentio saben pedir sus enlaces.
-        if (!p.torrentioStyle) return emptyList()
-        // Otros debrids: Torrentio con la clave, que marca la caché y da enlaces /resolve/.
-        val key = store.getSecret(TokenStore.keyNameFor(debrid.apiService))?.takeIf { it.isNotBlank() }
-            ?: error(tr("Falta la clave de ${debrid.title}. Añádela en Ajustes (rueda arriba a la derecha).", "${debrid.title} key missing. Add it in Settings (gear, top right)."))
-        val config = listOfNotNull(language, torrentioConfig(debrid, key)).joinToString("|")
-        val streams = if (p == SourceProvider.TORRENTIO) torrentio.streamsWithConfig(config, type, streamId).streams
-        else torrentio.streamsAt("$base/$config/stream/$type/$streamId.json").streams
-        val sources = streams.mapNotNull { it.toDebridSource(item, debrid) }
-        if (sources.isEmpty()) {
-            streams.firstOrNull { it.isDebridError() }?.let { error(debridErrorMessage(it.title, debrid.title)) }
-        }
-        return sources
+
+        // Los addons no configurables conservan su ruta nativa: Peerflix usa AllDebrid;
+        // los buscadores propios usan Real-Debrid. No se inventan URLs /resolve/ para ellos.
+        val service = if (p == SourceProvider.PEERFLIX || p == SourceProvider.THEPIRATEBAY)
+            DebridService.ALLDEBRID else DebridService.REAL_DEBRID
+        if (store.getSecret(TokenStore.keyNameFor(service.apiService)).isNullOrBlank()) return emptyList()
+        val streams = if (language != null) torrentio.streamsWithConfig(language, type, streamId)
+            else torrentio.streamsAt("$base/stream/$type/$streamId.json")
+        return streams.streams.mapNotNull { it.toStreamSource(item) }
     }
 
     /** Fuente de Torrentio con debrid: hash y fileIdx salen del enlace /resolve/; "[TB+]" = está en la caché. */
