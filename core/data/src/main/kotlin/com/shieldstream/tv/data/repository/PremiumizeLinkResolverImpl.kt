@@ -54,15 +54,22 @@ class PremiumizeLinkResolverImpl private constructor(
     }
 
     override suspend fun resolve(source: StreamSource): String = withContext(Dispatchers.IO) {
-        val key = apiKey()
         val magnet = source.magnet.takeIf { it.startsWith("magnet:", true) }
             ?: throw IOException("La fuente no contiene un magnet válido")
+        resolveTransfer(apiKey(), magnet, source)
+    }
 
-        // Primero intenta obtener el enlace de caché sin crear una transferencia.
-        runCatching { directDownload(key, magnet, source) }.getOrNull()?.let { return@withContext it }
+    override suspend fun resolveHoster(url: String, source: StreamSource): String = withContext(Dispatchers.IO) {
+        require(url.startsWith("http://") || url.startsWith("https://")) { "Enlace hoster no válido" }
+        resolveTransfer(apiKey(), url, source)
+    }
 
-        // No estaba cacheado: Premiumize acepta crear una transferencia en su nube.
-        val created = post("/api/transfer/create", key, listOf("src" to magnet))
+    private suspend fun resolveTransfer(key: String, sourceUrl: String, source: StreamSource): String {
+        // directdl sirve tanto para magnets cacheados como para enlaces hoster compatibles.
+        runCatching { directDownload(key, sourceUrl, source) }.getOrNull()?.let { return it }
+
+        // Si no está disponible en caché, Premiumize puede descargar la URL en su nube.
+        val created = post("/api/transfer/create", key, listOf("src" to sourceUrl))
         val transferId = created.optString("id").takeIf { it.isNotBlank() }
             ?: throw IOException("Premiumize no devolvió el identificador de la transferencia")
 
@@ -75,8 +82,8 @@ class PremiumizeLinkResolverImpl private constructor(
                 .firstOrNull { it.optString("id") == transferId }
                 ?: throw IOException("Premiumize ya no muestra la transferencia")
             when (transfer.optString("status").lowercase()) {
-                "error" -> throw IOException(transfer.optString("message").ifBlank { "Premiumize no pudo descargar el torrent" })
-                "finished", "seeding" -> return@withContext directDownload(key, magnet, source)
+                "error" -> throw IOException(transfer.optString("message").ifBlank { "Premiumize no pudo descargar la fuente" })
+                "finished", "seeding" -> return directDownload(key, sourceUrl, source)
             }
         }
         throw IOException("Premiumize sigue descargando. Se agotó el tiempo de espera; vuelve a intentarlo más tarde.")
@@ -95,7 +102,7 @@ class PremiumizeLinkResolverImpl private constructor(
                 }
             }
         }
-        if (candidates.isEmpty()) throw IOException("Premiumize no encontró archivos de vídeo en el torrent")
+        if (candidates.isEmpty()) throw IOException("Premiumize no encontró archivos de vídeo en la fuente")
         return choose(candidates, source).url
     }
 
