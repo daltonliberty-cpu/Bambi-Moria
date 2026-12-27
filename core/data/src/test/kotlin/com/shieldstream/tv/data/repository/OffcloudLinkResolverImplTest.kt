@@ -166,6 +166,34 @@ class OffcloudLinkResolverImplTest {
         }
     }
 
+    @Test
+    fun fileIdxSelectsOriginalExplorePositionWhenSeveralVideosExist() = runBlocking {
+        MockWebServer().use { server ->
+            server.enqueue(MockResponse().setBody("""{"requestId":"cloud-multi","status":"created"}"""))
+            server.enqueue(MockResponse().setBody("""{"requestId":"cloud-multi","status":"downloaded"}"""))
+            server.enqueue(MockResponse().setBody(
+                JSONArray()
+                    .put(JSONObject().put("path", "readme.nfo").put("url", "https://cdn.example/readme"))
+                    .put(JSONObject().put("path", "Season 01/Episode 01.mkv").put("url", "https://cdn.example/ep1").put("size", 1000))
+                    .put(JSONObject().put("path", "Season 01/Episode 02.mkv").put("url", "https://cdn.example/ep2").put("size", 2000))
+                    .toString(),
+            ))
+            server.start()
+
+            assertEquals(
+                "https://cdn.example/ep2",
+                resolver(server).resolveHoster(
+                    "https://hoster.example/file",
+                    source().copy(fileIdx = 2, fileName = "missing.mkv"),
+                ),
+            )
+            assertEquals("/api/cloud", server.takeRequest().path)
+            assertEquals("/api/cloud/status", server.takeRequest().path)
+            assertEquals("/api/cloud/explore/cloud-multi?format=detailed", server.takeRequest().path)
+            assertEquals(3, server.requestCount)
+        }
+    }
+
     private fun resolver(server: MockWebServer) = OffcloudLinkResolverImpl(
         apiKey = "test-api-key",
         client = OkHttpClient(),
