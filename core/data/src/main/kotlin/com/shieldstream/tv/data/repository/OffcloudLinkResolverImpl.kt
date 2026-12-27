@@ -20,7 +20,7 @@ import javax.inject.Singleton
 
 /**
  * Offcloud API actual (cache/info + cache/download).
- * No usa /cloud, /instant ni endpoints que encolen transferencias: solo enlaces de elementos cacheados.
+ * Reutiliza caché si existe; si no, encola en /cloud, espera a que termine y obtiene los archivos.
  */
 @Singleton
 class OffcloudLinkResolverImpl private constructor(
@@ -60,11 +60,13 @@ class OffcloudLinkResolverImpl private constructor(
             ?: throw IOException("La fuente no contiene un hash válido")
         val key = apiKey()
         val cached = cachedHashes(listOf(hash)).contains(hash)
-        if (!cached) throw IOException("Offcloud no confirma esta fuente en caché. No se ha iniciado ninguna descarga.")
-
         val magnet = source.magnet.takeIf { it.startsWith("magnet:", true) }
             ?: "magnet:?xt=urn:btih:$hash"
-        val response = post("/cache/download", key, JSONObject().put("url", magnet))
+        val response = if (cached) {
+            post("/cache/download", key, JSONObject().put("url", magnet))
+        } else {
+            cloudDownload(key, magnet)
+        }
         val files = OffcloudApiResponseParser.responseArray(response)
         val candidates = buildList {
             for (i in 0 until files.length()) {
@@ -97,6 +99,49 @@ class OffcloudLinkResolverImpl private constructor(
         }
         if (candidates.isEmpty()) throw IOException("Offcloud no devolvió enlaces directos para los archivos cacheados")
         choose(candidates, source).url
+    }
+
+    private suspend fun cloudDownload(key: String, magnet: String): Any {
+        val created = postForm("/cloud?key=$key", listOf("url" to magnet)) as? JSONObject
+            ?: throw IOException("Offcloud no devolvió la transferencia")
+        val requestId = created.optString("requestId").takeIf { it.isNotBlank() }
+            ?: throw IOException(created.optString("error").ifBlank { "Offcloud no devolvió el identificador de descarga" })
+
+        repeat(60) { attempt ->
+            if (attempt > 0) kotlinx.coroutines.delay(3_000L)
+            val status = postForm("/cloud/status?key=$key", listOf("requestId" to requestId)) as? JSONObject
+                ?: throw IOException("Offcloud no devolvió el estado de la descarga")
+            when (status.optString("status").lowercase()) {
+                "error", "failed" -> throw IOException(status.optString("error").ifBlank { "Offcloud no pudo descargar el torrent" })
+                "downloaded", "finished", "complete" -> return getJson("/cloud/explore/$requestId?key=$key")
+            }
+            status.optString("error").takeIf { it.isNotBlank() }?.let { throw IOException(it) }
+        }
+        throw IOException("Offcloud sigue descargando. Se agotó el tiempo de espera; vuelve a intentarlo más tarde.")
+    }
+
+    private fun postForm(path: String, fields: List<Pair<String, String>>): Any {
+        val body = okhttp3.FormBody.Builder().apply { fields.forEach { (name, value) -> add(name, value) } }.build()
+        val request = Request.Builder().url("$baseUrl$path")
+            .header("User-Agent", "D+ Android TV").post(body).build()
+        return executeAny(request)
+    }
+
+    private fun getJson(path: String): Any {
+        val request = Request.Builder().url("$baseUrl$path")
+            .header("User-Agent", "D+ Android TV").get().build()
+        return executeAny(request)
+    }
+
+    private fun executeAny(request: Request): Any = client.newCall(request).execute().use { response ->
+        val raw = response.body?.string().orEmpty()
+        val data = runCatching { JSONTokener(raw).nextValue() }
+            .getOrElse { throw IOException("Offcloud devolvió una respuesta no válida") }
+        val error = (data as? JSONObject)?.optString("error").orEmpty()
+        if (!response.isSuccessful || error.isNotBlank()) {
+            throw IOException(error.ifBlank { "Offcloud respondió con error HTTP ${response.code}" })
+        }
+        data
     }
 
     private fun choose(files: List<DirectFile>, source: StreamSource): DirectFile {
