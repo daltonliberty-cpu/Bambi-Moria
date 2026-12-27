@@ -48,6 +48,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -115,6 +116,7 @@ data class IptvUiState(
     val channels: List<IptvChannel> = emptyList(),
     val error: String? = null,
     val favoriteIds: Set<String> = emptySet(),
+    val hiddenChannelIds: Set<String> = emptySet(),
     val channelPlayCounts: Map<String, Int> = emptyMap(),
     val secondaryCategories: List<IptvCategory> = emptyList(),
     val secondaryChannels: List<IptvChannel> = emptyList(),
@@ -139,6 +141,7 @@ internal fun IptvScreen(
     val context = LocalContext.current
     var showAmigoKikito by remember { mutableStateOf(false) }
     var showPlaylistManager by remember { mutableStateOf(false) }
+    var showChannelManager by remember { mutableStateOf(false) }
     val webManager = remember(context) { LocalIptvWebManager(context) }
     var webSession by remember { mutableStateOf<LocalIptvWebManager.Session?>(null) }
     var webManagerError by remember { mutableStateOf<String?>(null) }
@@ -173,7 +176,8 @@ internal fun IptvScreen(
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
     val visibleCategories = if (showAmigoKikito) state.secondaryCategories else state.categories
-    val visibleChannels = if (showAmigoKikito) state.secondaryChannels else state.channels
+    val visibleChannels = (if (showAmigoKikito) state.secondaryChannels else state.channels)
+        .filterNot { !showAmigoKikito && it.id in state.hiddenChannelIds }
     val playerOptions = remember(context) { findCompatibleIptvPlayers(context) }
     val playerPrefs = remember(context) { context.getSharedPreferences("iptv_external_player", Context.MODE_PRIVATE) }
     var selectedPlayerComponent by remember { mutableStateOf(playerPrefs.getString("component", "internal")) }
@@ -378,7 +382,10 @@ internal fun IptvScreen(
                                     Text("DIRECTOS", color = IptvSkin.Text, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold)
                                     Text("CANALES EN VIVO", color = IptvSkin.Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                                 }
-                                Text("${visibleChannels.size} CANALES", color = IptvSkin.Accent, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    Text("${visibleChannels.size} CANALES", color = IptvSkin.Accent, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                    if (!showAmigoKikito) IptvAction("GESTIONAR TDT", onClick = { showChannelManager = true })
+                                }
                             }
                             OutlinedTextField(value = searchQuery, onValueChange = { searchQuery = it }, label = { Text("Buscar canal", fontSize = 12.sp) }, singleLine = true, colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(focusedBorderColor = IptvSkin.Accent, unfocusedBorderColor = IptvSkin.Outline, focusedLabelColor = IptvSkin.Accent, unfocusedLabelColor = IptvSkin.Muted, cursorColor = IptvSkin.Accent), modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp))
                             Row(
@@ -441,6 +448,14 @@ internal fun IptvScreen(
                         }
                     }
                 }
+            }
+            if (showChannelManager) {
+                IptvTdtChannelManagerDialog(
+                    channels = state.channels.filter { it.id.startsWith("tdtes:") },
+                    hiddenIds = state.hiddenChannelIds,
+                    onDismiss = { showChannelManager = false },
+                    onSave = viewModel::saveHiddenChannels,
+                )
             }
             if (showPlaylistManager) {
                 AlertDialog(
@@ -1427,16 +1442,82 @@ private fun IptvAction(title: String, onClick: () -> Unit) {
     )
 }
 
+@Composable
+private fun IptvTdtChannelManagerDialog(
+    channels: List<IptvChannel>,
+    hiddenIds: Set<String>,
+    onDismiss: () -> Unit,
+    onSave: (Set<String>) -> Unit,
+) {
+    var search by rememberSaveable { mutableStateOf("") }
+    var hiddenDraft by remember(channels, hiddenIds) {
+        mutableStateOf(hiddenIds.intersect(channels.map { it.id }.toSet()))
+    }
+    val filtered = remember(channels, search) {
+        channels.filter { search.isBlank() || it.name.contains(search.trim(), ignoreCase = true) }
+    }
+    AlertDialog(
+        containerColor = IptvSkin.PanelRaised,
+        titleContentColor = IptvSkin.Text,
+        textContentColor = IptvSkin.Body,
+        shape = RoundedCornerShape(22.dp),
+        tonalElevation = 0.dp,
+        onDismissRequest = onDismiss,
+        title = { Text("GESTIONAR CANALES TDT") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Marca todos los canales que quieras ocultar. Puedes buscar y marcar varios antes de guardar.", fontSize = 13.sp)
+                OutlinedTextField(
+                    value = search,
+                    onValueChange = { search = it },
+                    label = { Text("Buscar canal", fontSize = 12.sp) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Text("${hiddenDraft.size} canales ocultos · ${channels.size} en total", color = IptvSkin.Accent, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                LazyColumn(Modifier.heightIn(max = 340.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    items(filtered, key = { it.id }) { channel ->
+                        val checked = channel.id in hiddenDraft
+                        Row(
+                            Modifier.fillMaxWidth()
+                                .tvClickable { hiddenDraft = if (checked) hiddenDraft - channel.id else hiddenDraft + channel.id }
+                                .padding(horizontal = 4.dp, vertical = 3.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Checkbox(
+                                checked = checked,
+                                onCheckedChange = { value -> hiddenDraft = if (value) hiddenDraft + channel.id else hiddenDraft - channel.id },
+                            )
+                            Text(channel.name, color = IptvSkin.Text, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { onSave(hiddenDraft); onDismiss() }) { Text("GUARDAR CAMBIOS") }
+        },
+        dismissButton = {
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                TextButton(onClick = { hiddenDraft = emptySet() }) { Text("MOSTRAR TODOS") }
+                TextButton(onClick = onDismiss) { Text("CANCELAR") }
+            }
+        },
+    )
+}
+
 @HiltViewModel
 class IptvViewModel @Inject constructor(
     private val repository: IptvRepository,
     @ApplicationContext context: Context,
 ) : ViewModel() {
     private val favoritesPrefs = context.getSharedPreferences("iptv_favorites", Context.MODE_PRIVATE)
+    private val hiddenChannelsPrefs = context.getSharedPreferences("iptv_hidden_channels", Context.MODE_PRIVATE)
+    private val hiddenChannelIds = hiddenChannelsPrefs.getStringSet("channel_ids", emptySet()).orEmpty().toSet()
     private val favorites = MutableStateFlow(favoritesPrefs.getStringSet("channel_ids", emptySet()).orEmpty().toSet())
     private val playCountsPrefs = context.getSharedPreferences("iptv_channel_usage", Context.MODE_PRIVATE)
     private val playCounts = MutableStateFlow(playCountsPrefs.all.mapNotNull { (key, value) -> (value as? Int)?.let { key to it } }.toMap())
-    private val _state = MutableStateFlow(IptvUiState(configured = repository.isConfigured, favoriteIds = favorites.value, channelPlayCounts = playCounts.value))
+    private val _state = MutableStateFlow(IptvUiState(configured = repository.isConfigured, favoriteIds = favorites.value, hiddenChannelIds = hiddenChannelIds, channelPlayCounts = playCounts.value))
     val state: StateFlow<IptvUiState> = _state.asStateFlow()
 
     private var selectedVodCategory: String? = null
@@ -1526,6 +1607,11 @@ class IptvViewModel @Inject constructor(
         playCountsPrefs.edit().putInt(id, next.getValue(id)).apply()
         playCounts.value = next
         _state.update { it.copy(channelPlayCounts = next) }
+    }
+
+    fun saveHiddenChannels(ids: Set<String>) {
+        hiddenChannelsPrefs.edit().putStringSet("channel_ids", ids.toSet()).apply()
+        _state.update { it.copy(hiddenChannelIds = ids.toSet()) }
     }
 
     fun toggleFavorite(id: String) {
