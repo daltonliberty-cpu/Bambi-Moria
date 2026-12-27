@@ -71,6 +71,7 @@ class CatalogRepositoryImpl @Inject constructor(
     private val moria: MoriaDatabaseReader,
     private val pelisApi: PelisApi,
     private val torbox: com.shieldstream.tv.domain.TorBoxLinkResolver,
+    private val premiumize: com.shieldstream.tv.domain.PremiumizeLinkResolver,
 ) : CatalogRepository {
 
     /** Perfil infantil activo: Inicio, portada y búsqueda solo con contenido para niños. */
@@ -788,6 +789,11 @@ class CatalogRepositoryImpl @Inject constructor(
                 .onFailure { Log.w("Catalog", "TorBox cache check falló: ${it.message}") }
                 .getOrDefault(emptySet())
         } else emptySet()
+        val premiumizeCached = if (configured.any { it.first == DebridService.PREMIUMIZE }) {
+            runCatching { premiumize.cachedHashes(rawSources.map { it.infoHash }) }
+                .onFailure { Log.w("Catalog", "Premiumize cache check falló: ${it.message}") }
+                .getOrDefault(emptySet())
+        } else emptySet()
 
         return rawSources.mapNotNull { raw ->
             val match = bridged.asSequence()
@@ -807,6 +813,8 @@ class CatalogRepositoryImpl @Inject constructor(
                 )
             } else if (raw.infoHash.lowercase() in torboxCached) {
                 raw.copy(debrid = DebridService.TORBOX.title, isCached = true)
+            } else if (raw.infoHash.lowercase() in premiumizeCached) {
+                raw.copy(debrid = DebridService.PREMIUMIZE.title, isCached = true)
             } else {
                 // Peerflix y TPB conservan AllDebrid como resolver nativo preferido;
                 // Knaben y Nyaa conservan Real-Debrid. Si falta la cuenta preferida, se usa la otra.
