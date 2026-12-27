@@ -768,24 +768,25 @@ class CatalogRepositoryImpl @Inject constructor(
         val canBridge = !streamId.startsWith("title-search:", ignoreCase = true)
         val hashes = rawSources.mapTo(HashSet()) { it.infoHash.lowercase() }
         val language = if (settings.spanishFirst.first()) "language=spanish" else null
-        val bridged = if (canBridge) coroutineScope {
-            configured.map { (service, token) ->
-                async {
-                    runCatching {
-                        val type = if (item.type == MediaType.TV) "series" else "movie"
-                        val config = listOfNotNull(language, torrentioConfig(service, token)).joinToString("|")
-                        torrentio.streamsWithConfig(config, type, streamId).streams
-                            .mapNotNull { it.toDebridSource(item, service) }
-                            .filter { it.infoHash.lowercase() in hashes }
-                    }.onFailure { Log.w("Catalog", "Torrentio bridge ${service.title} falló: ${it.message}") }
-                        .getOrDefault(emptyList())
-                }
-            }.awaitAll().flatten()
-        } else emptyList()
-
-        // TorBox se consulta también contra los hashes hallados por los buscadores propios.
-        // Solo etiquetamos resultados que TorBox confirma en caché: su resolver añade únicamente cacheados.
-        val (torboxCached, premiumizeCached, offcloudCached) = coroutineScope {
+        // Torrentio y los resolvers nativos consultan todas las cuentas a la vez.
+        // Un fallo individual se aísla y no cancela los demás proveedores.
+        val (bridged, cacheResults) = coroutineScope {
+            val bridgeCheck = async {
+                if (canBridge) coroutineScope {
+                    configured.map { (service, token) ->
+                        async {
+                            runCatching {
+                                val type = if (item.type == MediaType.TV) "series" else "movie"
+                                val config = listOfNotNull(language, torrentioConfig(service, token)).joinToString("|")
+                                torrentio.streamsWithConfig(config, type, streamId).streams
+                                    .mapNotNull { it.toDebridSource(item, service) }
+                                    .filter { it.infoHash.lowercase() in hashes }
+                            }.onFailure { Log.w("Catalog", "Torrentio bridge ${service.title} falló: ${it.message}") }
+                                .getOrDefault(emptyList())
+                        }
+                    }.awaitAll().flatten()
+                } else emptyList()
+            }
             val hashesToCheck = rawSources.map { it.infoHash }
             val torboxCheck = async {
                 if (configured.any { it.first == DebridService.TORBOX }) {
@@ -808,8 +809,12 @@ class CatalogRepositoryImpl @Inject constructor(
                         .getOrDefault(emptySet())
                 } else emptySet()
             }
-            Triple(torboxCheck.await(), premiumizeCheck.await(), offcloudCheck.await())
+            Pair(
+                bridgeCheck.await(),
+                Triple(torboxCheck.await(), premiumizeCheck.await(), offcloudCheck.await()),
+            )
         }
+        val (torboxCached, premiumizeCached, offcloudCached) = cacheResults
 
         return rawSources.mapNotNull { raw ->
             val match = bridged.asSequence()
