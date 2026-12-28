@@ -8,6 +8,7 @@ import com.shieldstream.tv.data.security.TokenStore
 import com.shieldstream.tv.domain.CatalogProvider
 import com.shieldstream.tv.domain.DebridService
 import com.shieldstream.tv.domain.SettingsRepository
+import com.shieldstream.tv.domain.ResolutionPreference
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -28,6 +29,16 @@ class SettingsRepositoryImpl @Inject constructor(
             .getOrDefault(CatalogProvider.COMBINED),
     )
     private val maxBufferFlow = MutableStateFlow(prefs.getInt(KEY_BUFFER, DEFAULT_BUFFER))
+    private val resolutionPreferenceFlow = MutableStateFlow(
+        runCatching { ResolutionPreference.valueOf(prefs.getString(KEY_RESOLUTION_PREFERENCE, null) ?: "AUTO") }
+            .getOrDefault(ResolutionPreference.AUTO),
+    )
+    override val resolutionPreference: Flow<ResolutionPreference> = resolutionPreferenceFlow
+
+    override suspend fun setResolutionPreference(preference: ResolutionPreference) {
+        prefs.edit().putString(KEY_RESOLUTION_PREFERENCE, preference.name).apply()
+        resolutionPreferenceFlow.value = preference
+    }
     private val seekThumbnailsFlow = MutableStateFlow(prefs.getBoolean(KEY_SEEK_THUMBNAILS, true))
     private val showIptvFlow = MutableStateFlow(prefs.getBoolean(KEY_SHOW_IPTV, false))
     override val showIptv: Flow<Boolean> = showIptvFlow
@@ -140,6 +151,7 @@ class SettingsRepositoryImpl @Inject constructor(
     private companion object {
         const val KEY_PROVIDER = "catalog_provider"
         const val KEY_BUFFER = "max_buffer_seconds"
+        const val KEY_RESOLUTION_PREFERENCE = "preferred_resolution"
         const val KEY_SEEK_THUMBNAILS = "seek_thumbnails"
         const val KEY_SHOW_IPTV = "show_iptv_experimental"
         const val KEY_SPANISH_FIRST = "spanish_first"
