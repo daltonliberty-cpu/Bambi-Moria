@@ -95,7 +95,7 @@ jobs:
           retention-days: 30
 
       - name: Publicar Release D+ HORIZONTE 108
-        if: github.event_name == 'push' && github.ref == 'refs/heads/work/dplus-iptv-v108-multidebrid'
+        if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/work/dplus-iptv-v108-multidebrid'
         env:
           GH_TOKEN: ${{ github.token }}
         shell: bash
