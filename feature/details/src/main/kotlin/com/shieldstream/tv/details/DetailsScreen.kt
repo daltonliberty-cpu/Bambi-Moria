@@ -651,6 +651,7 @@ private fun SourcesPanel(
                 .filter { !spanishOnly || it.spanishAudioScore >= 2 }
                 .sortedWith(
                 compareByDescending<StreamSource> { if (spanishFirst) it.spanishAudioScore else 0 }
+                    .thenByDescending { if (state.preferredQuality != null && it.quality == state.preferredQuality) 1 else 0 }
                     .thenByDescending { it.quality.rank }
                     .thenByDescending { it.sizeBytes },
             )
