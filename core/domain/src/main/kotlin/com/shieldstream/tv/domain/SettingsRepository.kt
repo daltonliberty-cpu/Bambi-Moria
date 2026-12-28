@@ -3,10 +3,15 @@ package com.shieldstream.tv.domain
 import com.shieldstream.tv.model.AppLanguage
 import kotlinx.coroutines.flow.Flow
 
+/** Resolución preferida para ordenar fuentes. AUTO usa la capacidad detectada del display. */
+enum class ResolutionPreference { AUTO, UHD_4K, FHD_1080, HD_720, SD }
+
 /**
  * Persistencia segura de la configuración de la app (token RD, proveedor de catálogo).
  */
 interface SettingsRepository {
+    val resolutionPreference: Flow<ResolutionPreference>
+    suspend fun setResolutionPreference(preference: ResolutionPreference)
     val token: Flow<String?>
     suspend fun setToken(token: String?)
 
