@@ -41,10 +41,13 @@ class DebridDuplicateMergeTest {
             ),
         )
 
-        assertEquals(1, merged.size)
-        assertEquals("TorBox", merged.single().debrid)
-        assertEquals("https://torrentio.example/resolve/TorBox", merged.single().resolveUrl)
-        assertTrue(merged.single().isCached)
+        assertEquals(3, merged.size)
+        val byService = merged.associateBy { it.debrid }
+        assertEquals(setOf("Real-Debrid", "TorBox", "Premiumize"), byService.keys)
+        assertEquals("https://torrentio.example/resolve/TorBox", byService["TorBox"]?.resolveUrl)
+        assertTrue(byService["TorBox"]?.isCached == true)
+        assertEquals("https://torrentio.example/resolve/Real-Debrid", byService["Real-Debrid"]?.resolveUrl)
+        assertEquals("https://torrentio.example/resolve/Premiumize", byService["Premiumize"]?.resolveUrl)
     }
 
     @Test
