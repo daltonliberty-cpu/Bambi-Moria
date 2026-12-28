@@ -11,6 +11,7 @@ import com.shieldstream.tv.domain.NextEpisode
 import com.shieldstream.tv.domain.SelectedContentHolder
 import com.shieldstream.tv.domain.WatchProgressRepository
 import com.shieldstream.tv.domain.SettingsRepository
+import com.shieldstream.tv.domain.ResolutionPreference
 import com.shieldstream.tv.domain.TraktRepository
 import kotlinx.coroutines.flow.first
 import com.shieldstream.tv.media.DisplayCapabilityDetector
@@ -19,6 +20,7 @@ import com.shieldstream.tv.model.Episode
 import com.shieldstream.tv.model.MediaType
 import com.shieldstream.tv.model.PlaybackMedia
 import com.shieldstream.tv.model.StreamSource
+import com.shieldstream.tv.model.Quality
 import com.shieldstream.tv.model.WatchProgress
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
@@ -70,6 +72,8 @@ sealed interface DetailsUiState {
         val spanishFirst: Boolean = false,
         /** Panel de Fuentes: solo las de audio en español (se recuerda; se cambia en el propio panel). */
         val spanishOnly: Boolean = false,
+        /** Resolución preferida efectiva; null = sin preferencia. */
+        val preferredQuality: Quality? = null,
         /** Está en "Mi lista" del perfil. */
         val inMyList: Boolean = false,
     ) : DetailsUiState {
@@ -391,7 +395,15 @@ class DetailsViewModel @Inject constructor(
         sourcesJob = viewModelScope.launch {
             val spanishFirst = settings.spanishFirst.first()
             val spanishOnly = settings.spanishOnlySources.first()
-            updateContent { it.copy(spanishFirst = spanishFirst, spanishOnly = spanishOnly) }
+            val preference = settings.resolutionPreference.first()
+            val preferredQuality = when (preference) {
+                ResolutionPreference.AUTO -> displayCapabilities.maxDisplayQuality()
+                ResolutionPreference.UHD_4K -> Quality.UHD_2160
+                ResolutionPreference.FHD_1080 -> Quality.FHD_1080
+                ResolutionPreference.HD_720 -> Quality.HD_720
+                ResolutionPreference.SD -> Quality.SD
+            }
+            updateContent { it.copy(spanishFirst = spanishFirst, spanishOnly = spanishOnly, preferredQuality = preferredQuality) }
             // Real-Debrid retiró instantAvailability (nov-2024): "cacheado" = ya en tu librería. Se pide una vez.
             var rdCached: Set<String>? = null
             catalogRepository.getStreams(c.details.item, episode)
@@ -406,7 +418,12 @@ class DetailsViewModel @Inject constructor(
                     val enriched = result.sources.map {
                         if (it.resolveUrl == null && it.debridLinkUrl == null) it.copy(isCached = it.infoHash.lowercase() in knownCached) else it
                     }
-                    result to prioritizeSourcesUseCase(enriched, displayCapabilities.supportedHdrTypes(), preferSpanish = spanishFirst)
+                    result to prioritizeSourcesUseCase(
+                        enriched,
+                        displayCapabilities.supportedHdrTypes(),
+                        preferSpanish = spanishFirst,
+                        preferredQuality = preferredQuality,
+                    )
                 }
                 .catch { e ->
                     updateContent {
