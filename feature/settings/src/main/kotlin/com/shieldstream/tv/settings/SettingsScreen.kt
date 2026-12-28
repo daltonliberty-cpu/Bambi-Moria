@@ -68,6 +68,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.shieldstream.tv.domain.ApiService
 import com.shieldstream.tv.domain.DebridService
+import com.shieldstream.tv.domain.ResolutionPreference
 import com.shieldstream.tv.ui.component.ProvideMinimalScroll
 import com.shieldstream.tv.ui.component.TvButton
 import com.shieldstream.tv.ui.component.onBackKey
@@ -104,6 +105,7 @@ fun SettingsScreen(
     }
     val providers by viewModel.providers.collectAsStateWithLifecycle()
     val showIptv by viewModel.showIptv.collectAsStateWithLifecycle()
+    val resolutionPreference by viewModel.resolutionPreference.collectAsStateWithLifecycle()
     Box(
         Modifier
             .fillMaxSize()
@@ -125,6 +127,8 @@ fun SettingsScreen(
                     onToggleProvider = viewModel::toggleProvider,
                     showIptv = showIptv,
                     onShowIptv = viewModel::setShowIptv,
+                    resolutionPreference = resolutionPreference,
+                    onResolutionPreference = viewModel::setResolutionPreference,
                     onOpenIptvManagement = {
                         context.getSharedPreferences("iptv_ui", Context.MODE_PRIVATE).edit().putBoolean("open_manager", true).apply()
                         onBack()
@@ -159,6 +163,8 @@ private fun SettingsList(
     onToggleProvider: (SourceProvider) -> Unit,
     showIptv: Boolean,
     onShowIptv: (Boolean) -> Unit,
+    resolutionPreference: ResolutionPreference,
+    onResolutionPreference: (ResolutionPreference) -> Unit,
     onOpenIptvManagement: () -> Unit,
     moriaStatus: com.shieldstream.tv.domain.MoriaDatabaseStatus,
     diagnostics: DiagnosticReport,
@@ -256,6 +262,8 @@ private fun SettingsList(
             item { HomePlatformsCard() }
             item { SectionTitle("Idioma · Language") }
             item { LanguageCard(current = state.language, onApply = onLanguage) }
+            item { SectionTitle(tr("Calidad de enlaces", "Link quality")) }
+            item { ResolutionPreferenceCard(selected = resolutionPreference, onSelect = onResolutionPreference) }
             item { SectionTitle(tr("Reproducción", "Playback")) }
             item { SeekModeCard(thumbnails = state.seekThumbnails, onChange = onSeekMode) }
             item { AutoNextCard() }
@@ -264,6 +272,37 @@ private fun SettingsList(
             item { AboutCard() }
             item { UpdateCard() }
             item { SetupGuideCard(onClick = onOpenSetup) }
+        }
+    }
+}
+
+@Composable
+private fun ResolutionPreferenceCard(
+    selected: ResolutionPreference,
+    onSelect: (ResolutionPreference) -> Unit,
+) {
+    val options = listOf(
+        ResolutionPreference.AUTO to tr("Automática", "Automatic"),
+        ResolutionPreference.UHD_4K to "4K",
+        ResolutionPreference.FHD_1080 to "1080p",
+        ResolutionPreference.HD_720 to "720p",
+        ResolutionPreference.SD to "SD",
+    )
+    FocusCard { _ ->
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text(tr("Resolución preferida", "Preferred resolution"), color = Color.White, style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold))
+            Text(
+                tr("Prioriza esta calidad al ordenar las fuentes. Las demás no se eliminan.", "Prioritizes this quality when sorting sources. Other resolutions are not removed."),
+                color = Muted, style = MaterialTheme.typography.bodyMedium,
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                options.forEach { (value, label) ->
+                    TvButton(
+                        text = (if (selected == value) "✓ " else "") + label,
+                        onClick = { onSelect(value) },
+                    )
+                }
+            }
         }
     }
 }
