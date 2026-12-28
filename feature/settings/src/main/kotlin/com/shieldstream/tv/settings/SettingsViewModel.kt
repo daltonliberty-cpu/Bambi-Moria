@@ -11,6 +11,7 @@ import com.shieldstream.tv.domain.ApiService
 import com.shieldstream.tv.domain.DebridService
 import com.shieldstream.tv.domain.KeyCheck
 import com.shieldstream.tv.domain.SettingsRepository
+import com.shieldstream.tv.domain.ResolutionPreference
 import com.shieldstream.tv.domain.MoriaDatabaseManager
 import com.shieldstream.tv.domain.MoriaDatabaseStatus
 import com.shieldstream.tv.domain.WatchPlatformRepository
@@ -90,6 +91,13 @@ class SettingsViewModel @Inject constructor(
     val watchPlatforms: StateFlow<List<WatchPlatform>> = _watchPlatforms
     val hiddenWatchPlatforms: StateFlow<Set<Int>> = settings.hiddenWatchPlatforms
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptySet())
+
+    val resolutionPreference: StateFlow<ResolutionPreference> = settings.resolutionPreference
+        .stateIn(viewModelScope, SharingStarted.Eagerly, ResolutionPreference.AUTO)
+
+    fun setResolutionPreference(preference: ResolutionPreference) {
+        viewModelScope.launch { settings.setResolutionPreference(preference) }
+    }
 
     /** IPTV permanece oculta salvo que el usuario la active expresamente. */
     val showIptv: StateFlow<Boolean> = settings.showIptv
