@@ -88,7 +88,7 @@ private val Accent = Color(0xFF24D6C3)
 
 /**
  * Guía de configuración (primer arranque sin claves, o desde Ajustes → "Guía de configuración").
- * Bienvenida → 1 Catálogo (TMDB) → 2 Servicio debrid → 3 Subtítulos (SubDL, opcional) → Todo listo.
+ * Bienvenida → servicios Debrid → subtítulos opcionales → resolución preferida → Todo listo.
  * Cada paso explica cómo sacar la clave y enseña un QR que abre esa página en el móvil.
  *
  * [onExit]: Atrás en la bienvenida o "Más tarde". [onFinish]: "Empezar a ver".
