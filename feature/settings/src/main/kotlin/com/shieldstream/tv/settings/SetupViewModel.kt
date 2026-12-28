@@ -9,6 +9,7 @@ import com.shieldstream.tv.domain.ApiService
 import com.shieldstream.tv.domain.DebridService
 import com.shieldstream.tv.domain.KeyCheck
 import com.shieldstream.tv.domain.SettingsRepository
+import com.shieldstream.tv.domain.ResolutionPreference
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -25,6 +26,7 @@ enum class SetupStep(val number: Int?) {
     DEBRID(1),
     DEBRID_KEY(2),
     SUBDL(3),
+    RESOLUTION(4),
     DONE(null),
 }
 
@@ -62,6 +64,13 @@ class SetupViewModel @Inject constructor(
     private val error = MutableStateFlow<String?>(null)
 
     private val status = combine(details, checking, error) { d, c, e -> Triple(d, c, e) }
+
+    val resolutionPreference: StateFlow<ResolutionPreference> = settings.resolutionPreference
+        .stateIn(viewModelScope, SharingStarted.Eagerly, ResolutionPreference.AUTO)
+
+    fun setResolutionPreference(preference: ResolutionPreference) {
+        viewModelScope.launch { settings.setResolutionPreference(preference) }
+    }
 
     val uiState: StateFlow<SetupUiState> = combine(
         step,
@@ -120,6 +129,17 @@ class SetupViewModel @Inject constructor(
             error.value = null
             step.value = SetupStep.SUBDL
         }
+    }
+
+    fun continueToResolution() {
+        if (step.value == SetupStep.SUBDL) {
+            error.value = null
+            step.value = SetupStep.RESOLUTION
+        }
+    }
+
+    fun finishResolution() {
+        if (step.value == SetupStep.RESOLUTION) step.value = SetupStep.DONE
     }
 
     /** Comprueba la clave con su servicio y, si vale, la guarda. */
