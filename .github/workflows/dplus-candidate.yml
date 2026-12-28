@@ -1,5 +1,5 @@
-name: Build D+ IPTV candidate (sin publicar)
-run-name: D+ IPTV candidate desde ${{ github.ref_name }}
+name: Build and publish D+ 108
+run-name: D+ 108 desde ${{ github.ref_name }}
 
 on:
   workflow_dispatch:
@@ -12,7 +12,7 @@ on:
       - work/dplus-iptv-v108-multidebrid
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -93,3 +93,20 @@ jobs:
           path: candidate-apk/D+-IPTV-Espana-ocultacion-candidate.apk
           if-no-files-found: error
           retention-days: 30
+
+      - name: Publicar Release D+ HORIZONTE 108
+        if: github.event_name == 'push' && github.ref == 'refs/heads/work/dplus-iptv-v108-multidebrid'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh release create v108 "candidate-apk/D+-IPTV-Espana-ocultacion-candidate.apk" --target "$GITHUB_SHA" --title "D+ HORIZONTE 108" --notes "D+ HORIZONTE 108.
+
+          - Mejoras IPTV España y gestión de canales.
+          - Multi-Debrid: conserva variantes del mismo torrent para distintos servicios.
+          - Filtro visual por servicio Debrid, manteniendo el origen y el resolvedor.
+          - applicationId: com.dalton.tv
+          - versionCode/versionName: 108
+          - Firma Ferdinand.
+          - Tests unitarios, compilación release y verificación de firma completados."
