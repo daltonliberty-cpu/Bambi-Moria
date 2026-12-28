@@ -5,6 +5,7 @@ import android.os.Build
 import android.view.Display
 import android.view.WindowManager
 import com.shieldstream.tv.model.HdrType
+import com.shieldstream.tv.model.Quality
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -31,6 +32,21 @@ class DisplayCapabilityDetector @Inject constructor(
     }
 
     fun supportsDolbyVision(): Boolean = supportedHdrTypes().contains(HdrType.DOLBY_VISION)
+
+    /** Resolución máxima de salida del display activo (no garantiza que cada códec esté soportado). */
+    fun maxDisplayQuality(): Quality {
+        val display = defaultDisplay() ?: return Quality.FHD_1080
+        val mode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) display.mode else null
+        val width = mode?.physicalWidth ?: display.width
+        val height = mode?.physicalHeight ?: display.height
+        val longEdge = maxOf(width, height)
+        return when {
+            longEdge >= 3840 -> Quality.UHD_2160
+            longEdge >= 1920 -> Quality.FHD_1080
+            longEdge >= 1280 -> Quality.HD_720
+            else -> Quality.SD
+        }
+    }
 
     private fun defaultDisplay(): Display? {
         @Suppress("DEPRECATION")
