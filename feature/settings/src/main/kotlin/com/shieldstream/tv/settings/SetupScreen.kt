@@ -73,6 +73,7 @@ import com.google.zxing.qrcode.QRCodeWriter
 import com.google.zxing.qrcode.decoder.ErrorCorrectionLevel
 import com.shieldstream.tv.domain.ApiService
 import com.shieldstream.tv.domain.DebridService
+import com.shieldstream.tv.domain.ResolutionPreference
 import com.shieldstream.tv.ui.component.DaltonBrand
 import com.shieldstream.tv.ui.component.TvButton
 import com.shieldstream.tv.ui.component.onBackKey
@@ -99,6 +100,7 @@ fun SetupScreen(
     viewModel: SetupViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val resolutionPreference by viewModel.resolutionPreference.collectAsStateWithLifecycle()
     val context = LocalContext.current
     Box(
         Modifier
@@ -149,8 +151,13 @@ fun SetupScreen(
                     ),
                     required = false,
                     onSubmit = { viewModel.submitKey(ApiService.SUBDL, it) },
-                    onNext = viewModel::next,
+                    onNext = viewModel::continueToResolution,
                     onTyping = viewModel::clearError,
+                )
+                SetupStep.RESOLUTION -> ResolutionChoiceStep(
+                    selected = resolutionPreference,
+                    onSelect = viewModel::setResolutionPreference,
+                    onContinue = viewModel::finishResolution,
                 )
                 SetupStep.DONE -> DoneStep(state = s, onFinish = onFinish)
             }
@@ -204,6 +211,49 @@ private fun ColumnScope.DebridChoiceStep(
     }
 }
 
+@Composable
+private fun ColumnScope.ResolutionChoiceStep(
+    selected: ResolutionPreference,
+    onSelect: (ResolutionPreference) -> Unit,
+    onContinue: () -> Unit,
+) {
+    val options = listOf(
+        ResolutionPreference.AUTO to tr("Automática (según pantalla)", "Automatic (display capabilities)"),
+        ResolutionPreference.UHD_4K to "4K / UHD · 2160p",
+        ResolutionPreference.FHD_1080 to "Full HD · 1080p",
+        ResolutionPreference.HD_720 to "HD · 720p",
+        ResolutionPreference.SD to "SD · 480p",
+    )
+    val first = remember { FocusRequester() }
+    LaunchedEffect(Unit) {
+        withFrameNanos { }
+        runCatching { first.requestFocus() }
+    }
+    Column(
+        modifier = Modifier.fillMaxWidth().weight(1f),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(tr("ELIGE TU RESOLUCIÓN PREFERIDA", "CHOOSE YOUR PREFERRED RESOLUTION"), fontFamily = DisplayFont, fontSize = 38.sp, color = Color.White)
+        Spacer(Modifier.height(10.dp))
+        Text(
+            tr("D+ pondrá primero los enlaces de esta calidad. Las demás resoluciones seguirán disponibles como alternativas.", "D+ will put links at this quality first. Other resolutions remain available as alternatives."),
+            color = Muted, style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center,
+        )
+        Spacer(Modifier.height(24.dp))
+        options.forEachIndexed { index, pair ->
+            TvButton(
+                text = (if (selected == pair.first) "✓ " else "") + pair.second,
+                onClick = { onSelect(pair.first) },
+                modifier = Modifier.width(420.dp).padding(vertical = 4.dp)
+                    .then(if (index == 0) Modifier.focusRequester(first) else Modifier),
+            )
+        }
+        Spacer(Modifier.height(18.dp))
+        TvButton(text = tr("Continuar", "Continue"), onClick = onContinue)
+    }
+}
+
 private fun debridSteps(debrid: DebridService): List<String> = when (debrid) {
     DebridService.REAL_DEBRID -> listOf(
         tr("Entra en real-debrid.com con tu cuenta (necesita Premium).", "Sign in at real-debrid.com (Premium required)."),
@@ -243,10 +293,10 @@ private fun SetupHeader(step: SetupStep) {
         DaltonBrand(markSize = 36.dp, nameSize = 18.sp)
         Spacer(Modifier.weight(1f))
         step.number?.let { n ->
-            Text(tr("PASO $n DE 3", "STEP $n OF 3"), fontFamily = DisplayFont, fontSize = 22.sp, color = Muted)
+            Text(tr("PASO $n DE 4", "STEP $n OF 4"), fontFamily = DisplayFont, fontSize = 22.sp, color = Muted)
             Spacer(Modifier.width(14.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                (1..3).forEach { i ->
+                (1..4).forEach { i ->
                     Box(
                         Modifier
                             .width(36.dp)
@@ -277,7 +327,7 @@ private fun ColumnScope.WelcomeStep(onStart: () -> Unit, onLater: () -> Unit, on
         Spacer(Modifier.height(16.dp))
         Text(tr("Vamos a dejar Dalton+ listo", "Let's get Dalton+ ready"), fontFamily = DisplayFont, fontSize = 44.sp, color = Color.White)
         Text(
-            tr("Son 3 pasos y solo se hace una vez. Puedes configurar uno o varios servicios Debrid; D+ aprovechará las cuentas en los buscadores compatibles.", "It takes 3 steps and you only do it once. You can configure one or more Debrid services; D+ will use all their keys."),
+            tr("Configura tus servicios y la calidad preferida. Puedes cambiarlo después en Ajustes.", "Set up your services and preferred quality. You can change it later in Settings."),
             style = MaterialTheme.typography.bodyLarge,
             color = Muted,
             textAlign = TextAlign.Center,
@@ -287,6 +337,7 @@ private fun ColumnScope.WelcomeStep(onStart: () -> Unit, onLater: () -> Unit, on
             WelcomeTile("1", "Debrid", tr("Añade varios", "Add multiple"))
             WelcomeTile("2", tr("Claves API", "API keys"), tr("Una por servicio", "One per service"))
             WelcomeTile("3", tr("Subtítulos", "Subtitles"), tr("Opcional (SubDL)", "Optional (SubDL)"))
+            WelcomeTile("4", tr("Resolución", "Resolution"), tr("Calidad preferida", "Preferred quality"))
         }
         Spacer(Modifier.height(28.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
