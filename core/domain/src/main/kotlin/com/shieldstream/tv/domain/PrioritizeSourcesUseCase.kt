@@ -2,6 +2,7 @@ package com.shieldstream.tv.domain
 
 import com.shieldstream.tv.model.HdrType
 import com.shieldstream.tv.model.StreamSource
+import com.shieldstream.tv.model.Quality
 
 /**
  * Ordena las fuentes priorizando:
@@ -19,6 +20,7 @@ class PrioritizeSourcesUseCase {
         preferCached: Boolean = true,
         /** Ajuste "Castellano primero": tras las que están en caché (arrancan al instante), las de audio en español. */
         preferSpanish: Boolean = false,
+        preferredQuality: Quality? = null,
     ): List<StreamSource> {
         return sources.sortedWith(
             compareBy<StreamSource> { when { it.provider.equals("PeLis", true) -> 0; it.provider.startsWith("Moria", true) -> 1; else -> 2 } }
@@ -27,6 +29,7 @@ class PrioritizeSourcesUseCase {
                 // AV1 = decodificación por CPU: solo si no hay nada por hardware.
                 .thenBy { it.softwareDecode }
                 .thenByDescending { effectiveHdrRank(it.hdrType, supportedHdr) }
+                .thenByDescending { qualityPreferenceScore(it.quality, preferredQuality) }
                 .thenByDescending { it.quality.rank }
                 .thenByDescending { it.seeders ?: 0 }
                 .thenByDescending { it.sizeBytes },
@@ -38,6 +41,15 @@ class PrioritizeSourcesUseCase {
      * Si el display no soporta ningún HDR, una fuente HDR se degrada (rank 0) por debajo
      * de sus equivalentes SDR... salvo que no exista alternativa.
      */
+    private fun qualityPreferenceScore(source: Quality, preferred: Quality?): Int {
+        if (preferred == null || source == Quality.UNKNOWN) return 0
+        return when {
+            source == preferred -> 3
+            source.rank > preferred.rank -> 2
+            else -> 1
+        }
+    }
+
     private fun effectiveHdrRank(sourceHdr: HdrType, supported: Set<HdrType>): Int {
         if (supported.isEmpty()) return sourceHdr.rank
         return supported
