@@ -5,6 +5,7 @@ import android.os.Build
 import android.view.Display
 import android.view.WindowManager
 import com.shieldstream.tv.model.HdrType
+import com.shieldstream.tv.model.Quality
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -17,6 +18,22 @@ import javax.inject.Singleton
 class DisplayCapabilityDetector @Inject constructor(
     @ApplicationContext private val context: Context,
 ) {
+    /** Estimación de la resolución de salida; no verifica códecs, HDR, HDCP ni decodificación 4K. */
+    fun maxDisplayQuality(): Quality {
+        val display = defaultDisplay() ?: return Quality.FHD_1080
+        val size = android.graphics.Point()
+        @Suppress("DEPRECATION")
+        display.getRealSize(size)
+        val width = maxOf(size.x, size.y)
+        return when {
+            width >= 3800 -> Quality.UHD_2160
+            width >= 2500 -> Quality.QHD_1440
+            width >= 1900 -> Quality.FHD_1080
+            width >= 1200 -> Quality.HD_720
+            else -> Quality.SD
+        }
+    }
+
     fun supportedHdrTypes(): Set<HdrType> {
         val display = defaultDisplay() ?: return emptySet()
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N) return emptySet()
