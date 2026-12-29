@@ -73,6 +73,8 @@ import com.google.zxing.qrcode.QRCodeWriter
 import com.google.zxing.qrcode.decoder.ErrorCorrectionLevel
 import com.shieldstream.tv.domain.ApiService
 import com.shieldstream.tv.domain.DebridService
+import com.shieldstream.tv.domain.ResolutionPreference
+import com.shieldstream.tv.domain.requestedQuality
 import com.shieldstream.tv.ui.component.DaltonBrand
 import com.shieldstream.tv.ui.component.TvButton
 import com.shieldstream.tv.ui.component.onBackKey
@@ -119,6 +121,7 @@ fun SetupScreen(
                         viewModel.setLanguage(other) { restartApp(context) }
                     },
                 )
+                SetupStep.RESOLUTION -> ResolutionChoiceStep(selected = s.resolutionPreference, maxDisplayQuality = viewModel.maxDisplayQuality, onSelect = viewModel::setResolutionPreference, onContinue = viewModel::next)
                 SetupStep.DEBRID -> DebridChoiceStep(
                     state = s,
                     onChoose = viewModel::chooseDebrid,
@@ -155,6 +158,39 @@ fun SetupScreen(
                 SetupStep.DONE -> DoneStep(state = s, onFinish = onFinish)
             }
         }
+    }
+}
+
+
+@Composable
+private fun ColumnScope.ResolutionChoiceStep(
+    selected: ResolutionPreference,
+    maxDisplayQuality: com.shieldstream.tv.model.Quality,
+    onSelect: (ResolutionPreference) -> Unit,
+    onContinue: () -> Unit,
+) {
+    val options = listOf(
+        ResolutionPreference.AUTO to tr("Automática (según pantalla)", "Automatic (based on display)"),
+        ResolutionPreference.UHD_4K to "4K / UHD · 2160p",
+        ResolutionPreference.FHD_1080 to "Full HD · 1080p",
+        ResolutionPreference.HD_720 to "HD · 720p",
+        ResolutionPreference.SD to "SD · 480p",
+    )
+    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center, modifier = Modifier.fillMaxWidth().weight(1f)) {
+        Text(tr("ELIGE LA CALIDAD PREFERIDA", "CHOOSE YOUR PREFERRED QUALITY"), fontFamily = DisplayFont, fontSize = 34.sp, color = Color.White)
+        Spacer(Modifier.height(10.dp))
+        Text(tr("D+ pondrá primero los enlaces de esta calidad, pero mantendrá disponibles los demás. Podrás cambiarlo después en Ajustes.", "D+ will prioritize links at this quality but keep other resolutions available. You can change it later in Settings."), color = Muted, textAlign = TextAlign.Center, style = MaterialTheme.typography.bodyLarge)
+        Spacer(Modifier.height(22.dp))
+        options.forEach { (value, label) ->
+            TvButton(text = (if (selected == value) "✓ " else "") + label, onClick = { onSelect(value) }, modifier = Modifier.fillMaxWidth(0.65f).padding(vertical = 5.dp))
+        }
+        val requested = selected.requestedQuality()
+        if (requested != null && requested.rank > maxDisplayQuality.rank) {
+            Spacer(Modifier.height(8.dp))
+            Text(tr("La pantalla detectada llega aproximadamente a " + maxDisplayQuality.label + ". Se priorizará ese máximo, sin ocultar enlaces 4K.", "The detected display reaches approximately " + maxDisplayQuality.label + ". That maximum will be prioritized without hiding 4K links."), color = Color(0xFFF5B83D), textAlign = TextAlign.Center)
+        }
+        Spacer(Modifier.height(18.dp))
+        TvButton(text = tr("Continuar", "Continue"), onClick = onContinue)
     }
 }
 
