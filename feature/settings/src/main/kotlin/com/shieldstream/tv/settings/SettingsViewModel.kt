@@ -117,18 +117,15 @@ class SettingsViewModel @Inject constructor(
         settings.seekThumbnails,
         settings.debridService,
         settings.resolutionPreference,
-    ) { buffer, thumbnails, debrid, resolution -> listOf(buffer, thumbnails, debrid, resolution) }
+    ) { buffer, thumbnails, debrid, resolution -> Pair(Triple(buffer, thumbnails, debrid), resolution) }
 
     val uiState: StateFlow<SettingsUiState> = combine(
         apiKeys.keys,
         statuses,
         playback,
         editor,
-    ) { keys, status, playbackValues, edit ->
-        val buffer = playbackValues[0] as Int
-        val thumbnails = playbackValues[1] as Boolean
-        val debrid = playbackValues[2] as DebridService
-        val resolution = playbackValues[3] as ResolutionPreference
+    ) { keys, status, (playbackValues, resolution), edit ->
+        val (buffer, thumbnails, debrid) = playbackValues
         SettingsUiState.Ready(
             services = ApiService.entries.filterNot { it == ApiService.TELEGRAM }.map { service ->
                 val key = keys[service]
