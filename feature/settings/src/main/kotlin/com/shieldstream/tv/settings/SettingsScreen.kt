@@ -69,6 +69,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.shieldstream.tv.domain.ApiService
 import com.shieldstream.tv.domain.DebridService
 import com.shieldstream.tv.domain.ResolutionPreference
+import com.shieldstream.tv.domain.requestedQuality
+import com.shieldstream.tv.model.Quality
 import com.shieldstream.tv.ui.component.ProvideMinimalScroll
 import com.shieldstream.tv.ui.component.TvButton
 import com.shieldstream.tv.ui.component.onBackKey
@@ -128,6 +130,7 @@ fun SettingsScreen(
                     showIptv = showIptv,
                     onShowIptv = viewModel::setShowIptv,
                     resolutionPreference = resolutionPreference,
+                    maxDisplayQuality = viewModel.maxDisplayQuality,
                     onResolutionPreference = viewModel::setResolutionPreference,
                     onOpenIptvManagement = {
                         context.getSharedPreferences("iptv_ui", Context.MODE_PRIVATE).edit().putBoolean("open_manager", true).apply()
@@ -164,6 +167,7 @@ private fun SettingsList(
     showIptv: Boolean,
     onShowIptv: (Boolean) -> Unit,
     resolutionPreference: ResolutionPreference,
+    maxDisplayQuality: Quality,
     onResolutionPreference: (ResolutionPreference) -> Unit,
     onOpenIptvManagement: () -> Unit,
     moriaStatus: com.shieldstream.tv.domain.MoriaDatabaseStatus,
@@ -263,7 +267,7 @@ private fun SettingsList(
             item { SectionTitle("Idioma · Language") }
             item { LanguageCard(current = state.language, onApply = onLanguage) }
             item { SectionTitle(tr("Calidad de enlaces", "Link quality")) }
-            item { ResolutionPreferenceCard(selected = resolutionPreference, onSelect = onResolutionPreference) }
+            item { ResolutionPreferenceCard(selected = resolutionPreference, maxDisplayQuality = maxDisplayQuality, onSelect = onResolutionPreference) }
             item { SectionTitle(tr("Reproducción", "Playback")) }
             item { SeekModeCard(thumbnails = state.seekThumbnails, onChange = onSeekMode) }
             item { AutoNextCard() }
@@ -279,6 +283,7 @@ private fun SettingsList(
 @Composable
 private fun ResolutionPreferenceCard(
     selected: ResolutionPreference,
+    maxDisplayQuality: Quality,
     onSelect: (ResolutionPreference) -> Unit,
 ) {
     val options = listOf(
@@ -295,6 +300,16 @@ private fun ResolutionPreferenceCard(
                 tr("Prioriza esta calidad al ordenar las fuentes. Las demás no se eliminan.", "Prioritizes this quality when sorting sources. Other resolutions are not removed."),
                 color = Muted, style = MaterialTheme.typography.bodyMedium,
             )
+            val requested = selected.requestedQuality()
+            if (requested != null && requested.rank > maxDisplayQuality.rank) {
+                Text(
+                    tr(
+                        "Has elegido ${requested.label}, pero esta pantalla llega como máximo a ${maxDisplayQuality.label}. Priorizaremos ${maxDisplayQuality.label}; los enlaces de mayor resolución seguirán disponibles.",
+                        "You selected ${requested.label}, but this display is detected up to ${maxDisplayQuality.label}. We will prioritize ${maxDisplayQuality.label}; higher-resolution links will remain available.",
+                    ),
+                    color = Amber, style = MaterialTheme.typography.bodyMedium,
+                )
+            }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 options.forEach { (value, label) ->
                     TvButton(
