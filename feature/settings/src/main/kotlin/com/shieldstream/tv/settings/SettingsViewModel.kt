@@ -12,6 +12,8 @@ import com.shieldstream.tv.domain.DebridService
 import com.shieldstream.tv.domain.KeyCheck
 import com.shieldstream.tv.domain.SettingsRepository
 import com.shieldstream.tv.domain.ResolutionPreference
+import com.shieldstream.tv.media.DisplayCapabilityDetector
+import com.shieldstream.tv.model.Quality
 import com.shieldstream.tv.domain.MoriaDatabaseManager
 import com.shieldstream.tv.domain.MoriaDatabaseStatus
 import com.shieldstream.tv.domain.WatchPlatformRepository
@@ -76,6 +78,7 @@ sealed interface SettingsUiState {
 class SettingsViewModel @Inject constructor(
     private val apiKeys: ApiKeysRepository,
     private val settings: SettingsRepository,
+    displayCapabilities: DisplayCapabilityDetector,
     private val moriaDatabase: MoriaDatabaseManager,
     private val watchPlatformRepository: WatchPlatformRepository,
     private val pelisCatalog: PelisCatalogRepository,
@@ -91,6 +94,9 @@ class SettingsViewModel @Inject constructor(
     val watchPlatforms: StateFlow<List<WatchPlatform>> = _watchPlatforms
     val hiddenWatchPlatforms: StateFlow<Set<Int>> = settings.hiddenWatchPlatforms
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptySet())
+
+    /** Resolución máxima detectada en la pantalla activa; es una estimación de salida, no de códecs. */
+    val maxDisplayQuality: Quality = displayCapabilities.maxDisplayQuality()
 
     val resolutionPreference: StateFlow<ResolutionPreference> = settings.resolutionPreference
         .stateIn(viewModelScope, SharingStarted.Eagerly, ResolutionPreference.AUTO)
