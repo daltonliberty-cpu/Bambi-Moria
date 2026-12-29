@@ -1,14 +1,10 @@
-name: Build and publish D+ 108
-run-name: D+ 108 desde ${{ github.ref_name }}
+name: Build D+ candidate (sin publicar)
+run-name: D+ resolución candidate desde ${{ github.ref_name }}
 
 on:
   workflow_dispatch:
   push:
     branches:
-      - work/iptv-series-parser-hardening
-      - work/iptv-owntv-redesign
-      - work/iptv-spain-curated-hidden-channels
-      - work/iptv-spain-hidden-v107
       - work/dplus-iptv-v108-multidebrid
 
 permissions:
@@ -16,7 +12,7 @@ permissions:
 
 jobs:
   build:
-    name: Tests y APK firmada de prueba
+    name: Tests y APK candidata firmada
     runs-on: ubuntu-latest
     env:
       MORIA_AES_MATERIAL_B64: ${{ secrets.MORIA_AES_MATERIAL_B64 }}
@@ -82,20 +78,20 @@ jobs:
           APK="app/build/outputs/apk/release/app-release.apk"
           test -s "$APK"
           mkdir -p candidate-apk
-          cp "$APK" "candidate-apk/D+-IPTV-Espana-ocultacion-candidate.apk"
+          cp "$APK" "candidate-apk/D+-110-candidate.apk"
           APK_SIGNER="$(find "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
           test -x "$APK_SIGNER"
           "$APK_SIGNER" verify --verbose --print-certs "candidate-apk/D+-IPTV-Espana-ocultacion-candidate.apk"
-      - name: Subir APK candidata (sin publicar Release)
+      - name: Subir APK candidata D+ 110 (sin publicar Release)
         uses: actions/upload-artifact@v4
         with:
-          name: D+-IPTV-Espana-ocultacion-candidate-sin-publicar
+          name: D+-110-resolucion-candidate-sin-publicar
           path: candidate-apk/D+-IPTV-Espana-ocultacion-candidate.apk
           if-no-files-found: error
           retention-days: 30
 
       - name: Publicar Release D+ HORIZONTE 108
-        if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/work/dplus-iptv-v108-multidebrid'
+        if: false # Publicación bloqueada hasta autorización expresa.
         env:
           GH_TOKEN: ${{ github.token }}
         shell: bash
