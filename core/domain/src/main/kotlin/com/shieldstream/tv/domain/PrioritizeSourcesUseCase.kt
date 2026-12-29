@@ -2,6 +2,7 @@ package com.shieldstream.tv.domain
 
 import com.shieldstream.tv.model.HdrType
 import com.shieldstream.tv.model.StreamSource
+import com.shieldstream.tv.model.Quality
 
 /**
  * Ordena las fuentes priorizando:
@@ -19,6 +20,7 @@ class PrioritizeSourcesUseCase {
         preferCached: Boolean = true,
         /** Ajuste "Castellano primero": tras las que están en caché (arrancan al instante), las de audio en español. */
         preferSpanish: Boolean = false,
+        preferredQuality: Quality? = null,
     ): List<StreamSource> {
         return sources.sortedWith(
             compareBy<StreamSource> { when { it.provider.equals("PeLis", true) -> 0; it.provider.startsWith("Moria", true) -> 1; else -> 2 } }
@@ -27,7 +29,7 @@ class PrioritizeSourcesUseCase {
                 // AV1 = decodificación por CPU: solo si no hay nada por hardware.
                 .thenBy { it.softwareDecode }
                 .thenByDescending { effectiveHdrRank(it.hdrType, supportedHdr) }
-                .thenByDescending { it.quality.rank }
+                .thenByDescending { if (preferredQuality != null && it.quality == preferredQuality) 100 else it.quality.rank }
                 .thenByDescending { it.seeders ?: 0 }
                 .thenByDescending { it.sizeBytes },
         )
