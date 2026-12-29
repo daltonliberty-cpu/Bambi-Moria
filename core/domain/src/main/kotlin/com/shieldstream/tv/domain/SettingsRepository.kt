@@ -1,12 +1,25 @@
 package com.shieldstream.tv.domain
 
 import com.shieldstream.tv.model.AppLanguage
+import com.shieldstream.tv.model.Quality
 import kotlinx.coroutines.flow.Flow
 
 /**
  * Persistencia segura de la configuración de la app (token RD, proveedor de catálogo).
  */
 enum class ResolutionPreference { AUTO, UHD_4K, FHD_1080, HD_720, SD }
+
+fun ResolutionPreference.requestedQuality(): Quality? = when (this) {
+    ResolutionPreference.AUTO -> null
+    ResolutionPreference.UHD_4K -> Quality.UHD_2160
+    ResolutionPreference.FHD_1080 -> Quality.FHD_1080
+    ResolutionPreference.HD_720 -> Quality.HD_720
+    ResolutionPreference.SD -> Quality.SD
+}
+
+fun ResolutionPreference.effectiveQuality(maxDisplayQuality: Quality): Quality =
+    requestedQuality()?.let { requested -> if (requested.rank > maxDisplayQuality.rank) maxDisplayQuality else requested } ?: maxDisplayQuality
+
 
 interface SettingsRepository {
     val resolutionPreference: Flow<ResolutionPreference>
