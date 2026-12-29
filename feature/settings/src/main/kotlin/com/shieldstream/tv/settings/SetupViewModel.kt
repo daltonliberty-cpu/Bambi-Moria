@@ -9,6 +9,9 @@ import com.shieldstream.tv.domain.ApiService
 import com.shieldstream.tv.domain.DebridService
 import com.shieldstream.tv.domain.KeyCheck
 import com.shieldstream.tv.domain.SettingsRepository
+import com.shieldstream.tv.domain.ResolutionPreference
+import com.shieldstream.tv.media.DisplayCapabilityDetector
+import com.shieldstream.tv.model.Quality
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -22,6 +25,7 @@ import javax.inject.Inject
 /** Pasos de la guía de configuración inicial. */
 enum class SetupStep(val number: Int?) {
     WELCOME(null),
+    RESOLUTION(null),
     DEBRID(1),
     DEBRID_KEY(2),
     SUBDL(3),
@@ -33,6 +37,7 @@ sealed interface SetupUiState {
     data class Ready(
         val step: SetupStep,
         val debrid: DebridService,
+        val resolutionPreference: ResolutionPreference,
         /** Clave actual de cada servicio (null = sin configurar). */
         val keys: Map<ApiService, String?>,
         /** Lo que respondió cada servicio al comprobar su clave (usuario, días de Premium…). */
@@ -54,7 +59,10 @@ sealed interface SetupUiState {
 class SetupViewModel @Inject constructor(
     private val apiKeys: ApiKeysRepository,
     private val settings: SettingsRepository,
+    displayCapabilities: DisplayCapabilityDetector,
 ) : ViewModel() {
+
+    val maxDisplayQuality: Quality = displayCapabilities.maxDisplayQuality()
 
     private val step = MutableStateFlow(SetupStep.WELCOME)
     private val details = MutableStateFlow<Map<ApiService, String>>(emptyMap())
@@ -66,11 +74,16 @@ class SetupViewModel @Inject constructor(
     val uiState: StateFlow<SetupUiState> = combine(
         step,
         settings.debridService,
+        settings.resolutionPreference,
         apiKeys.keys,
         status,
-    ) { s, debrid, keys, (d, c, e) ->
-        SetupUiState.Ready(step = s, debrid = debrid, keys = keys, details = d, checking = c, error = e)
+    ) { s, debrid, resolution, keys, (d, c, e) ->
+        SetupUiState.Ready(step = s, debrid = debrid, resolutionPreference = resolution, keys = keys, details = d, checking = c, error = e)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SetupUiState.Loading)
+
+    fun setResolutionPreference(preference: ResolutionPreference) {
+        viewModelScope.launch { settings.setResolutionPreference(preference) }
+    }
 
     fun next() {
         val current = step.value
