@@ -11,6 +11,7 @@ import com.shieldstream.tv.domain.NextEpisode
 import com.shieldstream.tv.domain.SelectedContentHolder
 import com.shieldstream.tv.domain.WatchProgressRepository
 import com.shieldstream.tv.domain.SettingsRepository
+import com.shieldstream.tv.domain.effectiveQuality
 import com.shieldstream.tv.domain.TraktRepository
 import kotlinx.coroutines.flow.first
 import com.shieldstream.tv.media.DisplayCapabilityDetector
@@ -391,6 +392,8 @@ class DetailsViewModel @Inject constructor(
         sourcesJob = viewModelScope.launch {
             val spanishFirst = settings.spanishFirst.first()
             val spanishOnly = settings.spanishOnlySources.first()
+            val resolutionPreference = settings.resolutionPreference.first()
+            val preferredQuality = resolutionPreference.effectiveQuality(displayCapabilities.maxDisplayQuality())
             updateContent { it.copy(spanishFirst = spanishFirst, spanishOnly = spanishOnly) }
             // Real-Debrid retiró instantAvailability (nov-2024): "cacheado" = ya en tu librería. Se pide una vez.
             var rdCached: Set<String>? = null
@@ -406,7 +409,7 @@ class DetailsViewModel @Inject constructor(
                     val enriched = result.sources.map {
                         if (it.resolveUrl == null && it.debridLinkUrl == null) it.copy(isCached = it.infoHash.lowercase() in knownCached) else it
                     }
-                    result to prioritizeSourcesUseCase(enriched, displayCapabilities.supportedHdrTypes(), preferSpanish = spanishFirst)
+                    result to prioritizeSourcesUseCase(enriched, displayCapabilities.supportedHdrTypes(), preferSpanish = spanishFirst, preferredQuality = preferredQuality)
                 }
                 .catch { e ->
                     updateContent {
