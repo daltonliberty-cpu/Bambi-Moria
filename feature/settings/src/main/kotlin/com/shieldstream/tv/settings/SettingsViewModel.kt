@@ -11,6 +11,9 @@ import com.shieldstream.tv.domain.ApiService
 import com.shieldstream.tv.domain.DebridService
 import com.shieldstream.tv.domain.KeyCheck
 import com.shieldstream.tv.domain.SettingsRepository
+import com.shieldstream.tv.domain.ResolutionPreference
+import com.shieldstream.tv.media.DisplayCapabilityDetector
+import com.shieldstream.tv.model.Quality
 import com.shieldstream.tv.domain.MoriaDatabaseManager
 import com.shieldstream.tv.domain.MoriaDatabaseStatus
 import com.shieldstream.tv.domain.WatchPlatformRepository
@@ -68,6 +71,7 @@ sealed interface SettingsUiState {
         val editor: KeyEditor?,
         /** Idioma con el que arrancó la app (cambiarlo la reinicia). */
         val language: AppLanguage = Lang.current,
+        val resolutionPreference: ResolutionPreference = ResolutionPreference.AUTO,
     ) : SettingsUiState
 }
 
@@ -75,6 +79,7 @@ sealed interface SettingsUiState {
 class SettingsViewModel @Inject constructor(
     private val apiKeys: ApiKeysRepository,
     private val settings: SettingsRepository,
+    displayCapabilities: DisplayCapabilityDetector,
     private val moriaDatabase: MoriaDatabaseManager,
     private val watchPlatformRepository: WatchPlatformRepository,
     private val pelisCatalog: PelisCatalogRepository,
@@ -88,6 +93,14 @@ class SettingsViewModel @Inject constructor(
     val moriaStatus: StateFlow<MoriaDatabaseStatus> = moriaState
     private val _watchPlatforms = MutableStateFlow<List<WatchPlatform>>(emptyList())
     val watchPlatforms: StateFlow<List<WatchPlatform>> = _watchPlatforms
+    val maxDisplayQuality: Quality = displayCapabilities.maxDisplayQuality()
+    val resolutionPreference: StateFlow<ResolutionPreference> = settings.resolutionPreference
+        .stateIn(viewModelScope, SharingStarted.Eagerly, ResolutionPreference.AUTO)
+
+    fun setResolutionPreference(preference: ResolutionPreference) {
+        viewModelScope.launch { settings.setResolutionPreference(preference) }
+    }
+
     val hiddenWatchPlatforms: StateFlow<Set<Int>> = settings.hiddenWatchPlatforms
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptySet())
 
@@ -103,14 +116,19 @@ class SettingsViewModel @Inject constructor(
         settings.maxBufferSeconds,
         settings.seekThumbnails,
         settings.debridService,
-    ) { buffer, thumbnails, debrid -> Triple(buffer, thumbnails, debrid) }
+        settings.resolutionPreference,
+    ) { buffer, thumbnails, debrid, resolution -> listOf(buffer, thumbnails, debrid, resolution) }
 
     val uiState: StateFlow<SettingsUiState> = combine(
         apiKeys.keys,
         statuses,
         playback,
         editor,
-    ) { keys, status, (buffer, thumbnails, debrid), edit ->
+    ) { keys, status, playbackValues, edit ->
+        val buffer = playbackValues[0] as Int
+        val thumbnails = playbackValues[1] as Boolean
+        val debrid = playbackValues[2] as DebridService
+        val resolution = playbackValues[3] as ResolutionPreference
         SettingsUiState.Ready(
             services = ApiService.entries.filterNot { it == ApiService.TELEGRAM }.map { service ->
                 val key = keys[service]
@@ -124,6 +142,7 @@ class SettingsViewModel @Inject constructor(
             seekThumbnails = thumbnails,
             debrid = debrid,
             editor = edit,
+            resolutionPreference = resolution,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SettingsUiState.Loading)
 
