@@ -10,6 +10,7 @@ on:
       - fix/pelis-configuracion-por-usuario
       - work/iptv-series-parser-hardening
       - work/iptv-owntv-redesign
+      - work/multi-debrid-search
   pull_request:
     branches:
       - release/dplus73-iptv-final23
@@ -117,7 +118,7 @@ jobs:
       - name: Upload candidate APK (sin publicar Release)
         uses: actions/upload-artifact@v4
         with:
-          name: D+-105-candidate-sin-publicar
+          name: D+-109-candidate-sin-publicar
           path: release-apk/D+-candidate.apk
           if-no-files-found: error
 
