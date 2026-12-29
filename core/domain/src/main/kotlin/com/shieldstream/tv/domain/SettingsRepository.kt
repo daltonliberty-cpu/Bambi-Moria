@@ -6,6 +6,21 @@ import kotlinx.coroutines.flow.Flow
 /** Resolución preferida para ordenar fuentes. AUTO usa la capacidad detectada del display. */
 enum class ResolutionPreference { AUTO, UHD_4K, FHD_1080, HD_720, SD }
 
+/** Calidad solicitada por el usuario; AUTO se resuelve con las capacidades detectadas del display. */
+fun ResolutionPreference.requestedQuality(): com.shieldstream.tv.model.Quality? = when (this) {
+    ResolutionPreference.AUTO -> null
+    ResolutionPreference.UHD_4K -> com.shieldstream.tv.model.Quality.UHD_2160
+    ResolutionPreference.FHD_1080 -> com.shieldstream.tv.model.Quality.FHD_1080
+    ResolutionPreference.HD_720 -> com.shieldstream.tv.model.Quality.HD_720
+    ResolutionPreference.SD -> com.shieldstream.tv.model.Quality.SD
+}
+
+/** Nunca prioriza una calidad superior a la resolución máxima detectada del display. */
+fun ResolutionPreference.effectiveQuality(maxDisplayQuality: com.shieldstream.tv.model.Quality): com.shieldstream.tv.model.Quality =
+    requestedQuality()?.let { requested ->
+        if (requested.rank > maxDisplayQuality.rank) maxDisplayQuality else requested
+    } ?: maxDisplayQuality
+
 /**
  * Persistencia segura de la configuración de la app (token RD, proveedor de catálogo).
  */
