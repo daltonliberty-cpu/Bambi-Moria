@@ -3,6 +3,8 @@ package com.shieldstream.tv.settings
 import android.content.Context
 
 import com.shieldstream.tv.domain.SourceProvider
+import com.shieldstream.tv.domain.ResolutionPreference
+import com.shieldstream.tv.domain.requestedQuality
 import com.shieldstream.tv.ui.component.restartApp
 import com.shieldstream.tv.model.AppLanguage
 import com.shieldstream.tv.model.tr
@@ -104,6 +106,7 @@ fun SettingsScreen(
     }
     val providers by viewModel.providers.collectAsStateWithLifecycle()
     val showIptv by viewModel.showIptv.collectAsStateWithLifecycle()
+    val resolutionPreference by viewModel.resolutionPreference.collectAsStateWithLifecycle()
     Box(
         Modifier
             .fillMaxSize()
@@ -125,6 +128,9 @@ fun SettingsScreen(
                     onToggleProvider = viewModel::toggleProvider,
                     showIptv = showIptv,
                     onShowIptv = viewModel::setShowIptv,
+                    resolutionPreference = resolutionPreference,
+                    maxDisplayQuality = viewModel.maxDisplayQuality,
+                    onResolutionPreference = viewModel::setResolutionPreference,
                     onOpenIptvManagement = {
                         context.getSharedPreferences("iptv_ui", Context.MODE_PRIVATE).edit().putBoolean("open_manager", true).apply()
                         onBack()
@@ -159,6 +165,9 @@ private fun SettingsList(
     onToggleProvider: (SourceProvider) -> Unit,
     showIptv: Boolean,
     onShowIptv: (Boolean) -> Unit,
+    resolutionPreference: ResolutionPreference,
+    maxDisplayQuality: com.shieldstream.tv.model.Quality,
+    onResolutionPreference: (ResolutionPreference) -> Unit,
     onOpenIptvManagement: () -> Unit,
     moriaStatus: com.shieldstream.tv.domain.MoriaDatabaseStatus,
     diagnostics: DiagnosticReport,
@@ -256,6 +265,8 @@ private fun SettingsList(
             item { HomePlatformsCard() }
             item { SectionTitle("Idioma · Language") }
             item { LanguageCard(current = state.language, onApply = onLanguage) }
+            item { SectionTitle(tr("Calidad de enlaces", "Link quality")) }
+            item { ResolutionPreferenceCard(selected = resolutionPreference, maxDisplayQuality = maxDisplayQuality, onSelect = onResolutionPreference) }
             item { SectionTitle(tr("Reproducción", "Playback")) }
             item { SeekModeCard(thumbnails = state.seekThumbnails, onChange = onSeekMode) }
             item { AutoNextCard() }
@@ -264,6 +275,51 @@ private fun SettingsList(
             item { AboutCard() }
             item { UpdateCard() }
             item { SetupGuideCard(onClick = onOpenSetup) }
+        }
+    }
+}
+
+
+@Composable
+private fun ResolutionPreferenceCard(
+    selected: ResolutionPreference,
+    maxDisplayQuality: com.shieldstream.tv.model.Quality,
+    onSelect: (ResolutionPreference) -> Unit,
+) {
+    val options = listOf(
+        ResolutionPreference.AUTO to tr("Automática", "Automatic"),
+        ResolutionPreference.UHD_4K to "4K / UHD",
+        ResolutionPreference.FHD_1080 to "Full HD · 1080p",
+        ResolutionPreference.HD_720 to "HD · 720p",
+        ResolutionPreference.SD to "SD · 480p",
+    )
+    FocusCard(onClick = {}) { focused ->
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(tr("Resolución preferida", "Preferred resolution"), color = Color.White, style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold))
+            Text(tr("D+ prioriza esta calidad, pero conserva los enlaces de las demás resoluciones.", "D+ prioritizes this quality but keeps links at other resolutions."), color = Muted, style = MaterialTheme.typography.bodyMedium)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                options.forEach { (value, label) ->
+                    var optionFocused by remember { mutableStateOf(false) }
+                    Text(
+                        text = (if (selected == value) "✓ " else "") + label,
+                        color = if (optionFocused) Color.Black else Color.White,
+                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = if (selected == value) FontWeight.Bold else FontWeight.Normal),
+                        modifier = Modifier
+                            .background(if (optionFocused) Color.White else if (selected == value) Color.White.copy(alpha = 0.22f) else Color.White.copy(alpha = 0.08f), RoundedCornerShape(20.dp))
+                            .onFocusChanged { optionFocused = it.isFocused }
+                            .tvClickable(onClick = { onSelect(value) })
+                            .padding(horizontal = 12.dp, vertical = 9.dp),
+                    )
+                }
+            }
+            val requested = selected.requestedQuality()
+            if (requested != null && requested.rank > maxDisplayQuality.rank) {
+                Text(
+                    tr("La pantalla detectada llega aproximadamente a ${maxDisplayQuality.label}; D+ priorizará ese máximo sin ocultar enlaces 4K.", "The detected display reaches approximately ${maxDisplayQuality.label}; D+ will prioritize that maximum without hiding 4K links."),
+                    color = Amber,
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
         }
     }
 }
