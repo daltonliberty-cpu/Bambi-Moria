@@ -81,12 +81,12 @@ jobs:
           cp "$APK" "candidate-apk/D+-110-candidate.apk"
           APK_SIGNER="$(find "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
           test -x "$APK_SIGNER"
-          "$APK_SIGNER" verify --verbose --print-certs "candidate-apk/D+-IPTV-Espana-ocultacion-candidate.apk"
+          "$APK_SIGNER" verify --verbose --print-certs "candidate-apk/D+-110-candidate.apk"
       - name: Subir APK candidata D+ 110 (sin publicar Release)
         uses: actions/upload-artifact@v4
         with:
           name: D+-110-resolucion-candidate-sin-publicar
-          path: candidate-apk/D+-IPTV-Espana-ocultacion-candidate.apk
+          path: candidate-apk/D+-110-candidate.apk
           if-no-files-found: error
           retention-days: 30
 
@@ -97,7 +97,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          gh release create v108 "candidate-apk/D+-IPTV-Espana-ocultacion-candidate.apk" --target "$GITHUB_SHA" --title "D+ HORIZONTE 108" --notes "D+ HORIZONTE 108.
+          gh release create v108 "candidate-apk/D+-110-candidate.apk" --target "$GITHUB_SHA" --title "D+ HORIZONTE 108" --notes "D+ HORIZONTE 108.
 
           - Mejoras IPTV España y gestión de canales.
           - Multi-Debrid: conserva variantes del mismo torrent para distintos servicios.
