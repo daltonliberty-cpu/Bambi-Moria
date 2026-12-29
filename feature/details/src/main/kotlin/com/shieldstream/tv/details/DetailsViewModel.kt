@@ -12,6 +12,7 @@ import com.shieldstream.tv.domain.SelectedContentHolder
 import com.shieldstream.tv.domain.WatchProgressRepository
 import com.shieldstream.tv.domain.SettingsRepository
 import com.shieldstream.tv.domain.ResolutionPreference
+import com.shieldstream.tv.domain.effectiveQuality
 import com.shieldstream.tv.domain.TraktRepository
 import kotlinx.coroutines.flow.first
 import com.shieldstream.tv.media.DisplayCapabilityDetector
@@ -396,13 +397,9 @@ class DetailsViewModel @Inject constructor(
             val spanishFirst = settings.spanishFirst.first()
             val spanishOnly = settings.spanishOnlySources.first()
             val preference = settings.resolutionPreference.first()
-            val preferredQuality = when (preference) {
-                ResolutionPreference.AUTO -> displayCapabilities.maxDisplayQuality()
-                ResolutionPreference.UHD_4K -> Quality.UHD_2160
-                ResolutionPreference.FHD_1080 -> Quality.FHD_1080
-                ResolutionPreference.HD_720 -> Quality.HD_720
-                ResolutionPreference.SD -> Quality.SD
-            }
+            // La preferencia manual se conserva, pero nunca se prioriza por encima de la salida detectada.
+            // Así, elegir 4K en una pantalla 1080p ordena primero 1080p sin ocultar enlaces 4K.
+            val preferredQuality = preference.effectiveQuality(displayCapabilities.maxDisplayQuality())
             updateContent { it.copy(spanishFirst = spanishFirst, spanishOnly = spanishOnly, preferredQuality = preferredQuality) }
             // Real-Debrid retiró instantAvailability (nov-2024): "cacheado" = ya en tu librería. Se pide una vez.
             var rdCached: Set<String>? = null
