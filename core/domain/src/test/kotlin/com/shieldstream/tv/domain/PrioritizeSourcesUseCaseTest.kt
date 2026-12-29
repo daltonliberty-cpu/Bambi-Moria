@@ -58,4 +58,30 @@ class PrioritizeSourcesUseCaseTest {
         assertEquals("4k", ordered.first().id)
         assertEquals(2, ordered.size)
     }
+
+    @Test
+    fun manualResolutionIsClampedToDisplayMaximumWithoutChangingSavedPreference() {
+        val effective = ResolutionPreference.UHD_4K.effectiveQuality(Quality.FHD_1080)
+
+        assertEquals(Quality.FHD_1080, effective)
+        // La preferencia almacenada sigue siendo 4K; solo cambia la calidad efectiva para ordenar.
+        assertEquals(Quality.UHD_2160, ResolutionPreference.UHD_4K.requestedQuality())
+    }
+
+    @Test
+    fun manualResolutionBelowDisplayMaximumIsPreserved() {
+        assertEquals(
+            Quality.HD_720,
+            ResolutionPreference.HD_720.effectiveQuality(Quality.UHD_2160),
+        )
+    }
+
+    @Test
+    fun automaticResolutionUsesDetectedDisplayMaximum() {
+        assertEquals(
+            Quality.FHD_1080,
+            ResolutionPreference.AUTO.effectiveQuality(Quality.FHD_1080),
+        )
+    }
+
 }
