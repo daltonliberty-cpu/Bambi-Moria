@@ -1,6 +1,6 @@
 package com.shieldstream.tv.ai
 
-enum class AiLocalAction { NONE, SEARCH, OPEN_IPTV, OPEN_SETTINGS, SWITCH_PROFILE }
+enum class AiLocalAction { NONE, SEARCH, OPEN_IPTV, OPEN_SETTINGS, SWITCH_PROFILE, DEBRID_RD, DEBRID_TORBOX, DEBRID_PREMIUMIZE, DEBRID_ALLDEBRID, DEBRID_LINK, DEBRID_OFFCLOUD }
 
 data class AiLocalReply(
     val message: String,
@@ -22,6 +22,18 @@ class AiLocalResponder(private val interpreter: AiQueryInterpreter = AiQueryInte
                 return AiLocalReply("Abro los ajustes de D+.", action = AiLocalAction.OPEN_SETTINGS)
             listOf("cambiar perfil", "cambia de perfil", "otro perfil", "seleccionar perfil").any { normalized.contains(it) } ->
                 return AiLocalReply("Abro la selección de perfiles.", action = AiLocalAction.SWITCH_PROFILE)
+            normalized.contains("torbox") && listOf("usa", "usar", "cambia", "cambiar", "selecciona", "activa").any { normalized.contains(it) } ->
+                return AiLocalReply("Cambio el servicio preferido a TorBox.", action = AiLocalAction.DEBRID_TORBOX)
+            normalized.contains("real debrid") && listOf("usa", "usar", "cambia", "cambiar", "selecciona", "activa").any { normalized.contains(it) } ->
+                return AiLocalReply("Cambio el servicio preferido a Real-Debrid.", action = AiLocalAction.DEBRID_RD)
+            normalized.contains("premiumize") && listOf("usa", "usar", "cambia", "cambiar", "selecciona", "activa").any { normalized.contains(it) } ->
+                return AiLocalReply("Cambio el servicio preferido a Premiumize.", action = AiLocalAction.DEBRID_PREMIUMIZE)
+            normalized.contains("alldebrid") && listOf("usa", "usar", "cambia", "cambiar", "selecciona", "activa").any { normalized.contains(it) } ->
+                return AiLocalReply("Cambio el servicio preferido a AllDebrid.", action = AiLocalAction.DEBRID_ALLDEBRID)
+            normalized.contains("debrid link") && listOf("usa", "usar", "cambia", "cambiar", "selecciona", "activa").any { normalized.contains(it) } ->
+                return AiLocalReply("Cambio el servicio preferido a Debrid-Link.", action = AiLocalAction.DEBRID_LINK)
+            normalized.contains("offcloud") && listOf("usa", "usar", "cambia", "cambiar", "selecciona", "activa").any { normalized.contains(it) } ->
+                return AiLocalReply("Cambio el servicio preferido a Offcloud.", action = AiLocalAction.DEBRID_OFFCLOUD)
         }
         val parsed = interpreter.interpret(query)
         val search = parsed.searchText.ifBlank { parsed.originalQuery }
