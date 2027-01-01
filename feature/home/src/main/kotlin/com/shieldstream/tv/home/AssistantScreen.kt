@@ -51,11 +51,10 @@ fun AssistantScreen(onSearch: (String) -> Unit, onAction: (AiLocalAction) -> Uni
     var ttsReady by remember { mutableStateOf(false) }
 
     DisposableEffect(context) {
-        lateinit var engine: TextToSpeech
-        engine = TextToSpeech(context) { status ->
+        val engine = TextToSpeech(context) { status ->
             ttsReady = status == TextToSpeech.SUCCESS
             if (status == TextToSpeech.SUCCESS) {
-                val languageResult = engine.setLanguage(Locale("es", "ES"))
+                val languageResult = textToSpeech?.setLanguage(Locale("es", "ES"))
                 if (languageResult == TextToSpeech.LANG_MISSING_DATA || languageResult == TextToSpeech.LANG_NOT_SUPPORTED) {
                     ttsReady = false
                     voiceStatus = "El dispositivo no tiene una voz española instalada."
