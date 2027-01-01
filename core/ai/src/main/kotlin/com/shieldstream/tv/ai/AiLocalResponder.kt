@@ -1,6 +1,6 @@
 package com.shieldstream.tv.ai
 
-data class AiLocalReply(val message: String, val searchQuery: String? = null)
+enum class AiLocalAction { NONE, SEARCH, OPEN_IPTV, OPEN_SETTINGS, SWITCH_PROFILE }\n\ndata class AiLocalReply(val message: String, val searchQuery: String? = null, val action: AiLocalAction = AiLocalAction.NONE)
 
 /** Respuestas locales del asistente D+: intención conocida y acción segura, sin simular un LLM. */
 class AiLocalResponder(private val interpreter: AiQueryInterpreter = AiQueryInterpreter()) {
