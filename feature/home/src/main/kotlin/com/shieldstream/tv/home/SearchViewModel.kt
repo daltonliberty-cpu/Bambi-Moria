@@ -94,10 +94,12 @@ class SearchViewModel @Inject constructor(
                         com.shieldstream.tv.ai.AiMediaType.SERIES -> item.type == com.shieldstream.tv.model.MediaType.TV
                         else -> true
                     }
+                    val yearFrom = interpretation.constraints.yearFrom
+                    val yearTo = interpretation.constraints.yearTo
                     val yearMatches = item.year?.let { year ->
-                        (interpretation.constraints.yearFrom == null || year >= interpretation.constraints.yearFrom) &&
-                            (interpretation.constraints.yearTo == null || year <= interpretation.constraints.yearTo)
-                    } ?: (interpretation.constraints.yearFrom == null && interpretation.constraints.yearTo == null)
+                        (yearFrom == null || year >= yearFrom) &&
+                            (yearTo == null || year <= yearTo)
+                    } ?: (yearFrom == null && yearTo == null)
                     val genreMatches = interpretation.constraints.genres.isEmpty() ||
                         interpretation.constraints.genres.any { requested ->
                             item.genres.any { actual -> actual.contains(requested, ignoreCase = true) }
