@@ -1213,6 +1213,7 @@ class CatalogRepositoryImpl @Inject constructor(
         backdropUrl = backdrop_path?.let { backdrop(it) },
         year = release_date?.take(4)?.toIntOrNull(),
         rating = vote_average.toFloat(),
+        genres = TmdbGenreNames.resolve(genre_ids),
         releaseDate = release_date,
     )
 
@@ -1226,6 +1227,7 @@ class CatalogRepositoryImpl @Inject constructor(
         backdropUrl = backdrop_path?.let { backdrop(it) },
         year = first_air_date?.take(4)?.toIntOrNull(),
         rating = vote_average.toFloat(),
+        genres = TmdbGenreNames.resolve(genre_ids),
         releaseDate = first_air_date,
     )
 
@@ -1245,6 +1247,7 @@ class CatalogRepositoryImpl @Inject constructor(
             backdropUrl = backdrop_path?.let { backdrop(it) },
             year = (release_date ?: first_air_date)?.take(4)?.toIntOrNull(),
             rating = vote_average.toFloat(),
+        genres = TmdbGenreNames.resolve(genre_ids),
         )
     }
 
