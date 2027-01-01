@@ -26,6 +26,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -35,8 +36,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.shieldstream.tv.ai.AiLocalAction
 import com.shieldstream.tv.ai.AiLocalResponder
+import com.google.firebase.Firebase
+import com.google.firebase.FirebaseApp
+import com.google.firebase.ai.GenerativeBackend
 import com.shieldstream.tv.ui.component.tvClickable
 import java.util.Locale
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeout
 
 @Composable
 fun AssistantScreen(onSearch: (String) -> Unit, onAction: (AiLocalAction) -> Unit) {
@@ -47,6 +53,8 @@ fun AssistantScreen(onSearch: (String) -> Unit, onAction: (AiLocalAction) -> Uni
     var voiceStatus by remember { mutableStateOf("Pulsa Hablar y dicta tu petición en español.") }
     var speakReplies by remember { mutableStateOf(true) }
     val responder = remember { AiLocalResponder() }
+    val coroutineScope = rememberCoroutineScope()
+    var isThinking by remember { mutableStateOf(false) }
     var textToSpeech by remember { mutableStateOf<TextToSpeech?>(null) }
     var ttsReady by remember { mutableStateOf(false) }
 
@@ -72,12 +80,61 @@ fun AssistantScreen(onSearch: (String) -> Unit, onAction: (AiLocalAction) -> Uni
     }
 
     fun submitPrompt(value: String) {
-        if (value.isBlank()) return
-        val result = responder.respond(value.trim())
-        reply = result.message
-        suggestedSearch = result.searchQuery
-        onAction(result.action)
-        if (speakReplies && ttsReady) textToSpeech?.speak(result.message, TextToSpeech.QUEUE_FLUSH, null, "dplus_assistant_reply")
+        if (value.isBlank() || isThinking) return
+        val request = value.trim()
+        val localResult = responder.respond(request)
+        suggestedSearch = localResult.searchQuery
+        onAction(localResult.action)
+
+        // Las órdenes que cambian la app siguen pasando por el intérprete local autorizado.
+        // Gemini solo redacta respuestas; nunca puede ejecutar acciones arbitrarias.
+        if (localResult.action != null || localResult.searchQuery != null) {
+            reply = localResult.message
+            if (speakReplies && ttsReady) {
+                textToSpeech?.speak(reply, TextToSpeech.QUEUE_FLUSH, null, "dplus_assistant_reply")
+            }
+            return
+        }
+
+        isThinking = true
+        voiceStatus = "D+ IA está consultando Gemini…"
+        coroutineScope.launch {
+            val generated = try {
+                if (FirebaseApp.getApps(context).isEmpty()) {
+                    throw IllegalStateException("Firebase aún no está configurado para esta instalación.")
+                }
+                val model = Firebase.ai(backend = GenerativeBackend.googleAI())
+                    .generativeModel("gemini-4-hydrogen")
+                val promptText = """
+                    Eres el asistente inteligente de D+, una aplicación Android TV.
+                    Responde siempre en español, de forma clara y breve.
+                    Ayuda con películas, series, IPTV, reproducción y uso de D+.
+                    No afirmes que has cambiado ajustes, reproducido contenido o ejecutado acciones.
+                    Las acciones de la aplicación solo las ejecuta el sistema local cuando el usuario las solicita.
+                    No pidas contraseñas, tokens ni claves privadas.
+
+                    Petición del usuario: $request
+                """.trimIndent()
+                withTimeout(35_000L) {
+                    model.generateContent(promptText).text?.trim()?.takeIf { it.isNotEmpty() }
+                }
+            } catch (_: Exception) {
+                null
+            }
+            reply = generated ?: buildString {
+                append(localResult.message)
+                if (FirebaseApp.getApps(context).isEmpty()) {
+                    append("\n\nGemini está pendiente de conectar Firebase a esta instalación.")
+                } else {
+                    append("\n\nNo he podido conectar con Gemini ahora mismo; sigo disponible con el asistente local.")
+                }
+            }
+            isThinking = false
+            voiceStatus = if (generated != null) "Respuesta de Gemini." else "Respuesta del asistente local."
+            if (speakReplies && ttsReady) {
+                textToSpeech?.speak(reply, TextToSpeech.QUEUE_FLUSH, null, "dplus_assistant_reply")
+            }
+        }
     }
 
     val speechLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
@@ -122,7 +179,7 @@ fun AssistantScreen(onSearch: (String) -> Unit, onAction: (AiLocalAction) -> Uni
                 BasicTextField(value = prompt, onValueChange = { prompt = it }, singleLine = true, textStyle = MaterialTheme.typography.titleMedium.copy(color = Color.White), modifier = Modifier.fillMaxWidth())
             }
             ActionChip("Hablar") { startListening() }
-            ActionChip("Enviar") { submitPrompt(prompt) }
+            ActionChip(if (isThinking) "Pensando…" else "Enviar") { submitPrompt(prompt) }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             ActionChip(if (speakReplies) "Voz activada" else "Activar voz") { speakReplies = !speakReplies }
