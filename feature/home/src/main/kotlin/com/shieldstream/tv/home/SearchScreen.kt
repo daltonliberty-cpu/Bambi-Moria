@@ -79,12 +79,17 @@ private val QWERTY_ROWS = listOf("1234567890", "qwertyuiop", "asdfghjklñ", "zxc
 @Composable
 fun SearchScreen(
     onItemClick: (CatalogItem) -> Unit,
+    initialQuery: String = "",
     viewModel: SearchViewModel = hiltViewModel(),
 ) {
     val query by viewModel.query.collectAsStateWithLifecycle()
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val qwerty by viewModel.qwerty.collectAsStateWithLifecycle()
     val aiInterpretation by viewModel.aiInterpretation.collectAsStateWithLifecycle()
+
+    LaunchedEffect(initialQuery) {
+        if (initialQuery.isNotBlank() && viewModel.query.value != initialQuery) viewModel.setQuery(initialQuery)
+    }
 
     val firstKey = remember { FocusRequester() }
     val layoutKey = remember { FocusRequester() }
