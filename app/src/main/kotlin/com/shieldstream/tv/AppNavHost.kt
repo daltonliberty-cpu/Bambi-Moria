@@ -82,6 +82,7 @@ fun AppNavHost(holder: SelectedContentHolder, iptvChannelHolder: SelectedIptvCha
                 profileInitial = active.initial,
                 profileAvatar = active.avatar,
                 onSwitchProfile = { if (entry.isVisible()) navController.navigate("profiles") },
+                onSetDebrid = { service -> if (entry.isVisible()) settingsViewModel.setDebrid(service) },
                 onOpenItem = { item ->
                     if (entry.isVisible()) {
                         holder.selectItem(item)
