@@ -75,7 +75,7 @@ class AiQueryInterpreter(
 
         return AiQueryInterpretation(
             originalQuery = original,
-            searchText = original,
+            searchText = extractSearchText(original),
             intent = intent,
             mediaType = mediaType,
             constraints = AiQueryConstraints(
@@ -89,6 +89,26 @@ class AiQueryInterpreter(
             confidence = confidence,
             requiresRemoteModel = confidence < 0.7f,
         )
+    }
+
+
+    private fun extractSearchText(original: String): String {
+        val removable = buildSet {
+            addAll(STOP_WORDS)
+            addAll(MEDIA_WORDS)
+            addAll(INTENT_WORDS)
+            addAll(LANGUAGE_WORDS)
+            addAll(GENRES.flatMap { it.first }.flatMap { normalize(it).split(" ") })
+            addAll(listOf("sd", "hd", "full", "uhd", "4k", "2160p", "1080p", "720p", "min", "minutos"))
+        }
+        return Regex("[\\\\p{L}\\\\p{N}]+")
+            .findAll(original)
+            .map { it.value }
+            .filter { token ->
+                val normalizedToken = normalize(token)
+                normalizedToken !in removable && normalizedToken.toIntOrNull() == null
+            }
+            .joinToString(" ")
     }
 
     private fun hasAny(text: String, vararg phrases: String): Boolean =
@@ -106,6 +126,10 @@ class AiQueryInterpreter(
     }
 
     private companion object {
+        val STOP_WORDS = setOf("de", "del", "la", "las", "el", "los", "en", "con", "por", "para", "a", "que", "una", "un", "quiero", "ver", "busca", "buscar", "pon", "ponme", "dame", "favor", "esta", "noche")
+        val MEDIA_WORDS = setOf("pelicula", "peliculas", "serie", "series", "temporada", "episodio", "capitulo", "canal", "canales", "television", "tv", "directo", "directos", "iptv", "film", "films", "cine")
+        val INTENT_WORDS = setOf("recomiendame", "recomienda", "recomendar", "sugiere", "sugerir", "parecido", "parecida", "parecidos", "parecidas", "similar", "similares", "continua", "viendo", "seguir", "retomar", "ayuda", "funciona", "error", "problema", "reproduce")
+        val LANGUAGE_WORDS = setOf("castellano", "espanol", "espanola", "espanolas", "espanoles", "doblada", "dobladas", "ingles", "english", "frances", "version", "original", "vo")
         val GENRES = listOf(
             listOf("accion", "action") to "Acción",
             listOf("aventura", "adventure") to "Aventura",

@@ -19,6 +19,7 @@ class AiQueryInterpreterTest {
         assertEquals(2020, result.constraints.yearTo)
         assertEquals(AiResolution.UHD_4K, result.constraints.resolution)
         assertEquals("es", result.constraints.language)
+        assertEquals("", result.searchText)
         assertFalse(result.requiresRemoteModel)
     }
 
@@ -36,7 +37,7 @@ class AiQueryInterpreterTest {
 
         assertEquals(AiIntent.RECOMMEND, result.intent)
         assertEquals(AiMediaType.SERIES, result.mediaType)
-        assertTrue(result.searchText.contains("Dark"))
+        assertEquals("Dark", result.searchText)
     }
 
     @Test

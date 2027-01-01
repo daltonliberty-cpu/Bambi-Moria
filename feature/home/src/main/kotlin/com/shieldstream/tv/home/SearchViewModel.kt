@@ -82,7 +82,28 @@ class SearchViewModel @Inject constructor(
             delay(450)
             _uiState.value = SearchUiState.Loading
             try {
-                val items = catalogRepository.search(q)
+                val interpretation = _aiInterpretation.value
+                val candidates = if (interpretation.searchText.length >= 2) {
+                    catalogRepository.search(interpretation.searchText)
+                } else {
+                    catalogRepository.trending()
+                }
+                val items = candidates.filter { item ->
+                    val typeMatches = when (interpretation.mediaType) {
+                        com.shieldstream.tv.ai.AiMediaType.MOVIE -> item.type == com.shieldstream.tv.model.MediaType.MOVIE
+                        com.shieldstream.tv.ai.AiMediaType.SERIES -> item.type == com.shieldstream.tv.model.MediaType.SERIES
+                        else -> true
+                    }
+                    val yearMatches = item.year?.let { year ->
+                        (interpretation.constraints.yearFrom == null || year >= interpretation.constraints.yearFrom) &&
+                            (interpretation.constraints.yearTo == null || year <= interpretation.constraints.yearTo)
+                    } ?: (interpretation.constraints.yearFrom == null && interpretation.constraints.yearTo == null)
+                    val genreMatches = interpretation.constraints.genres.isEmpty() ||
+                        interpretation.constraints.genres.any { requested ->
+                            item.genres.any { actual -> actual.contains(requested, ignoreCase = true) }
+                        }
+                    typeMatches && yearMatches && genreMatches
+                }
                 // No publicar resultados si el usuario ya ha cambiado la consulta.
                 if (_query.value.trim() == q) {
                     _uiState.value = if (items.isEmpty()) SearchUiState.Empty(q) else SearchUiState.Results(q, items)
