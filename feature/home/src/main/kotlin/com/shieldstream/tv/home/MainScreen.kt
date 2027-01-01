@@ -42,6 +42,7 @@ fun MainScreen(
     onSwitchProfile: () -> Unit = {},
 ) {
     var tab by rememberSaveable { mutableStateOf(TopTab.HOME) }
+    var assistantSearchQuery by rememberSaveable { mutableStateOf("") }
     var initialIptvVodId by rememberSaveable { mutableStateOf<String?>(null) }
     var initialIptvSeriesId by rememberSaveable { mutableStateOf<String?>(null) }
     val onHomeItemClick: (CatalogItem) -> Unit = { item ->
@@ -113,13 +114,15 @@ fun MainScreen(
                 onBack = { category = null },
             )
             // Buscar y Mi lista: menú arriba fijo y la pantalla debajo. Atrás (fuera del menú) → menú.
-            tab == TopTab.SEARCH || tab == TopTab.MY_LIST || tab == TopTab.IPTV -> {
+            tab == TopTab.SEARCH || tab == TopTab.MY_LIST || tab == TopTab.IPTV || tab == TopTab.ASSISTANT -> {
                 var topBarFocused by remember { mutableStateOf(false) }
                 Column(Modifier.fillMaxSize().onBackKey(enabled = !topBarFocused) { focusTopBar() }) {
                     topBar(Modifier.onFocusChanged { topBarFocused = it.hasFocus })
                     Box(Modifier.fillMaxWidth().weight(1f)) {
-                        if (tab == TopTab.SEARCH) {
-                            SearchScreen(onItemClick = onOpenItem)
+                        if (tab == TopTab.ASSISTANT) {
+                            AssistantScreen(onSearch = { query -> assistantSearchQuery = query; tab = TopTab.SEARCH })
+                        } else if (tab == TopTab.SEARCH) {
+                            SearchScreen(onItemClick = onOpenItem, initialQuery = assistantSearchQuery)
                         } else if (tab == TopTab.IPTV) {
                             saveable.SaveableStateProvider("tab_${tab.name}") {
                                 IptvScreen(
