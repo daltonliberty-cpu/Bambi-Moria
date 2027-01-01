@@ -97,8 +97,8 @@ class SearchViewModel @Inject constructor(
                     val yearFrom = interpretation.constraints.yearFrom
                     val yearTo = interpretation.constraints.yearTo
                     val yearMatches = item.year?.let { year ->
-                        (yearFrom == null || year >= yearFrom) &&
-                            (yearTo == null || year <= yearTo)
+                        (yearFrom?.let { year >= it } ?: true) &&
+                            (yearTo?.let { year <= it } ?: true)
                     } ?: (yearFrom == null && yearTo == null)
                     val genreMatches = interpretation.constraints.genres.isEmpty() ||
                         interpretation.constraints.genres.any { requested ->
