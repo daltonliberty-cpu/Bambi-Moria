@@ -7,6 +7,9 @@ class AiLocalResponder(private val interpreter: AiQueryInterpreter = AiQueryInte
     fun respond(query: String): AiLocalReply {
         val parsed = interpreter.interpret(query)
         val search = parsed.searchText.ifBlank { parsed.originalQuery }
+        if (parsed.confidence < 0.7f && parsed.originalQuery.lowercase() in setOf("hola", "buenas", "hey", "que tal", "qué tal")) {
+            return AiLocalReply("Soy el asistente de D+. Puedo ayudarte a buscar películas y series, descubrir contenido o resolver problemas de reproducción. ¿Qué necesitas?")
+        }
         return when (parsed.intent) {
             AiIntent.SEARCH -> AiLocalReply(
                 message = if (parsed.confidence >= 0.7f) "He entendido tu búsqueda. Voy a abrir los resultados con los filtros que he detectado."
