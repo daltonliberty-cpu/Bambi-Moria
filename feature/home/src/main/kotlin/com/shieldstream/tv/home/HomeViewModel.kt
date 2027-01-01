@@ -45,6 +45,13 @@ sealed interface HomeUiState {
     data class Content(val rows: List<CatalogRow>, val featured: List<FeaturedItem> = emptyList()) : HomeUiState
 }
 
+private data class ForYouInput(
+    val filter: HomeFilter,
+    val progress: Map<String, com.shieldstream.tv.model.WatchProgress>,
+    val saved: List<com.shieldstream.tv.domain.MyListEntry>,
+    val catalog: HomeUiState,
+)
+
 /** Una instancia por pestaña (Inicio / Series / Películas): ver `hiltViewModel(key = …)` en HomeScreen. */
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
@@ -82,11 +89,14 @@ class HomeViewModel @Inject constructor(
     /** Fila "Mi lista" (0 o 1). null = aún calculándose (como "Seguir viendo", para no mover las filas). */
     private val myListRows = MutableStateFlow<List<CatalogRow>?>(null)
 
-    val uiState: StateFlow<HomeUiState> = combine(_uiState, continueRows, myListRows) { catalog, continueRow, listRow ->
+    /** Recomendaciones calculadas localmente; no bloquean la carga del resto de Inicio. */
+    private val forYouRows = MutableStateFlow<List<CatalogRow>>(emptyList())
+
+    val uiState: StateFlow<HomeUiState> = combine(_uiState, continueRows, myListRows, forYouRows) { catalog, continueRow, listRow, forYouRow ->
         when {
             catalog !is HomeUiState.Content -> catalog
             continueRow == null || listRow == null -> HomeUiState.Loading
-            filterFlow.value == HomeFilter.ALL -> catalog.copy(rows = catalog.rows.take(2) + continueRow + listRow + catalog.rows.drop(2))
+            filterFlow.value == HomeFilter.ALL -> catalog.copy(rows = catalog.rows.take(2) + continueRow + listRow + forYouRow + catalog.rows.drop(2))
             else -> catalog.copy(rows = continueRow + listRow + catalog.rows)
         }
     }.stateIn(viewModelScope, SharingStarted.Eagerly, HomeUiState.Loading)
@@ -105,6 +115,19 @@ class HomeViewModel @Inject constructor(
                 .distinctUntilChanged()
                 .mapLatest { entries -> listOfNotNull(buildContinueRow(entries)) }
                 .collect { continueRows.value = it }
+        }
+        // "Para ti": afinidad de géneros calculada en el dispositivo a partir del historial del perfil.
+        // En perfiles infantiles no se muestra: el catálogo combinado incluye fuentes externas sin
+        // clasificación infantil verificable, así que es más seguro no recomendar que arriesgarse.
+        viewModelScope.launch {
+            combine(filterFlow.filterNotNull(), watchProgress.progress, myList.entries, _uiState) { filter, progress, saved, catalog ->
+                ForYouInput(filter, progress, saved, catalog)
+            }
+                .mapLatest { input ->
+                    if (input.filter != HomeFilter.ALL || kidsProfile || input.catalog !is HomeUiState.Content) emptyList()
+                    else buildForYouRow(input.catalog.rows, input.progress, input.saved)
+                }
+                .collect { forYouRows.value = it }
         }
         // "Mi lista": en su pestaña (películas o series); se rehace al añadir o quitar desde la ficha.
         viewModelScope.launch {
@@ -127,6 +150,54 @@ class HomeViewModel @Inject constructor(
     fun removeFromContinue(item: CatalogItem) {
         ContinueWatching.keysToRemove(watchProgress.progress.value, item.type, item.id)
             .forEach(watchProgress::clear)
+    }
+
+    private suspend fun buildForYouRow(
+        rows: List<CatalogRow>,
+        progress: Map<String, com.shieldstream.tv.model.WatchProgress>,
+        saved: List<com.shieldstream.tv.domain.MyListEntry>,
+    ): List<CatalogRow> {
+        val historyIds = progress.entries
+            .sortedByDescending { it.value.updatedAt }
+            .mapNotNull { (key, _) ->
+                when {
+                    key.startsWith("movie:") -> MediaType.MOVIE to key.removePrefix("movie:")
+                    key.startsWith("tv:") -> MediaType.TV to key.removePrefix("tv:").substringBefore(':')
+                    else -> null
+                }
+            }
+            .distinctBy { "${it.first.name}_${it.second}" }
+            .take(FOR_YOU_HISTORY_MAX)
+
+        if (historyIds.isEmpty()) return emptyList()
+
+        val history = coroutineScope {
+            historyIds.map { (type, id) ->
+                async {
+                    withTimeoutOrNull(4_000) {
+                        runCatching { catalogRepository.getItem(type, id) }.getOrNull()
+                    }
+                }
+            }.awaitAll().filterNotNull()
+        }
+        if (history.none { it.genres.isNotEmpty() }) return emptyList()
+
+        val excluded = progress.keys.mapNotNull(ForYouRanker::catalogKeyFromProgressKey).toMutableSet()
+        saved.forEach { excluded += it.key }
+        val candidates = rows.asSequence()
+            .flatMap { it.items.asSequence() }
+            .filter { it.type == MediaType.MOVIE || it.type == MediaType.TV }
+            .toList()
+        val recommendations = ForYouRanker.recommend(history, candidates, excluded, FOR_YOU_MAX)
+        if (recommendations.isEmpty()) return emptyList()
+
+        return listOf(
+            CatalogRow(
+                id = FOR_YOU_ROW_ID,
+                title = tr("Para ti · IA", "For you · AI"),
+                items = recommendations,
+            ),
+        )
     }
 
     private suspend fun buildContinueRow(entries: List<ContinueEntry>): CatalogRow? {
@@ -185,6 +256,9 @@ class HomeViewModel @Inject constructor(
         const val CONTINUE_ROW_ID = "continue_watching"
         const val MY_LIST_ROW_ID = "my_list"
         const val MY_LIST_MAX = 40
+        const val FOR_YOU_HISTORY_MAX = 25
+        const val FOR_YOU_MAX = 15
+        const val FOR_YOU_ROW_ID = "for_you_ai"
     }
 
     /**
