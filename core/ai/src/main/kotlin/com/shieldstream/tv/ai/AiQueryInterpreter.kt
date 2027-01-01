@@ -33,7 +33,7 @@ class AiQueryInterpreter(
         }
 
         val intent = when {
-            hasAny(normalized, "continua viendo", "seguir viendo", "donde me quede", "retomar") -> AiIntent.CONTINUE_WATCHING
+            hasAny(normalized, "continua viendo", "continuar viendo", "seguir viendo", "donde me quede", "retomar") -> AiIntent.CONTINUE_WATCHING
             hasAny(normalized, "recomiendame", "recomienda", "recomendar", "sugiere", "que puedo ver", "que veo", "algo parecido", "similar a") -> AiIntent.RECOMMEND
             hasAny(normalized, "ayuda", "no funciona", "error", "problema", "no reproduce") -> AiIntent.HELP
             original.isNotBlank() -> AiIntent.SEARCH
