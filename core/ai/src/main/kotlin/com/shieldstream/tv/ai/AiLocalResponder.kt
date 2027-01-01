@@ -1,0 +1,26 @@
+package com.shieldstream.tv.ai
+
+data class AiLocalReply(val message: String, val searchQuery: String? = null)
+
+/** Respuestas locales del asistente D+: intención conocida y acción segura, sin simular un LLM. */
+class AiLocalResponder(private val interpreter: AiQueryInterpreter = AiQueryInterpreter()) {
+    fun respond(query: String): AiLocalReply {
+        val parsed = interpreter.interpret(query)
+        val search = parsed.searchText.ifBlank { parsed.originalQuery }
+        return when (parsed.intent) {
+            AiIntent.SEARCH -> AiLocalReply(
+                message = if (parsed.confidence >= 0.7f) "He entendido tu búsqueda. Voy a abrir los resultados con los filtros que he detectado."
+                    else "Puedo buscarlo en el catálogo. Si el resultado no es exacto, indica el título o algún detalle más.",
+                searchQuery = search.takeIf { it.isNotBlank() },
+            )
+            AiIntent.RECOMMEND -> AiLocalReply(
+                message = if (parsed.constraints.genres.isNotEmpty()) "Busquemos títulos de " + parsed.constraints.genres.joinToString(", ") + ". Puedo aplicar esos criterios en la búsqueda."
+                    else "Puedo ayudarte a descubrir algo nuevo. Indica un género, una serie o una película que te haya gustado.",
+                searchQuery = search.takeIf { parsed.constraints.genres.isNotEmpty() && it.isNotBlank() },
+            )
+            AiIntent.CONTINUE_WATCHING -> AiLocalReply("Para retomar donde lo dejaste, abre «Seguir viendo» en Inicio. D+ conserva el progreso de reproducción de tu perfil.")
+            AiIntent.HELP -> AiLocalReply("Vamos a resolverlo. Comprueba primero tu conexión y que la fuente o proveedor esté activo en Ajustes. Si falla un vídeo, vuelve a la ficha y prueba otra fuente o enlace.")
+            AiIntent.UNKNOWN -> AiLocalReply("Soy el asistente de D+. Puedo ayudarte a buscar películas y series, descubrir contenido o resolver problemas de reproducción. ¿Qué necesitas?")
+        }
+    }
+}
