@@ -38,7 +38,8 @@ import com.shieldstream.tv.ai.AiLocalAction
 import com.shieldstream.tv.ai.AiLocalResponder
 import com.google.firebase.Firebase
 import com.google.firebase.FirebaseApp
-import com.google.firebase.ai.GenerativeBackend
+import com.google.firebase.ai.ai
+import com.google.firebase.ai.type.GenerativeBackend
 import com.shieldstream.tv.ui.component.tvClickable
 import java.util.Locale
 import kotlinx.coroutines.launch
