@@ -798,6 +798,7 @@ class HomeExtrasSource @Inject constructor(
         backdropUrl = backdrop_path?.let { "$IMG/w1280$it" },
         year = release_date?.take(4)?.toIntOrNull(),
         rating = vote_average.toFloat(),
+        genres = TmdbGenreNames.resolve(genre_ids),
     )
 
     private fun TmdbTvDto.toItem() = CatalogItem(
@@ -810,6 +811,7 @@ class HomeExtrasSource @Inject constructor(
         backdropUrl = backdrop_path?.let { "$IMG/w1280$it" },
         year = first_air_date?.take(4)?.toIntOrNull(),
         rating = vote_average.toFloat(),
+        genres = TmdbGenreNames.resolve(genre_ids),
     )
 
     private fun pickLogo(images: TmdbImagesDto?): String? {
