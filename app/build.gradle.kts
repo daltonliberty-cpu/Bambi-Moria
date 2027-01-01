@@ -108,7 +108,7 @@ dependencies {
     implementation(files("libs/media3-decoder-av1-1.6.0.aar"))
     implementation(libs.kotlinx.coroutines.android)
     implementation(platform(libs.firebase.bom))
-    debugImplementation(libs.firebase.appcheck.debug)
+    implementation(libs.firebase.appcheck.debug)
 
     implementation(libs.hilt.android)
     ksp(libs.hilt.compiler)
