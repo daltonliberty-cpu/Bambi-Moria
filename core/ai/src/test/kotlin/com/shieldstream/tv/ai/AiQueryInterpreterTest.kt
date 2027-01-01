@@ -49,6 +49,14 @@ class AiQueryInterpreterTest {
     }
 
     @Test
+    fun extractsYearRangeAndRuntimeLimit() {
+        val result = interpreter.interpret("Drama de 2018 a 2022 de menos de 120 minutos")
+        assertEquals(2018, result.constraints.yearFrom)
+        assertEquals(2022, result.constraints.yearTo)
+        assertEquals(120, result.constraints.maxRuntimeMinutes)
+    }
+
+    @Test
     fun blankQueryIsSafe() {
         val result = interpreter.interpret("   ")
         assertEquals(AiIntent.UNKNOWN, result.intent)

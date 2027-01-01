@@ -34,7 +34,7 @@ class AiQueryInterpreter(
 
         val intent = when {
             hasAny(normalized, "continua viendo", "seguir viendo", "donde me quede", "retomar") -> AiIntent.CONTINUE_WATCHING
-            hasAny(normalized, "recomiend", "sugiere", "que puedo ver", "que veo", "algo parecido", "similar a") -> AiIntent.RECOMMEND
+            hasAny(normalized, "recomiendame", "recomienda", "recomendar", "sugiere", "que puedo ver", "que veo", "algo parecido", "similar a") -> AiIntent.RECOMMEND
             hasAny(normalized, "ayuda", "no funciona", "error", "problema", "no reproduce") -> AiIntent.HELP
             original.isNotBlank() -> AiIntent.SEARCH
             else -> AiIntent.UNKNOWN
@@ -53,7 +53,7 @@ class AiQueryInterpreter(
 
         val years = YEAR_RANGE.find(normalized)?.destructured?.let { (start, end) ->
             start.toIntOrNull()?.let { a -> end.toIntOrNull()?.let { b -> minOf(a, b) to maxOf(a, b) } }
-        } ?: YEAR_SINGLE.find(normalized)?.value?.toIntOrNull()?.let { it to it }
+        } ?: YEAR_SINGLE.find(normalized)?.groupValues?.getOrNull(1)?.toIntOrNull()?.let { it to it }
 
         val maxRuntime = MAX_RUNTIME.find(normalized)?.groupValues?.getOrNull(1)?.toIntOrNull()
         val resolution = when {
