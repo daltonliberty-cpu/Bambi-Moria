@@ -1,6 +1,10 @@
 package com.shieldstream.tv.home
 
 import com.shieldstream.tv.model.tr
+import com.shieldstream.tv.ai.AiQueryInterpreter
+import com.shieldstream.tv.ai.AiQueryInterpretation
+import com.shieldstream.tv.ai.AiMediaType
+import com.shieldstream.tv.model.MediaType
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.shieldstream.tv.domain.CatalogRepository
@@ -41,6 +45,10 @@ class SearchViewModel @Inject constructor(
     private val _query = MutableStateFlow("")
     val query: StateFlow<String> = _query.asStateFlow()
 
+    private val aiQueryInterpreter = AiQueryInterpreter()
+    private val _aiInterpretation = MutableStateFlow(aiQueryInterpreter.interpret(""))
+    val aiInterpretation: StateFlow<AiQueryInterpretation> = _aiInterpretation.asStateFlow()
+
     private val _uiState = MutableStateFlow<SearchUiState>(SearchUiState.Loading)
     val uiState: StateFlow<SearchUiState> = _uiState.asStateFlow()
 
@@ -63,6 +71,7 @@ class SearchViewModel @Inject constructor(
     /** Texto completo (teclado del sistema / dictado por voz). */
     fun setQuery(value: String) {
         _query.value = value
+        _aiInterpretation.value = aiQueryInterpreter.interpret(value)
         searchJob?.cancel()
         val q = value.trim()
         if (q.length < 2) {
@@ -74,7 +83,30 @@ class SearchViewModel @Inject constructor(
             delay(450)
             _uiState.value = SearchUiState.Loading
             try {
-                val items = catalogRepository.search(q)
+                val interpretation = _aiInterpretation.value
+                val candidates = if (interpretation.searchText.length >= 2) {
+                    catalogRepository.search(interpretation.searchText)
+                } else {
+                    catalogRepository.trending()
+                }
+                val items = candidates.filter { item ->
+                    val typeMatches = when (interpretation.mediaType) {
+                        AiMediaType.MOVIE -> item.type == MediaType.MOVIE
+                        AiMediaType.SERIES -> item.type == MediaType.TV
+                        else -> true
+                    }
+                    val yearFrom = interpretation.constraints.yearFrom
+                    val yearTo = interpretation.constraints.yearTo
+                    val yearMatches = item.year?.let { year ->
+                        (yearFrom?.let { year >= it } ?: true) &&
+                            (yearTo?.let { year <= it } ?: true)
+                    } ?: (yearFrom == null && yearTo == null)
+                    val genreMatches = interpretation.constraints.genres.isEmpty() ||
+                        interpretation.constraints.genres.any { requested ->
+                            item.genres.any { actual -> actual.contains(requested, ignoreCase = true) }
+                        }
+                    typeMatches && yearMatches && genreMatches
+                }
                 // No publicar resultados si el usuario ya ha cambiado la consulta.
                 if (_query.value.trim() == q) {
                     _uiState.value = if (items.isEmpty()) SearchUiState.Empty(q) else SearchUiState.Results(q, items)
