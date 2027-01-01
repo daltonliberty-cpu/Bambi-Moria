@@ -88,7 +88,7 @@ fun AssistantScreen(onSearch: (String) -> Unit, onAction: (AiLocalAction) -> Uni
 
         // Las órdenes que cambian la app siguen pasando por el intérprete local autorizado.
         // Gemini solo redacta respuestas; nunca puede ejecutar acciones arbitrarias.
-        if (localResult.action != null || localResult.searchQuery != null) {
+        if (localResult.action != AiLocalAction.NONE || localResult.searchQuery != null) {
             reply = localResult.message
             if (speakReplies && ttsReady) {
                 textToSpeech?.speak(reply, TextToSpeech.QUEUE_FLUSH, null, "dplus_assistant_reply")
