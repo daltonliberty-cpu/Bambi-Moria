@@ -1201,6 +1201,7 @@ class CatalogRepositoryImpl @Inject constructor(
         year = release_date?.take(4)?.toIntOrNull(),
         rating = vote_average.toFloat(),
         releaseDate = release_date,
+        genres = TmdbGenreNames.resolve(genre_ids),
     )
 
     private fun TmdbTvDto.toCatalogItem(): CatalogItem = CatalogItem(
@@ -1214,6 +1215,7 @@ class CatalogRepositoryImpl @Inject constructor(
         year = first_air_date?.take(4)?.toIntOrNull(),
         rating = vote_average.toFloat(),
         releaseDate = first_air_date,
+        genres = TmdbGenreNames.resolve(genre_ids),
     )
 
     private fun TmdbSearchResultDto.toCatalogItemOrNull(): CatalogItem? {
@@ -1232,6 +1234,7 @@ class CatalogRepositoryImpl @Inject constructor(
             backdropUrl = backdrop_path?.let { backdrop(it) },
             year = (release_date ?: first_air_date)?.take(4)?.toIntOrNull(),
             rating = vote_average.toFloat(),
+            genres = TmdbGenreNames.resolve(genre_ids),
         )
     }
 
