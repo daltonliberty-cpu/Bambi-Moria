@@ -75,7 +75,7 @@ class AiQueryInterpreter(
 
         return AiQueryInterpretation(
             originalQuery = original,
-            searchText = extractSearchText(original),
+            searchText = if (confidence < 0.7f) original else extractSearchText(original),
             intent = intent,
             mediaType = mediaType,
             constraints = AiQueryConstraints(
