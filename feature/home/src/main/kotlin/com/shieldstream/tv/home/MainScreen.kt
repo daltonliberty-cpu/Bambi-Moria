@@ -17,6 +17,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import com.shieldstream.tv.ai.AiLocalAction
 import com.shieldstream.tv.model.CatalogItem
 import com.shieldstream.tv.model.Category
 import com.shieldstream.tv.model.HomeFilter
@@ -120,7 +121,17 @@ fun MainScreen(
                     topBar(Modifier.onFocusChanged { topBarFocused = it.hasFocus })
                     Box(Modifier.fillMaxWidth().weight(1f)) {
                         if (tab == TopTab.ASSISTANT) {
-                            AssistantScreen(onSearch = { query -> assistantSearchQuery = query; tab = TopTab.SEARCH })
+                            AssistantScreen(
+                                onSearch = { query -> assistantSearchQuery = query; tab = TopTab.SEARCH },
+                                onAction = { action ->
+                                    when (action) {
+                                        AiLocalAction.OPEN_IPTV -> if (showIptv) tab = TopTab.IPTV
+                                        AiLocalAction.OPEN_SETTINGS -> onOpenSettings()
+                                        AiLocalAction.SWITCH_PROFILE -> onSwitchProfile()
+                                        AiLocalAction.SEARCH, AiLocalAction.NONE -> Unit
+                                    }
+                                },
+                            )
                         } else if (tab == TopTab.SEARCH) {
                             SearchScreen(onItemClick = onOpenItem, initialQuery = assistantSearchQuery)
                         } else if (tab == TopTab.IPTV) {
