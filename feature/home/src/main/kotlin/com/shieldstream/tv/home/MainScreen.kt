@@ -18,6 +18,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import com.shieldstream.tv.ai.AiLocalAction
+import com.shieldstream.tv.domain.DebridService
 import com.shieldstream.tv.model.CatalogItem
 import com.shieldstream.tv.model.Category
 import com.shieldstream.tv.model.HomeFilter
@@ -41,6 +42,7 @@ fun MainScreen(
     profileInitial: String? = null,
     profileAvatar: Int = 0,
     onSwitchProfile: () -> Unit = {},
+    onSetDebrid: (DebridService) -> Unit = {},
 ) {
     var tab by rememberSaveable { mutableStateOf(TopTab.HOME) }
     var assistantSearchQuery by rememberSaveable { mutableStateOf("") }
@@ -128,6 +130,12 @@ fun MainScreen(
                                         AiLocalAction.OPEN_IPTV -> if (showIptv) tab = TopTab.IPTV
                                         AiLocalAction.OPEN_SETTINGS -> onOpenSettings()
                                         AiLocalAction.SWITCH_PROFILE -> onSwitchProfile()
+                                        AiLocalAction.DEBRID_RD -> onSetDebrid(DebridService.REAL_DEBRID)
+                                        AiLocalAction.DEBRID_TORBOX -> onSetDebrid(DebridService.TORBOX)
+                                        AiLocalAction.DEBRID_PREMIUMIZE -> onSetDebrid(DebridService.PREMIUMIZE)
+                                        AiLocalAction.DEBRID_ALLDEBRID -> onSetDebrid(DebridService.ALLDEBRID)
+                                        AiLocalAction.DEBRID_LINK -> onSetDebrid(DebridService.DEBRID_LINK)
+                                        AiLocalAction.DEBRID_OFFCLOUD -> onSetDebrid(DebridService.OFFCLOUD)
                                         AiLocalAction.SEARCH, AiLocalAction.NONE -> Unit
                                     }
                                 },
