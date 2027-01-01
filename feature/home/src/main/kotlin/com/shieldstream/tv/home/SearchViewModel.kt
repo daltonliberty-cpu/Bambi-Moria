@@ -91,7 +91,7 @@ class SearchViewModel @Inject constructor(
                 val items = candidates.filter { item ->
                     val typeMatches = when (interpretation.mediaType) {
                         com.shieldstream.tv.ai.AiMediaType.MOVIE -> item.type == com.shieldstream.tv.model.MediaType.MOVIE
-                        com.shieldstream.tv.ai.AiMediaType.SERIES -> item.type == com.shieldstream.tv.model.MediaType.SERIES
+                        com.shieldstream.tv.ai.AiMediaType.SERIES -> item.type == com.shieldstream.tv.model.MediaType.TV
                         else -> true
                     }
                     val yearMatches = item.year?.let { year ->
