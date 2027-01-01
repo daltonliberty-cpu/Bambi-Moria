@@ -59,6 +59,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.shieldstream.tv.model.CatalogItem
+import com.shieldstream.tv.ai.AiMediaType
 import com.shieldstream.tv.ui.component.AppIcons
 import com.shieldstream.tv.ui.component.PosterCard
 import com.shieldstream.tv.ui.component.tvClickable
@@ -82,6 +83,7 @@ fun SearchScreen(
     val query by viewModel.query.collectAsStateWithLifecycle()
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val qwerty by viewModel.qwerty.collectAsStateWithLifecycle()
+    val aiInterpretation by viewModel.aiInterpretation.collectAsStateWithLifecycle()
 
     val firstKey = remember { FocusRequester() }
     val layoutKey = remember { FocusRequester() }
@@ -211,6 +213,47 @@ fun SearchScreen(
                 style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
                 modifier = Modifier.padding(start = 12.dp, bottom = 8.dp),
             )
+
+            val aiSummary = buildList {
+                when (aiInterpretation.mediaType) {
+                    AiMediaType.MOVIE -> add(tr("Películas", "Movies"))
+                    AiMediaType.SERIES -> add(tr("Series", "Series"))
+                    AiMediaType.LIVE_TV -> add(tr("Televisión", "Live TV"))
+                    AiMediaType.ANY -> Unit
+                }
+                addAll(aiInterpretation.constraints.genres)
+                aiInterpretation.constraints.language?.let {
+                    add(when (it) {
+                        "es" -> tr("Español", "Spanish")
+                        "en" -> tr("Inglés", "English")
+                        "fr" -> tr("Francés", "French")
+                        else -> it
+                    })
+                }
+                aiInterpretation.constraints.yearFrom?.let { year ->
+                    add(if (aiInterpretation.constraints.yearTo == year) year.toString()
+                        else "$year–${aiInterpretation.constraints.yearTo}")
+                }
+                aiInterpretation.constraints.maxRuntimeMinutes?.let { add(tr("Hasta $it min", "Up to $it min")) }
+                aiInterpretation.constraints.resolution?.let {
+                    add(when (it) {
+                        com.shieldstream.tv.ai.AiResolution.SD -> "SD"
+                        com.shieldstream.tv.ai.AiResolution.HD -> "HD"
+                        com.shieldstream.tv.ai.AiResolution.FULL_HD -> "Full HD"
+                        com.shieldstream.tv.ai.AiResolution.UHD_4K -> "4K"
+                    })
+                }
+            }
+            if (query.isNotBlank() && aiSummary.isNotEmpty()) {
+                Text(
+                    text = tr("D+ AI entiende: ", "D+ AI understands: ") + aiSummary.joinToString(" · "),
+                    color = Color(0xFF9CA3AF),
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.padding(start = 12.dp, bottom = 8.dp),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
             val items = when (val s = state) {
                 is SearchUiState.Suggestions -> s.items
                 is SearchUiState.Results -> s.items

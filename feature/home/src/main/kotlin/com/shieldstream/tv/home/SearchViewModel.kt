@@ -1,6 +1,8 @@
 package com.shieldstream.tv.home
 
 import com.shieldstream.tv.model.tr
+import com.shieldstream.tv.ai.AiQueryInterpreter
+import com.shieldstream.tv.ai.AiQueryInterpretation
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.shieldstream.tv.domain.CatalogRepository
@@ -41,6 +43,11 @@ class SearchViewModel @Inject constructor(
     private val _query = MutableStateFlow("")
     val query: StateFlow<String> = _query.asStateFlow()
 
+    // Offline-first interpretation: never blocks the existing catalogue search.
+    private val aiQueryInterpreter = AiQueryInterpreter()
+    private val _aiInterpretation = MutableStateFlow(aiQueryInterpreter.interpret(""))
+    val aiInterpretation: StateFlow<AiQueryInterpretation> = _aiInterpretation.asStateFlow()
+
     private val _uiState = MutableStateFlow<SearchUiState>(SearchUiState.Loading)
     val uiState: StateFlow<SearchUiState> = _uiState.asStateFlow()
 
@@ -63,6 +70,7 @@ class SearchViewModel @Inject constructor(
     /** Texto completo (teclado del sistema / dictado por voz). */
     fun setQuery(value: String) {
         _query.value = value
+        _aiInterpretation.value = aiQueryInterpreter.interpret(value)
         searchJob?.cancel()
         val q = value.trim()
         if (q.length < 2) {
