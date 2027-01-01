@@ -29,6 +29,9 @@ class AiLocalResponderTest {
     @Test fun profileRequestReturnsNavigationAction() {
         assertEquals(AiLocalAction.SWITCH_PROFILE, responder.respond("cambiar perfil").action)
     }
+    @Test fun torboxRequestReturnsProviderAction() {
+        assertEquals(AiLocalAction.DEBRID_TORBOX, responder.respond("usa TorBox").action)
+    }
     @Test fun unknownRequestExplainsCapabilities() {
         assertTrue(responder.respond("hola").message.contains("asistente de D+"))
     }
