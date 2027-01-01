@@ -6,6 +6,10 @@ plugins {
     alias(libs.plugins.hilt)
 }
 
+if (file("google-services.json").exists()) {
+    apply(plugin = "com.google.gms.google-services")
+}
+
 import java.util.Properties
 
 val localProps = Properties().apply {
@@ -27,7 +31,7 @@ android {
 
     defaultConfig {
         applicationId = "com.dalton.tv"
-        minSdk = 21
+        minSdk = 24
         targetSdk = 35
         versionCode = 110
         versionName = "110"
@@ -103,6 +107,8 @@ dependencies {
     implementation(libs.coil)
     implementation(files("libs/media3-decoder-av1-1.6.0.aar"))
     implementation(libs.kotlinx.coroutines.android)
+    implementation(platform(libs.firebase.bom))
+    debugImplementation(libs.firebase.appcheck.debug)
 
     implementation(libs.hilt.android)
     ksp(libs.hilt.compiler)
