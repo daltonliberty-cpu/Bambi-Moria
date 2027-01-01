@@ -45,7 +45,7 @@ class AiQueryInterpreter(
             .distinct()
 
         val language = when {
-            hasAny(normalized, "castellano", "espanol", "español", "espanola", "espanolas", "espanol", "espanoles", "doblada", "dobladas") -> "es"
+            hasAny(normalized, "castellano", "espanol", "español", "espanola", "espanolas", "espanoles", "doblada", "dobladas") -> "es"
             hasAny(normalized, "version original", "v.o.", "vo", "ingles", "english") -> "en"
             hasAny(normalized, "frances", "francés") -> "fr"
             else -> null
@@ -101,7 +101,7 @@ class AiQueryInterpreter(
             addAll(GENRES.flatMap { it.first }.flatMap { normalize(it).split(" ") })
             addAll(listOf("sd", "hd", "full", "uhd", "4k", "2160p", "1080p", "720p", "min", "minutos"))
         }
-        return Regex("[\\\\p{L}\\\\p{N}]+")
+        return Regex("[\\p{L}\\p{N}]+")
             .findAll(original)
             .map { it.value }
             .filter { token ->
