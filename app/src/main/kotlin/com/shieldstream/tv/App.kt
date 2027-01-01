@@ -3,6 +3,9 @@ package com.shieldstream.tv
 import com.shieldstream.tv.model.Lang
 import com.shieldstream.tv.model.AppLanguage
 import android.app.Application
+import com.google.firebase.FirebaseApp
+import com.google.firebase.appcheck.FirebaseAppCheck
+import com.google.firebase.appcheck.debug.DebugAppCheckProviderFactory
 import coil.ImageLoader
 import coil.ImageLoaderFactory
 import com.shieldstream.tv.data.security.TokenStore
@@ -25,6 +28,11 @@ class App : Application(), ImageLoaderFactory {
             getSharedPreferences(AppLanguage.PREFS, MODE_PRIVATE).getString(AppLanguage.PREF_KEY, null),
         ) ?: AppLanguage.default()
         super.onCreate()
+        if (BuildConfig.DEBUG && FirebaseApp.getApps(this).isNotEmpty()) {
+            FirebaseAppCheck.getInstance().installAppCheckProviderFactory(
+                DebugAppCheckProviderFactory.getInstance(),
+            )
+        }
         // Primera ejecución: las claves de local.properties (fuera de git) se guardan cifradas en el dispositivo.
         // Desde ahí mandan los Ajustes: si se cambian o se quitan allí, no vuelven a ponerse solas.
         tokenStore.seedOnce(TokenStore.RD_TOKEN, BuildConfig.RD_TOKEN)
