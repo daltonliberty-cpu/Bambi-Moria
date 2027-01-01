@@ -17,6 +17,7 @@ jobs:
     env:
       MORIA_AES_MATERIAL_B64: ${{ secrets.MORIA_AES_MATERIAL_B64 }}
       TMDB_API_KEY: ${{ secrets.TMDB_API_KEY }}
+      GOOGLE_SERVICES_JSON_BASE64: ${{ secrets.GOOGLE_SERVICES_JSON_BASE64 }}
       RELEASE_KEYSTORE_BASE64: ${{ secrets.FERDINAND_KEYSTORE_BASE64 }}
       RELEASE_KEYSTORE_PASSWORD: ${{ secrets.FERDINAND_STORE_PASSWORD }}
       RELEASE_KEY_PASSWORD: ${{ secrets.FERDINAND_KEY_PASSWORD }}
@@ -47,6 +48,17 @@ jobs:
           RELEASE_KEY_ALIAS="$(keytool -list -v -keystore "$RELEASE_KEYSTORE_PATH" -storepass "$RELEASE_KEYSTORE_PASSWORD" | sed -n "s/^Alias name: //p" | head -n 1)"
           test -n "$RELEASE_KEY_ALIAS"
           echo "RELEASE_KEY_ALIAS=$RELEASE_KEY_ALIAS" >> "$GITHUB_ENV"
+      - name: Configurar Firebase para Gemini (si está disponible)
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ -n "$GOOGLE_SERVICES_JSON_BASE64" ]; then
+            printf '%s' "$GOOGLE_SERVICES_JSON_BASE64" | base64 --decode > app/google-services.json
+            python3 -m json.tool app/google-services.json > /dev/null
+            echo "Configuración Firebase cargada."
+          else
+            echo "Firebase no configurado: la APK conservará el fallback local y Gemini no estará operativo."
+          fi
       - name: Validar material AES de Moria
         run: |
           python3 - <<'PY'
@@ -69,24 +81,30 @@ jobs:
         run: chmod +x ./gradlew
       - name: Ejecutar tests
         run: ./gradlew --no-daemon :core:domain:test :core:data:testDebugUnitTest :app:compileDebugKotlin
-      - name: Compilar APK release firmada
-        run: ./gradlew --no-daemon assembleRelease
+      - name: Compilar APK de prueba con Gemini y APK release firmada
+        run: ./gradlew --no-daemon assembleDebug assembleRelease
       - name: Verificar y preparar APK
         shell: bash
         run: |
           set -euo pipefail
           APK="app/build/outputs/apk/release/app-release.apk"
+          DEBUG_APK="app/build/outputs/apk/debug/app-debug.apk"
           test -s "$APK"
+          test -s "$DEBUG_APK"
           mkdir -p candidate-apk
           cp "$APK" "candidate-apk/D+-110-candidate.apk"
+          cp "$DEBUG_APK" "candidate-apk/D+-110-gemini-test.apk"
           APK_SIGNER="$(find "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
           test -x "$APK_SIGNER"
           "$APK_SIGNER" verify --verbose --print-certs "candidate-apk/D+-110-candidate.apk"
+          "$APK_SIGNER" verify --verbose --print-certs "candidate-apk/D+-110-gemini-test.apk"
       - name: Subir APK candidata D+ 110 (sin publicar Release)
         uses: actions/upload-artifact@v4
         with:
           name: D+-110-resolucion-candidate-sin-publicar
-          path: candidate-apk/D+-110-candidate.apk
+          path: |
+            candidate-apk/D+-110-candidate.apk
+            candidate-apk/D+-110-gemini-test.apk
           if-no-files-found: error
           retention-days: 30
 
