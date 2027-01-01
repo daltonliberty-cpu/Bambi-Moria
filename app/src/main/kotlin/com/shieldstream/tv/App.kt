@@ -4,7 +4,9 @@ import com.shieldstream.tv.model.Lang
 import com.shieldstream.tv.model.AppLanguage
 import android.app.Application
 import com.google.firebase.FirebaseApp
-import com.google.firebase.appcheck.FirebaseAppCheck
+import com.google.firebase.Firebase
+import com.google.firebase.appcheck.appCheck
+import com.google.firebase.initialize
 import com.google.firebase.appcheck.debug.DebugAppCheckProviderFactory
 import coil.ImageLoader
 import coil.ImageLoaderFactory
@@ -29,7 +31,8 @@ class App : Application(), ImageLoaderFactory {
         ) ?: AppLanguage.default()
         super.onCreate()
         if (BuildConfig.DEBUG && FirebaseApp.getApps(this).isNotEmpty()) {
-            FirebaseAppCheck.getInstance().installAppCheckProviderFactory(
+            Firebase.initialize(context = this)
+            Firebase.appCheck.installAppCheckProviderFactory(
                 DebugAppCheckProviderFactory.getInstance(),
             )
         }
