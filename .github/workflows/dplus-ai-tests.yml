@@ -30,5 +30,7 @@ jobs:
         run: |
           chmod +x ./gradlew
           ./gradlew --no-daemon :core:ai:test
+      - name: Run For You recommendation tests
+        run: ./gradlew --no-daemon :feature:home:testDebugUnitTest
       - name: Compile debug Kotlin
         run: ./gradlew --no-daemon :app:compileDebugKotlin
