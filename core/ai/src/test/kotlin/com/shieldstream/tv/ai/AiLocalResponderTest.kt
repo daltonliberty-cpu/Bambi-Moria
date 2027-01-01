@@ -3,6 +3,7 @@ package com.shieldstream.tv.ai
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
+import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class AiLocalResponderTest {
@@ -19,6 +20,15 @@ class AiLocalResponderTest {
     }
     @Test fun helpRequestGivesPlaybackChecks() {
         assertTrue(responder.respond("no reproduce").message.contains("reproducción"))
+    }
+    @Test fun iptvRequestReturnsNavigationAction() {
+        assertEquals(AiLocalAction.OPEN_IPTV, responder.respond("abre IPTV").action)
+    }
+    @Test fun settingsRequestReturnsNavigationAction() {
+        assertEquals(AiLocalAction.OPEN_SETTINGS, responder.respond("abre ajustes").action)
+    }
+    @Test fun profileRequestReturnsNavigationAction() {
+        assertEquals(AiLocalAction.SWITCH_PROFILE, responder.respond("cambiar perfil").action)
     }
     @Test fun unknownRequestExplainsCapabilities() {
         assertTrue(responder.respond("hola").message.contains("asistente de D+"))
