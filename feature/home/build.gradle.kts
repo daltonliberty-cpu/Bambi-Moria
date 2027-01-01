@@ -29,6 +29,7 @@ android {
 
 dependencies {
     implementation(project(":core:model"))
+    implementation(project(":core:ai"))
     implementation(project(":core:domain"))
     implementation(project(":core:ui"))
 
