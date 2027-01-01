@@ -45,7 +45,7 @@ class AiQueryInterpreter(
             .distinct()
 
         val language = when {
-            hasAny(normalized, "castellano", "espanol", "español", "doblada", "dobladas") -> "es"
+            hasAny(normalized, "castellano", "espanol", "español", "espanola", "espanolas", "espanol", "espanoles", "doblada", "dobladas") -> "es"
             hasAny(normalized, "version original", "v.o.", "vo", "ingles", "english") -> "en"
             hasAny(normalized, "frances", "francés") -> "fr"
             else -> null
