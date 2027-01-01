@@ -25,11 +25,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.shieldstream.tv.ai.AiLocalAction
 import com.shieldstream.tv.ai.AiLocalResponder
 import com.shieldstream.tv.ui.component.tvClickable
 
 @Composable
-fun AssistantScreen(onSearch: (String) -> Unit) {
+fun AssistantScreen(onSearch: (String) -> Unit, onAction: (AiLocalAction) -> Unit) {
     var prompt by remember { mutableStateOf("") }
     var reply by remember { mutableStateOf("Hola. Soy el asistente local de D+. Puedo ayudarte a buscar contenido, recomendarte qué ver y orientarte con problemas de reproducción.") }
     var suggestedSearch by remember { mutableStateOf<String?>(null) }
@@ -51,12 +52,15 @@ fun AssistantScreen(onSearch: (String) -> Unit) {
                 BasicTextField(value = prompt, onValueChange = { prompt = it }, singleLine = true, textStyle = MaterialTheme.typography.titleMedium.copy(color = Color.White), modifier = Modifier.fillMaxWidth())
             }
             Spacer(Modifier.width(12.dp))
-            ActionChip("Enviar") { if (prompt.isNotBlank()) { val result = responder.respond(prompt); reply = result.message; suggestedSearch = result.searchQuery } }
+            ActionChip("Enviar") { if (prompt.isNotBlank()) { val result = responder.respond(prompt); reply = result.message; suggestedSearch = result.searchQuery; onAction(result.action) } }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             ActionChip("Recomiéndame algo") { prompt = "Recomiéndame algo para ver" }
             ActionChip("Seguir viendo") { prompt = "Quiero continuar viendo" }
             ActionChip("No reproduce") { prompt = "No reproduce" }
+            ActionChip("Abrir IPTV") { prompt = "Abre IPTV" }
+            ActionChip("Ajustes") { prompt = "Abre ajustes" }
+            ActionChip("Cambiar perfil") { prompt = "Cambiar perfil" }
         }
     }
 }
