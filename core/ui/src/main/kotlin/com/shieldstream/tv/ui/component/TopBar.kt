@@ -40,6 +40,7 @@ import androidx.compose.ui.unit.sp
 /** Pestañas del menú superior. */
 enum class TopTab(val label: String) {
     SEARCH(tr("Buscar", "Search")),
+    ASSISTANT("D+ IA"),
     HOME(tr("Inicio", "Home")),
     TV(tr("Series", "TV Shows")),
     MOVIES(tr("Películas", "Movies")),
